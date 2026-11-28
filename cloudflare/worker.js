@@ -1,4 +1,4 @@
-/* Sarina Daftar Worker v5 — LWW claims (empty wins), days reset, health lastDate */
+/* Sarina Daftar Worker v6 — health lastDate merge by id + lastDateAt */
 const KEY = 'family/sarina';
 
 function corsHeaders() {
@@ -49,6 +49,55 @@ function preferList(nArr, oArr, allowEmpty) {
   return n.length || !o.length ? n : o;
 }
 
+function mergeHealthItems(newerList, olderList) {
+  const map = {};
+  for (const it of (olderList || [])) {
+    if (it && it.id) map[it.id] = Object.assign({}, it);
+  }
+  for (const it of (newerList || [])) {
+    if (!it || !it.id) continue;
+    const prev = map[it.id];
+    if (!prev) {
+      map[it.id] = Object.assign({}, it);
+      continue;
+    }
+    const merged = Object.assign({}, prev, it);
+    const aAt = prev.lastDateAt || 0;
+    const bAt = it.lastDateAt || 0;
+    if (bAt > aAt) {
+      merged.lastDate = it.lastDate != null ? it.lastDate : '';
+      merged.lastDateAt = bAt;
+    } else if (aAt > bAt) {
+      merged.lastDate = prev.lastDate != null ? prev.lastDate : '';
+      merged.lastDateAt = aAt;
+    } else {
+      const ad = prev.lastDate || '';
+      const bd = it.lastDate || '';
+      if (bd && ad) merged.lastDate = bd >= ad ? bd : ad;
+      else merged.lastDate = bd || ad || '';
+    }
+    if (it.title != null) merged.title = it.title;
+    if (it.emoji != null) merged.emoji = it.emoji;
+    if (it.cooldownDays != null) merged.cooldownDays = it.cooldownDays;
+    map[it.id] = merged;
+  }
+  const out = [];
+  const seen = new Set();
+  for (const it of (newerList || [])) {
+    if (it && it.id && map[it.id] && !seen.has(it.id)) {
+      out.push(map[it.id]);
+      seen.add(it.id);
+    }
+  }
+  for (const it of (olderList || [])) {
+    if (it && it.id && map[it.id] && !seen.has(it.id)) {
+      out.push(map[it.id]);
+      seen.add(it.id);
+    }
+  }
+  return out;
+}
+
 function mergeFamily(current, incoming) {
   current = current || {};
   incoming = incoming || {};
@@ -80,10 +129,10 @@ function mergeFamily(current, incoming) {
     claimsMerged = Array.isArray(newer.claims) ? newer.claims : (Array.isArray(older.claims) ? older.claims : []);
   }
 
-  let healthMerged = preferList(newer.healthItems, older.healthItems, incomingIsNewer && Array.isArray(incoming.healthItems));
-  if (Array.isArray(incoming.healthItems) && incomingIsNewer) {
-    healthMerged = incoming.healthItems;
-  }
+  const healthMerged = mergeHealthItems(
+    Array.isArray(newer.healthItems) ? newer.healthItems : [],
+    Array.isArray(older.healthItems) ? older.healthItems : []
+  );
 
   const merged = {
     name: newer.name || older.name || 'سارینا',
@@ -133,7 +182,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
-      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 5 });
+      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 6 });
     }
 
     if (path !== '/family/sarina') {
