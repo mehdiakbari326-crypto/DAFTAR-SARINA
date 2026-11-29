@@ -1,7 +1,9 @@
 /* reset-sync-v41: patch mergeDays/push so today reset is not refilled from remote */
 (function(){
-  function emptyDay(stamp){
-    return {tasks:{}, notes:[], behaviors:{}, _reset: stamp||Date.now()};
+  function emptyDay(stamp, weight){
+    var d={tasks:{}, notes:[], behaviors:{}, _reset: stamp||Date.now()};
+    if(weight!=null && weight!=='') d.weight=weight;
+    return d;
   }
 
   function patchMergeDays(){
@@ -21,7 +23,8 @@
               var emptyT = !d.tasks || !Object.keys(d.tasks).length;
               var emptyB = !d.behaviors || !Object.keys(d.behaviors).length;
               if(d._reset || (emptyT && emptyB)){
-                S.days[dk] = emptyDay(d._reset || S._daysResetAt[dk]);
+                var kw = d.weight!=null ? d.weight : null;
+                S.days[dk] = emptyDay(d._reset || S._daysResetAt[dk], kw);
               }
             });
           }
@@ -44,7 +47,12 @@
                 var loc = (typeof S !== 'undefined' && S.days && S.days[dk]) ? S.days[dk] : null;
                 var wantEmpty = !loc || loc._reset || !loc.tasks || !Object.keys(loc.tasks||{}).length;
                 if(wantEmpty){
-                  body.days[dk] = emptyDay(body._daysResetAt[dk]);
+                  var keepW=null;
+                  try{
+                    if(loc && loc.weight!=null) keepW=loc.weight;
+                    else if(body.days[dk] && body.days[dk].weight!=null) keepW=body.days[dk].weight;
+                  }catch(e){}
+                  body.days[dk] = emptyDay(body._daysResetAt[dk], keepW);
                 }
               });
               init = Object.assign({}, init, { body: JSON.stringify(body) });
