@@ -27,7 +27,7 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2309
+          CODE=2310
           NAME="3.13"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
@@ -170,7 +170,12 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        env:
+          GRADLE_OPTS: -Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g
+        run: |
+          set -e
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK with version
         env:
