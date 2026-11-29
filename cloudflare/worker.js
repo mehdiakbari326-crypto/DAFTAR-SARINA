@@ -1,4 +1,4 @@
-/* Sarina Daftar Worker v6 — health lastDate merge by id + lastDateAt */
+/* Sarina Daftar Worker v7 — per-day reset + health lastDate merge */
 const KEY = 'family/sarina';
 
 function corsHeaders() {
@@ -37,6 +37,8 @@ function mergeDays(a, b) {
     out[k] = { tasks, notes };
     if (weight != null) out[k].weight = weight;
     if (Object.keys(behaviors).length) out[k].behaviors = behaviors;
+    if (db._reset != null) out[k]._reset = db._reset;
+    else if (da._reset != null) out[k]._reset = da._reset;
   }
   return out;
 }
@@ -116,6 +118,29 @@ function mergeFamily(current, incoming) {
     daysMerged = current.days && typeof current.days === 'object' ? current.days : {};
   } else {
     daysMerged = mergeDays(current.days || {}, incoming.days || {});
+    const iSt = incoming._daysResetAt || {};
+    const cSt = current._daysResetAt || {};
+    const allKeys = new Set([
+      ...Object.keys(daysMerged || {}),
+      ...Object.keys(incoming.days || {}),
+      ...Object.keys(current.days || {}),
+      ...Object.keys(iSt),
+      ...Object.keys(cSt),
+    ]);
+    for (const dk of allKeys) {
+      if (dk === '_all') continue;
+      const iAt = iSt[dk] || 0;
+      const cAt = cSt[dk] || 0;
+      if (iAt > cAt) {
+        daysMerged[dk] = (incoming.days && incoming.days[dk])
+          ? incoming.days[dk]
+          : { tasks: {}, notes: [], behaviors: {} };
+      } else if (cAt > iAt) {
+        daysMerged[dk] = (current.days && current.days[dk])
+          ? current.days[dk]
+          : { tasks: {}, notes: [], behaviors: {} };
+      }
+    }
   }
 
   let claimsMerged;
@@ -182,7 +207,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
-      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 6 });
+      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 7 });
     }
 
     if (path !== '/family/sarina') {
