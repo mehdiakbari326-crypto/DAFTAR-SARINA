@@ -11,7 +11,7 @@
     var st=document.createElement('style');
     st.id='weather-tehran-v42-css';
     st.textContent=[
-      '#wxSlot{min-height:'+SLOT_H+'px;height:0 0 12px;display:block;box-sizing:border-box}',
+      '#wxSlot{min-height:'+SLOT_H+'px;height:auto;margin:0 0 12px;display:block;box-sizing:border-box}',
       '#wxSlot:empty{min-height:'+SLOT_H+'px}',
       '.wx-card{position:relative;overflow:hidden;border-radius:24px;padding:14px 14px 12px;margin:0;color:#1e293b;',
       'background:linear-gradient(145deg,#E0F2FE,#FEF3C7 55%,#FCE7F3);border:2px solid rgba(255,255,255,.7);',
