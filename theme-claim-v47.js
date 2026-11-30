@@ -37,31 +37,47 @@
   }
   function setMascot(m){
     try{ localStorage.setItem(LS_MASCOT, m); }catch(e){}
-    var el=document.getElementById('shMascotBtn');
-    if(el) el.textContent=m;
-    document.querySelectorAll('.sh-pick-mascot').forEach(function(b){
-      b.classList.toggle('on', b.getAttribute('data-mascot')===m);
-    });
+    // apply everywhere visible
+    try{
+      var el=document.getElementById('shMascotBtn');
+      if(el) el.textContent=m;
+      document.querySelectorAll('#shMascotOpen .ic, #shMascotOpen').forEach(function(n){
+        if(n.classList && n.classList.contains('ic')) n.textContent=m;
+      });
+      var openBtn=document.getElementById('shMascotOpen');
+      if(openBtn){
+        var ic=openBtn.querySelector('.ic');
+        if(ic) ic.textContent=m;
+      }
+      document.querySelectorAll('.mascot, .fun-hero .mascot, .hero .mascot').forEach(function(n){
+        n.textContent=m;
+      });
+      document.querySelectorAll('.sh-pick-mascot').forEach(function(b){
+        b.classList.toggle('on', b.getAttribute('data-mascot')===m);
+      });
+    }catch(e){}
   }
 
   function injectCelebCss(){
-    if(document.getElementById('claim-celeb-v47-css')) return;
+    if(document.getElementById('claim-celeb-v47-css')){
+      var old=document.getElementById('claim-celeb-v47-css');
+      if(old&&old.parentNode) old.parentNode.removeChild(old);
+    }
     var st=document.createElement('style');
     st.id='claim-celeb-v47-css';
     st.textContent=[
-      '@keyframes v47-float{0%{transform:translate3d(0,100vh,0) scale(.55);opacity:0}12%{opacity:1}100%{transform:translate3d(0,-18vh,0) scale(1);opacity:1}}',
+      '@keyframes v47-float{0%{transform:translate3d(0,0,0) scale(.7);opacity:0}10%{opacity:1}100%{transform:translate3d(0,-48vh,0) scale(1);opacity:1}}',
       '@keyframes v47-pop{0%{transform:scale(1);opacity:1}100%{transform:scale(1.6);opacity:0}}',
-      '@keyframes v47-title{0%{transform:translate(-50%,-50%) scale(.45);opacity:0}18%{transform:translate(-50%,-50%) scale(1.12);opacity:1}72%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(.92);opacity:0}}',
+      '@keyframes v47-title{0%{transform:translate(-50%,-50%) scale(.45);opacity:0}12%{transform:translate(-50%,-50%) scale(1.1);opacity:1}85%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(.95);opacity:0}}',
       '#v47-celeb{position:fixed;inset:0;z-index:99999;pointer-events:none;overflow:hidden;contain:strict}',
       '#v47-celeb canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
-      '#v47-celeb .bal{position:absolute;bottom:0;font-size:40px;will-change:transform,opacity;animation:v47-float 1.8s cubic-bezier(.22,.8,.3,1) forwards}',
+      '#v47-celeb .bal{position:absolute;bottom:4%;font-size:44px;will-change:transform,opacity;animation:v47-float 2.2s cubic-bezier(.22,.75,.3,1) forwards}',
       '#v47-celeb .bal.pop{animation:v47-pop .28s ease-out forwards}',
-      '#v47-celeb .title{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#A78BFA,#F472B6);color:#fff;font-weight:800;font-size:22px;padding:16px 22px;border-radius:22px;box-shadow:0 12px 40px rgba(155,109,255,.45);text-align:center;max-width:86%;animation:v47-title 2.8s ease forwards;font-family:Vazirmatn,Tahoma,sans-serif;will-change:transform,opacity}'
+      '#v47-celeb .title{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#A78BFA,#F472B6);color:#fff;font-weight:800;font-size:22px;padding:16px 22px;border-radius:22px;box-shadow:0 12px 40px rgba(155,109,255,.45);text-align:center;max-width:86%;animation:v47-title 5s ease forwards;font-family:Vazirmatn,Tahoma,sans-serif;will-change:transform,opacity}'
     ].join('');
     document.head.appendChild(st);
   }
 
-  /* Canvas confetti — GPU-friendly, limited particles */
   function runCanvasConfetti(root, bursts){
     var canvas=document.createElement('canvas');
     canvas.width=Math.min(window.innerWidth, 480) * (window.devicePixelRatio>1.5?1.5:1);
@@ -160,12 +176,12 @@
         bursts.push({x:r.left+r.width/2, y:r.top+r.height/2, n:12});
       });
       stopConf=runCanvasConfetti(root, bursts);
-    }, 1400);
+    }, 2200);
 
     setTimeout(function(){
       try{ if(stopConf) stopConf(); }catch(e){}
       if(root.parentNode) root.parentNode.removeChild(root);
-    }, 3000);
+    }, 5200);
   }
 
   function togglePanel(id, hideId){
@@ -246,6 +262,7 @@
       try{ showToast('ماسکوت: '+msc); }catch(err){}
       var p2=document.getElementById('shMascotPanel');
       if(p2) p2.style.display='none';
+      try{ if(typeof render==='function') setTimeout(function(){ render(); setMascot(msc); }, 60); }catch(err){}
       return;
     }
 
@@ -263,7 +280,7 @@
       try{ if(typeof lsSave==='function') lsSave(); }catch(err){}
       rewardParty(rew.t);
       try{ showToast('پاداش دریافت شد! 🎁'); }catch(err){}
-      setTimeout(function(){ try{ if(typeof render==='function') render(); }catch(err){} }, 3000);
+      setTimeout(function(){ try{ if(typeof render==='function') render(); }catch(err){} }, 5200);
       return;
     }
   }, true);
@@ -276,5 +293,29 @@
 
   setTimeout(enrichPanels, 500);
   setTimeout(enrichPanels, 1500);
-  console.log('theme-claim-v47 active (canvas confetti)');
+
+  function syncHeaderMascot(){
+    try{
+      if(!isChild()) return;
+      var m=getMascot();
+      document.querySelectorAll('.mascot, .fun-hero .mascot, .hero .mascot').forEach(function(n){ n.textContent=m; });
+      var el=document.getElementById('shMascotBtn');
+      if(el) el.textContent=m;
+      var openBtn=document.getElementById('shMascotOpen');
+      if(openBtn){ var ic=openBtn.querySelector('.ic'); if(ic) ic.textContent=m; }
+    }catch(e){}
+  }
+  if(typeof render==='function' && !render.__mascotSync){
+    var _r=render;
+    render=function(){
+      var out=_r.apply(this,arguments);
+      setTimeout(syncHeaderMascot, 30);
+      setTimeout(syncHeaderMascot, 200);
+      return out;
+    };
+    render.__mascotSync=true;
+  }
+  setTimeout(syncHeaderMascot, 400);
+
+  console.log('theme-claim-v47 active (mascot+balloon fix)');
 })();
