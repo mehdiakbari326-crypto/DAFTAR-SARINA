@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2318
-          NAME="3.21"
+          CODE=2319
+          NAME="3.22"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -140,7 +140,7 @@ jobs:
               print('motivate pattern missing')
 
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.21';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.22';\n" + t
           p.write_text(t, encoding='utf-8')
           print('patched app.js', p.stat().st_size)
           PY
