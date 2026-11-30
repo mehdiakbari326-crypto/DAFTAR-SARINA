@@ -1,11 +1,7 @@
-/* fast-sync-v50: near-instant multi-device sync
- * - push almost immediately after local change
- * - pull every 2s while visible
- * - pull on focus / visibility / online
- */
+/* fast-sync-v50b: quiet near-instant sync — no toast spam, no flicker */
 (function(){
-  var PULL_MS = 2000;
-  var PUSH_MS = 60;
+  var PULL_MS = 3000;
+  var PUSH_MS = 80;
   var pullTimer = null;
   var pushTimer = null;
   var lastPullAt = 0;
@@ -15,26 +11,46 @@
   function forcePush(){
     var a = api();
     if(!a || typeof a.push !== 'function') return Promise.resolve(false);
-    try{
-      return Promise.resolve(a.push()).catch(function(){ return false; });
-    }catch(e){ return Promise.resolve(false); }
+    try{ return Promise.resolve(a.push()).catch(function(){ return false; }); }
+    catch(e){ return Promise.resolve(false); }
   }
 
-  function forcePull(){
+  function silentPull(){
     var a = api();
-    if(!a || typeof a.pull !== 'function') return Promise.resolve(false);
+    if(!a) return Promise.resolve(false);
     var now = Date.now();
-    if(now - lastPullAt < 400) return Promise.resolve(false);
+    if(now - lastPullAt < 800) return Promise.resolve(false);
     lastPullAt = now;
     try{
-      return Promise.resolve(a.pull()).catch(function(){ return false; });
+      if(typeof a.pullSilent === 'function'){
+        return Promise.resolve(a.pullSilent()).catch(function(){ return false; });
+      }
+      var _toast = null, muted = false;
+      try{
+        if(typeof showToast === 'function'){
+          _toast = showToast;
+          showToast = function(msg){
+            var m = String(msg||'');
+            if(m.indexOf('دریافت') >= 0 || m.indexOf('همگام') >= 0) return;
+            return _toast.apply(this, arguments);
+          };
+          muted = true;
+        }
+      }catch(e){}
+      return Promise.resolve(a.pull()).then(function(ok){
+        if(muted){ try{ showToast = _toast; }catch(e){} }
+        return ok;
+      }).catch(function(){
+        if(muted){ try{ showToast = _toast; }catch(e){} }
+        return false;
+      });
     }catch(e){ return Promise.resolve(false); }
   }
 
   function scheduleFastPush(){
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(function(){
-      forcePush().then(function(){ setTimeout(forcePull, 300); });
+      forcePush().then(function(){ setTimeout(silentPull, 400); });
     }, PUSH_MS);
   }
 
@@ -43,7 +59,7 @@
     pullTimer = setInterval(function(){
       try{
         if(document.visibilityState !== 'visible') return;
-        forcePull();
+        silentPull();
       }catch(e){}
     }, PULL_MS);
   }
@@ -57,14 +73,14 @@
        a==='approve' || a==='reject' || a==='approve-all' || a==='reject-all' ||
        a==='log-health' || a==='del-task-perm' || a==='del-reward' ||
        a==='del-health' || a==='del-pos-beh' || a==='del-neg-beh'){
-      setTimeout(scheduleFastPush, 30);
-      setTimeout(scheduleFastPush, 200);
+      setTimeout(scheduleFastPush, 40);
+      setTimeout(scheduleFastPush, 220);
     }
   }, true);
 
   document.addEventListener('submit', function(){
-    setTimeout(scheduleFastPush, 40);
-    setTimeout(scheduleFastPush, 250);
+    setTimeout(scheduleFastPush, 50);
+    setTimeout(scheduleFastPush, 280);
   }, true);
 
   function hookSave(){
@@ -93,21 +109,32 @@
 
   try{
     document.addEventListener('visibilitychange', function(){
-      if(document.visibilityState === 'visible') forcePull();
+      if(document.visibilityState === 'visible') silentPull();
     });
-    window.addEventListener('focus', function(){ forcePull(); });
-    window.addEventListener('online', function(){ setTimeout(function(){ forcePush(); forcePull(); }, 200); });
+    window.addEventListener('focus', function(){ silentPull(); });
+    window.addEventListener('online', function(){ setTimeout(function(){ forcePush(); silentPull(); }, 250); });
+  }catch(e){}
+
+  try{
+    setInterval(function(){
+      document.querySelectorAll('.toast').forEach(function(el){
+        var t = el.textContent || '';
+        if(t.indexOf('دریافت') >= 0 || t.indexOf('همگام') >= 0){
+          try{ el.remove(); }catch(e){}
+        }
+      });
+    }, 1200);
   }catch(e){}
 
   function boot(){
     hookSave();
     startPullLoop();
-    forcePull();
+    silentPull();
   }
-  setTimeout(boot, 400);
-  setTimeout(boot, 1200);
-  setTimeout(hookSave, 2000);
+  setTimeout(boot, 500);
+  setTimeout(boot, 1500);
+  setTimeout(hookSave, 2200);
 
-  window.__fastSync50 = { push: forcePush, pull: forcePull, schedule: scheduleFastPush };
-  console.log('fast-sync-v50 active (pull '+PULL_MS+'ms, push '+PUSH_MS+'ms)');
+  window.__fastSync50 = { push: forcePush, pull: silentPull, schedule: scheduleFastPush };
+  console.log('fast-sync-v50b quiet active');
 })();
