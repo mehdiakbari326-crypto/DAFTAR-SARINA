@@ -1,4 +1,4 @@
-/* home-layout-v48: rewards above tasks; good behaviors; health display-only */
+/* home-layout-v48: health under weather area; rewards; tasks; good behaviors */
 (function(){
   function isChild(){
     try{
@@ -66,7 +66,6 @@
     }catch(e){}
     return '';
   }
-
   function getPosList(){
     try{
       if(typeof getPosBehaviors==='function') return getPosBehaviors()||[];
@@ -109,7 +108,6 @@
     h+='</section>';
     return h;
   }
-
   function getMascot(){
     try{
       var m=localStorage.getItem('sarina-mascot-v1');
@@ -136,6 +134,9 @@
     h+='<div class="sh-stars"><div class="lab">ستاره‌های امروز (کارهای انجام‌شده)</div>';
     h+='<div class="num">⭐ <span dir="ltr">'+done+' / '+maxP+'</span></div>';
     h+='<div class="sh-bar"><i style="width:'+pct+'%"></i></div></div></section>';
+
+    // Health first (wx-health moves it under weather widget)
+    h+=healthDisplayOnly();
 
     h+='<section class="sh-rew">';
     if(nr&&nr.need>0) h+='<p class="soon">🎁 تا جایزه «'+esc(nr.r.t)+'»: <span dir="ltr">'+nr.need+'</span> ستاره</p>';
@@ -164,8 +165,6 @@
 
     h+=goodBehBlock(k);
 
-    h+=healthDisplayOnly();
-
     h+='<section class="sh-card"><div class="sh-mini">';
     h+='<button type="button" id="shThemeOpen"><span class="ic">🎨</span>تم من</button>';
     h+='<button type="button" data-act="view" data-v="health"><span class="ic">🥗</span>سلامتی</button>';
@@ -190,5 +189,5 @@
   patch();
   setTimeout(patch,400);
   setTimeout(patch,1200);
-  console.log('home-layout-v48 active (good behaviors)');
+  console.log('home-layout-v48 active (health under wx)');
 })();
