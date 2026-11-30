@@ -1,4 +1,4 @@
-/* home-layout-v48: rewards above tasks; health display-only on child */
+/* home-layout-v48: rewards above tasks; good behaviors; health display-only */
 (function(){
   function isChild(){
     try{
@@ -66,6 +66,50 @@
     }catch(e){}
     return '';
   }
+
+  function getPosList(){
+    try{
+      if(typeof getPosBehaviors==='function') return getPosBehaviors()||[];
+      return (S&&S.posBehaviors)||[];
+    }catch(e){ return (S&&S.posBehaviors)||[]; }
+  }
+  function behStatus(kind,title,k){
+    try{
+      if(typeof getBehStatus==='function') return getBehStatus(k,kind,title);
+      var b=(((S.days||{})[k]||{}).behaviors)||{};
+      return b[kind+':'+title]||null;
+    }catch(e){ return null; }
+  }
+  function behPending(kind,title){
+    try{
+      var list=S.pendingChanges||[];
+      for(var i=0;i<list.length;i++){
+        var p=list[i];
+        if(p&&p.type==='mark-beh'&&p.payload&&p.payload.kind===kind&&p.payload.title===title)
+          return 'در انتظار تأیید';
+      }
+    }catch(e){}
+    return '';
+  }
+  function goodBehBlock(k){
+    var pos=getPosList();
+    if(!pos.length) return '';
+    var h='<section class="sh-card"><h2>💚 رفتارهای خوب</h2>';
+    pos.forEach(function(title){
+      var st=behStatus('pos',title,k);
+      var pend=behPending('pos',title);
+      var cls='sh-task'+(st==='done'?' done':st==='missed'?' missed':pend?' pend':'');
+      h+='<div class="'+cls+'">';
+      h+='<div class="t">'+esc(title)+(pend?' <span class="muted" style="font-size:11px">('+pend+')</span>':'')+'</div>';
+      h+='<div class="acts">';
+      h+='<button type="button" class="ok'+(st==='done'?' on':'')+'" data-act="mark-beh" data-kind="pos" data-title="'+esc(title)+'" data-s="done">✓ انجام شد</button>';
+      h+='<button type="button" class="no'+(st==='missed'?' on':'')+'" data-act="mark-beh" data-kind="pos" data-title="'+esc(title)+'" data-s="missed">هنوز نه</button>';
+      h+='</div></div>';
+    });
+    h+='</section>';
+    return h;
+  }
+
   function getMascot(){
     try{
       var m=localStorage.getItem('sarina-mascot-v1');
@@ -118,6 +162,8 @@
     }
     h+='</section>';
 
+    h+=goodBehBlock(k);
+
     h+=healthDisplayOnly();
 
     h+='<section class="sh-card"><div class="sh-mini">';
@@ -144,5 +190,5 @@
   patch();
   setTimeout(patch,400);
   setTimeout(patch,1200);
-  console.log('home-layout-v48 active');
+  console.log('home-layout-v48 active (good behaviors)');
 })();
