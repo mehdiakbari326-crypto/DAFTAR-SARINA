@@ -1,4 +1,4 @@
-/* theme-claim-v47: fix theme/mascot; more variety; claim balloon+canvas confetti */
+/* theme-claim-v47: theme/mascot + claim balloons + canvas confetti + pop sound */
 (function(){
   var MASCOTS=['🦄','🐱','🐰','🐻','🦊','🐼','🐯','🦋','🐶','🐸','🐙','🦩','🐞','🐢','🐳','🐥','🐨','🦁','🐷','🐵','🌸','⭐','🌈','💖'];
   var THEMES=[
@@ -37,21 +37,12 @@
   }
   function setMascot(m){
     try{ localStorage.setItem(LS_MASCOT, m); }catch(e){}
-    // apply everywhere visible
     try{
       var el=document.getElementById('shMascotBtn');
       if(el) el.textContent=m;
-      document.querySelectorAll('#shMascotOpen .ic, #shMascotOpen').forEach(function(n){
-        if(n.classList && n.classList.contains('ic')) n.textContent=m;
-      });
       var openBtn=document.getElementById('shMascotOpen');
-      if(openBtn){
-        var ic=openBtn.querySelector('.ic');
-        if(ic) ic.textContent=m;
-      }
-      document.querySelectorAll('.mascot, .fun-hero .mascot, .hero .mascot').forEach(function(n){
-        n.textContent=m;
-      });
+      if(openBtn){ var ic=openBtn.querySelector('.ic'); if(ic) ic.textContent=m; }
+      document.querySelectorAll('.mascot, .fun-hero .mascot, .hero .mascot').forEach(function(n){ n.textContent=m; });
       document.querySelectorAll('.sh-pick-mascot').forEach(function(b){
         b.classList.toggle('on', b.getAttribute('data-mascot')===m);
       });
@@ -76,6 +67,54 @@
       '#v47-celeb .title{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#A78BFA,#F472B6);color:#fff;font-weight:800;font-size:22px;padding:16px 22px;border-radius:22px;box-shadow:0 12px 40px rgba(155,109,255,.45);text-align:center;max-width:86%;animation:v47-title 5s ease forwards;font-family:Vazirmatn,Tahoma,sans-serif;will-change:transform,opacity}'
     ].join('');
     document.head.appendChild(st);
+  }
+
+  var _audioCtx=null;
+  function getAudioCtx(){
+    try{
+      if(!_audioCtx) _audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(_audioCtx.state==='suspended') _audioCtx.resume();
+      return _audioCtx;
+    }catch(e){ return null; }
+  }
+  function playPopSound(delay){
+    delay=delay||0;
+    setTimeout(function(){
+      try{
+        var ctx=getAudioCtx();
+        if(!ctx) return;
+        var t0=ctx.currentTime;
+        for(var i=0;i<4;i++){
+          (function(i){
+            var t=t0+i*0.06;
+            var osc=ctx.createOscillator();
+            var g=ctx.createGain();
+            var f=ctx.createBiquadFilter();
+            osc.type='sine';
+            osc.frequency.setValueAtTime(180+Math.random()*90, t);
+            osc.frequency.exponentialRampToValueAtTime(40, t+0.12);
+            f.type='lowpass';
+            f.frequency.setValueAtTime(1200, t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.35, t+0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t+0.14);
+            osc.connect(f); f.connect(g); g.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t+0.16);
+            var n=ctx.createBufferSource();
+            var buf=ctx.createBuffer(1, Math.floor(ctx.sampleRate*0.08), ctx.sampleRate);
+            var data=buf.getChannelData(0);
+            for(var j=0;j<data.length;j++) data[j]=(Math.random()*2-1)*Math.pow(1-j/data.length,2);
+            var ng=ctx.createGain();
+            ng.gain.setValueAtTime(0.12, t);
+            ng.gain.exponentialRampToValueAtTime(0.0001, t+0.08);
+            n.buffer=buf;
+            n.connect(ng); ng.connect(ctx.destination);
+            n.start(t);
+          })(i);
+        }
+      }catch(e){}
+    }, delay);
   }
 
   function runCanvasConfetti(root, bursts){
@@ -147,6 +186,7 @@
 
   function rewardParty(name){
     injectCelebCss();
+    try{ getAudioCtx(); }catch(e){}
     var old=document.getElementById('v47-celeb');
     if(old&&old.parentNode) old.parentNode.removeChild(old);
     var root=document.createElement('div');
@@ -175,6 +215,7 @@
         var r=b.getBoundingClientRect();
         bursts.push({x:r.left+r.width/2, y:r.top+r.height/2, n:12});
       });
+      playPopSound(0);
       stopConf=runCanvasConfetti(root, bursts);
     }, 2200);
 
@@ -317,5 +358,9 @@
   }
   setTimeout(syncHeaderMascot, 400);
 
-  console.log('theme-claim-v47 active (mascot+balloon fix)');
+  function unlockAudio(){ try{ getAudioCtx(); }catch(e){} document.removeEventListener('touchstart', unlockAudio, true); document.removeEventListener('click', unlockAudio, true); }
+  document.addEventListener('touchstart', unlockAudio, true);
+  document.addEventListener('click', unlockAudio, true);
+
+  console.log('theme-claim-v47 active (pop sound)');
 })();
