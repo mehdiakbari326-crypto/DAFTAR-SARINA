@@ -1,4 +1,4 @@
-/* home-layout-v48: health under weather area; rewards; tasks; good behaviors */
+/* home-layout-v48: cal+mood+prizes + health + rewards + tasks + good beh */
 (function(){
   function isChild(){
     try{
@@ -108,6 +108,91 @@
     h+='</section>';
     return h;
   }
+
+  function childCalBlock(k){
+    k=k||(typeof todayKey==='function'?todayKey():'');
+    try{
+      if(typeof prettyDatebar==='function'){
+        var prev=typeof curKey!=='undefined'?curKey:null;
+        try{ if(typeof curKey!=='undefined') curKey=k; }catch(e){}
+        var html=prettyDatebar();
+        try{ if(prev!=null) curKey=prev; }catch(e){}
+        return html;
+      }
+    }catch(e){}
+    var rest=k;
+    try{ if(typeof fmtFull!=='undefined'&&typeof fromKey==='function') rest=fmtFull.format(fromKey(k)); }catch(e){}
+    var done=0,max=1,pct=0,total=0;
+    try{ done=typeof taskDone==='function'?taskDone(k):0; }catch(e){}
+    try{ max=typeof taskMax==='function'?taskMax():1; }catch(e){}
+    try{ pct=typeof taskPct==='function'?taskPct(k):0; }catch(e){}
+    try{ total=typeof dayTotal==='function'?dayTotal(k):0; }catch(e){}
+    var cheer=pct>=80?'🎈 عالیه!':pct>=50?'💪 ادامه بده!':'🌱 شروع کن!';
+    return '<div class="cal-card fun-cal">'
+      +'<button type="button" class="cal-nav" data-act="day" data-n="-1" aria-label="روز قبل">›</button>'
+      +'<div class="cal-mid">'
+      +'<div class="cal-emoji">🌟</div>'
+      +'<div class="cal-date">'+esc(rest)+'</div>'
+      +'<span class="cal-badge">'+cheer+' امروز</span>'
+      +'<div class="cal-points">تسک‌ها: <b>'+fa(done)+'</b> از <b>'+fa(max)+'</b>'
+      +' <span class="cal-pct">('+fa(pct)+'٪)</span></div>'
+      +'<div class="cal-points" style="margin-top:2px">امتیاز روز: <b>'+(total>=0?'+':'')+fa(total)+'</b></div>'
+      +'<div class="cal-bar"><i style="width:'+pct+'%"></i></div>'
+      +'</div>'
+      +'<button type="button" class="cal-nav" data-act="day" data-n="1" disabled aria-label="روز بعد">‹</button>'
+      +'</div>';
+  }
+
+  function childMoodRow(k){
+    k=k||(typeof todayKey==='function'?todayKey():'');
+    var done=0,missed=0,pos=0,neg=0;
+    try{
+      var st=typeof dayStats==='function'?dayStats(k):{};
+      done=st.done||0; missed=st.missed||0; pos=st.pos||0; neg=st.neg||0;
+    }catch(e){}
+    var h='<div class="mood-row">';
+    h+='<div class="mood-chip ok"><span class="mc-emoji">✅</span><div class="mc-num">'+fa(done)+'</div><div class="mc-lab">تسک انجام‌شده</div></div>';
+    h+='<div class="mood-chip good"><span class="mc-emoji">💚</span><div class="mc-num">'+fa(pos)+'</div><div class="mc-lab">رفتار قشنگ</div></div>';
+    h+='<div class="mood-chip warn"><span class="mc-emoji">⏳</span><div class="mc-num">'+fa(missed)+'</div><div class="mc-lab">تسک مانده</div></div>';
+    h+='<div class="mood-chip bad"><span class="mc-emoji">🌧️</span><div class="mc-num">'+fa(neg)+'</div><div class="mc-lab">رفتار منفی</div></div>';
+    h+='</div>';
+    return h;
+  }
+
+  function childWeekBar(){
+    var week=0,goal=15;
+    try{ week=typeof safeWeekScore==='function'?safeWeekScore():0; }catch(e){}
+    try{ goal=(S&&S.goal)||15; }catch(e){}
+    var pct=Math.min(100,Math.round((week/Math.max(1,goal))*100));
+    return '<section class="sh-card" style="text-align:center">'
+      +'<p style="margin:0;font-weight:800;color:#6B3FBF;font-size:15px">امتیاز این هفته <span dir="ltr">'+fa(week)+'</span> از <span dir="ltr">'+fa(goal)+'</span></p>'
+      +'<div class="sh-bar" style="margin-top:8px;height:10px;background:#EDE4FF;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:'+pct+'%;background:linear-gradient(90deg,#A78BFA,#F472B6)"></i></div>'
+      +'</section>';
+  }
+
+  function childPrizesBlock(){
+    try{ if(typeof prizesPanel==='function') return prizesPanel(); }catch(e){}
+    var today=typeof todayKey==='function'?todayKey():'';
+    var dayPts=0,weekPts=0,monthPts=0,avail=0;
+    try{ dayPts=typeof dayTotal==='function'?dayTotal(today):0; }catch(e){}
+    try{ weekPts=typeof safeWeekScore==='function'?safeWeekScore():0; }catch(e){}
+    try{
+      if(typeof addDays==='function'&&typeof score==='function'&&typeof dayStats==='function'){
+        for(var m=0;m<30;m++) monthPts+=score(dayStats(addDays(today,-m)));
+      }
+    }catch(e){}
+    try{ avail=typeof safeAvailable==='function'?safeAvailable():(typeof availablePoints==='function'?availablePoints():0); }catch(e){}
+    var h='<section class="card prizes-card sh-card">';
+    h+='<div class="card-h"><h2>🏆 جوایز و دستاوردها</h2></div>';
+    h+='<p class="muted" style="margin:0 0 8px">ستاره‌های قابل خرج: <b style="color:var(--accent-deep)">'+fa(avail)+'</b></p>';
+    h+='<div class="prize-tabs" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">';
+    h+='<div class="prize-box day" style="background:#FFFBEB;border-radius:16px;padding:10px;text-align:center"><div class="pb-icon">⭐</div><div class="pb-label">امروز</div><div class="pb-val">'+fa(dayPts)+' امتیاز</div></div>';
+    h+='<div class="prize-box week" style="background:#F5F3FF;border-radius:16px;padding:10px;text-align:center"><div class="pb-icon">🌈</div><div class="pb-label">این هفته</div><div class="pb-val">'+fa(weekPts)+' امتیاز</div></div>';
+    h+='<div class="prize-box month" style="background:#FDF2F8;border-radius:16px;padding:10px;text-align:center"><div class="pb-icon">👑</div><div class="pb-label">۳۰ روز</div><div class="pb-val">'+fa(monthPts)+' امتیاز</div></div>';
+    h+='</div></section>';
+    return h;
+  }
+
   function getMascot(){
     try{
       var m=localStorage.getItem('sarina-mascot-v1');
@@ -135,7 +220,11 @@
     h+='<div class="num">⭐ <span dir="ltr">'+done+' / '+maxP+'</span></div>';
     h+='<div class="sh-bar"><i style="width:'+pct+'%"></i></div></div></section>';
 
-    // Health first (wx-health moves it under weather widget)
+    h+=childCalBlock(k);
+    h+=childMoodRow(k);
+    h+=childWeekBar();
+    h+=childPrizesBlock();
+
     h+=healthDisplayOnly();
 
     h+='<section class="sh-rew">';
@@ -189,5 +278,5 @@
   patch();
   setTimeout(patch,400);
   setTimeout(patch,1200);
-  console.log('home-layout-v48 active (health under wx)');
+  console.log('home-layout-v48 active (cal+prizes)');
 })();
