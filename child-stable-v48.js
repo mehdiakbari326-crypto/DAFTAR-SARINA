@@ -1,4 +1,4 @@
-/* child-stable-v48: no scroll jump on Sarina buttons; block health log on child */
+/* child-stable-v48: no scroll jump; weather full height; block health log on child */
 (function(){
   function isChild(){
     try{
@@ -74,8 +74,8 @@
     var st=document.createElement('style');
     st.id='child-stable-v48-css';
     st.textContent=[
-      '#wxSlot{min-height:72px!important;height:72px!important;overflow:hidden;margin:0 0 10px!important}',
-      '#wxSlot .wx-card{height:72px!important;box-sizing:border-box;overflow:hidden}',
+      '#wxSlot{min-height:128px!important;height:auto!important;overflow:visible!important;margin:0 0 12px!important}',
+      '#wxSlot .wx-card{min-height:120px!important;height:auto!important;overflow:visible!important;box-sizing:border-box}',
       'body.sh-child .sh-hchip{pointer-events:none!important;cursor:default}',
       'body.sh-child button,body.sh-child [data-act]{touch-action:manipulation}',
       '.toast,.toast-live{position:fixed!important;bottom:90px!important;left:50%!important;transform:translateX(-50%)!important;z-index:9999}'
