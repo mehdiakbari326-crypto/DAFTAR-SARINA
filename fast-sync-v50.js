@@ -1,7 +1,7 @@
-/* fast-sync-v50b: quiet near-instant sync — no toast spam, no flicker */
+/* fast-sync-v50c: quiet sync — 5s silent pull, no forced render, no jump */
 (function(){
-  var PULL_MS = 3000;
-  var PUSH_MS = 80;
+  var PULL_MS = 5000;
+  var PUSH_MS = 100;
   var pullTimer = null;
   var pushTimer = null;
   var lastPullAt = 0;
@@ -19,30 +19,30 @@
     var a = api();
     if(!a) return Promise.resolve(false);
     var now = Date.now();
-    if(now - lastPullAt < 800) return Promise.resolve(false);
+    if(now - lastPullAt < 2000) return Promise.resolve(false);
     lastPullAt = now;
+    var y = 0;
+    try{ y = window.scrollY || window.pageYOffset || 0; }catch(e){}
     try{
-      if(typeof a.pullSilent === 'function'){
-        return Promise.resolve(a.pullSilent()).catch(function(){ return false; });
-      }
-      var _toast = null, muted = false;
-      try{
-        if(typeof showToast === 'function'){
-          _toast = showToast;
+      var p;
+      if(typeof a.pullSilent === 'function') p = Promise.resolve(a.pullSilent());
+      else if(typeof a.pull === 'function'){
+        var _t = typeof showToast==='function' ? showToast : null;
+        if(_t){
           showToast = function(msg){
-            var m = String(msg||'');
-            if(m.indexOf('دریافت') >= 0 || m.indexOf('همگام') >= 0) return;
-            return _toast.apply(this, arguments);
+            var m=String(msg||'');
+            if(m.indexOf('دریافت')>=0 || m.indexOf('همگام')>=0) return;
+            return _t.apply(this, arguments);
           };
-          muted = true;
         }
-      }catch(e){}
-      return Promise.resolve(a.pull()).then(function(ok){
-        if(muted){ try{ showToast = _toast; }catch(e){} }
+        p = Promise.resolve(a.pull()).then(function(ok){
+          if(_t) try{ showToast=_t; }catch(e){}
+          return ok;
+        }).catch(function(){ if(_t) try{ showToast=_t; }catch(e){} return false; });
+      } else return Promise.resolve(false);
+      return p.then(function(ok){
+        try{ window.scrollTo(0, y); }catch(e){}
         return ok;
-      }).catch(function(){
-        if(muted){ try{ showToast = _toast; }catch(e){} }
-        return false;
       });
     }catch(e){ return Promise.resolve(false); }
   }
@@ -50,7 +50,7 @@
   function scheduleFastPush(){
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(function(){
-      forcePush().then(function(){ setTimeout(silentPull, 400); });
+      forcePush().then(function(){ setTimeout(silentPull, 500); });
     }, PUSH_MS);
   }
 
@@ -73,14 +73,14 @@
        a==='approve' || a==='reject' || a==='approve-all' || a==='reject-all' ||
        a==='log-health' || a==='del-task-perm' || a==='del-reward' ||
        a==='del-health' || a==='del-pos-beh' || a==='del-neg-beh'){
-      setTimeout(scheduleFastPush, 40);
-      setTimeout(scheduleFastPush, 220);
+      setTimeout(scheduleFastPush, 50);
+      setTimeout(scheduleFastPush, 250);
     }
   }, true);
 
   document.addEventListener('submit', function(){
-    setTimeout(scheduleFastPush, 50);
-    setTimeout(scheduleFastPush, 280);
+    setTimeout(scheduleFastPush, 60);
+    setTimeout(scheduleFastPush, 300);
   }, true);
 
   function hookSave(){
@@ -112,7 +112,7 @@
       if(document.visibilityState === 'visible') silentPull();
     });
     window.addEventListener('focus', function(){ silentPull(); });
-    window.addEventListener('online', function(){ setTimeout(function(){ forcePush(); silentPull(); }, 250); });
+    window.addEventListener('online', function(){ setTimeout(function(){ forcePush(); silentPull(); }, 300); });
   }catch(e){}
 
   try{
@@ -123,7 +123,7 @@
           try{ el.remove(); }catch(e){}
         }
       });
-    }, 1200);
+    }, 2000);
   }catch(e){}
 
   function boot(){
@@ -131,10 +131,10 @@
     startPullLoop();
     silentPull();
   }
-  setTimeout(boot, 500);
-  setTimeout(boot, 1500);
-  setTimeout(hookSave, 2200);
+  setTimeout(boot, 600);
+  setTimeout(boot, 1800);
+  setTimeout(hookSave, 2500);
 
   window.__fastSync50 = { push: forcePush, pull: silentPull, schedule: scheduleFastPush };
-  console.log('fast-sync-v50b quiet active');
+  console.log('fast-sync-v50c quiet 5s active');
 })();

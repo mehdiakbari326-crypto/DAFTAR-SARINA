@@ -1,4 +1,4 @@
-/* wx-health-v49: full weather height + health section under weather (parent+child) */
+/* wx-health-v49c: full weather height; place health once after render — NO interval (prevents jump) */
 (function(){
   try{
     var old=document.getElementById('wx-health-v49-css');
@@ -8,13 +8,14 @@
     st.textContent=[
       '#wxSlot{min-height:130px!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0 0 12px!important}',
       '#wxSlot .wx-card,#wxTehran{min-height:122px!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:14px!important}',
-      '#wxSlot .wx-meta,#wxSlot .wx-foot{display:block!important;opacity:1!important;visibility:visible!important}',
-      '#wxSlot .wx-row{align-items:center}'
+      '#wxSlot .wx-meta,#wxSlot .wx-foot{display:block!important;opacity:1!important;visibility:visible!important}'
     ].join('');
     document.head.appendChild(st);
   }catch(e){}
 
+  var placing = false;
   function placeHealthUnderWx(){
+    if(placing) return;
     try{
       var slot=document.getElementById('wxSlot');
       if(!slot||!slot.parentNode) return;
@@ -26,40 +27,43 @@
       });
       if(!health) return;
       if(slot.nextElementSibling===health) return;
+      placing = true;
+      var y = window.scrollY || 0;
       if(slot.nextSibling) host.insertBefore(health, slot.nextSibling);
       else host.appendChild(health);
-    }catch(e){}
+      try{ window.scrollTo(0, y); }catch(e){}
+      placing = false;
+    }catch(e){ placing = false; }
   }
 
-  function run(){
+  function runOnce(){
     try{
       var slot=document.getElementById('wxSlot');
       if(slot){
         slot.style.minHeight='130px';
         slot.style.height='auto';
         slot.style.overflow='visible';
-        var card=slot.querySelector('.wx-card,#wxTehran');
-        if(card){ card.style.height='auto'; card.style.overflow='visible'; card.style.minHeight='122px'; }
       }
       placeHealthUnderWx();
     }catch(e){}
   }
 
-  if(typeof render==='function' && !render.__wxHealth49){
+  if(typeof render==='function' && !render.__wxHealth49c){
     var _r=render;
     render=function(){
+      var y = window.scrollY || window.pageYOffset || 0;
       var out=_r.apply(this,arguments);
-      setTimeout(run, 20);
-      setTimeout(run, 120);
-      setTimeout(run, 400);
+      requestAnimationFrame(function(){
+        runOnce();
+        try{ window.scrollTo(0, y); }catch(e){}
+      });
+      setTimeout(function(){ try{ window.scrollTo(0, y); }catch(e){} }, 30);
       return out;
     };
-    render.__wxHealth49=true;
+    render.__wxHealth49c=true;
   }
 
-  setInterval(run, 2000);
-  setTimeout(run, 300);
-  setTimeout(run, 1000);
-  setTimeout(run, 2000);
-  console.log('wx-health-v49 active');
+  setTimeout(runOnce, 600);
+  setTimeout(runOnce, 1500);
+  console.log('wx-health-v49c no-interval active');
 })();
