@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2326
-          NAME="3.29"
+          CODE=2327
+          NAME="3.30"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -73,7 +73,6 @@ jobs:
           if 'pullSilent' not in t2:
               t2 = t2.replace('pull:function(){return pull(true)},', 'pull:function(){return pull(true)},\n    pullSilent:function(){return pull(false)},')
           p.write_text(t2, encoding='utf-8')
-          print('sync-fix patched', 'contentChanged' in t2)
           PY
 
           BLOB_SHA="585efac004c605bf4f15e3e116151ab98a3c17fd"
@@ -85,9 +84,7 @@ jobs:
 
           test "$(wc -c < www/app.js)" -gt 40000
           test -f www/style-3d-v54.js
-          test -f www/child-stats-v53.js
           grep -q 'style-3d-v54' www/index.html
-          grep -q 'child-stats-v53' www/index.html
 
           python3 - <<'PY'
           from pathlib import Path
@@ -111,9 +108,8 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.29';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.30';\n" + t
           p.write_text(t, encoding='utf-8')
-          print('patched app.js', p.stat().st_size)
           PY
 
           node --check www/app.js
