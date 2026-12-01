@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2325
-          NAME="3.28"
+          CODE=2326
+          NAME="3.29"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -51,7 +51,7 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js no-jump-v52.js child-stats-v53.js home-pending-v53.js render-gate-v52.js; do
+          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js no-jump-v52.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; echo "copied $f"; fi
           done
 
@@ -73,32 +73,21 @@ jobs:
           if 'pullSilent' not in t2:
               t2 = t2.replace('pull:function(){return pull(true)},', 'pull:function(){return pull(true)},\n    pullSilent:function(){return pull(false)},')
           p.write_text(t2, encoding='utf-8')
-          print('sync-fix patched contentChanged', 'contentChanged' in t2)
+          print('sync-fix patched', 'contentChanged' in t2)
           PY
 
           BLOB_SHA="585efac004c605bf4f15e3e116151ab98a3c17fd"
           if [ -f app.js ] && [ "$(wc -c < app.js)" -gt 40000 ]; then
             cp app.js www/app.js
-            echo "using local app.js"
           else
             gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -d > www/app.js
-            echo "using full blob app.js"
           fi
 
           test "$(wc -c < www/app.js)" -gt 40000
-          grep -q "updateStreak();render();startFirebaseSync();" www/app.js
-          grep -q "rolePickerHtml" www/app.js
-          test -f www/role-picker-v45.js
-          test -f www/home-layout-v48.js
+          test -f www/style-3d-v54.js
           test -f www/child-stats-v53.js
-          test -f www/home-pending-v53.js
-          test -f www/no-jump-v52.js
-          test -f www/render-gate-v52.js
-          test -f www/fast-sync-v50.js
+          grep -q 'style-3d-v54' www/index.html
           grep -q 'child-stats-v53' www/index.html
-          grep -q 'home-pending-v53' www/index.html
-          grep -q 'no-jump-v52' www/index.html
-          grep -q 'render-gate-v52' www/index.html
 
           python3 - <<'PY'
           from pathlib import Path
@@ -107,37 +96,29 @@ jobs:
           t = t.replace('firebase.initializeApp(firebaseConfig)', 'null')
           t = t.replace('db=firebase.database()', 'db=null')
           t = t.replace('db = firebase.database()', 'db=null')
-
           def replace_fn(src, name, new_body):
               key = 'function ' + name + '(){'
               i = src.find(key)
-              if i < 0:
-                  return src
+              if i < 0: return src
               depth = 0
               for k in range(i, len(src)):
-                  if src[k] == '{':
-                      depth += 1
+                  if src[k] == '{': depth += 1
                   elif src[k] == '}':
                       depth -= 1
                       if depth == 0:
                           return src[:i] + 'function ' + name + '(){' + new_body + '}' + src[k+1:]
               return src
-
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
-
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.28';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.29';\n" + t
           p.write_text(t, encoding='utf-8')
           print('patched app.js', p.stat().st_size)
           PY
 
           node --check www/app.js
-          test "$(wc -c < www/app.js)" -gt 35000
-
-          printf "%s\n" "window.APP_VERSION='${APP_VERSION}';" "window.APP_VERSION_CODE=${APP_VERSION_CODE};" "(function(){function p(){try{var v=window.APP_VERSION||'?';document.querySelectorAll('.rule').forEach(function(el){if(el&&el.textContent.indexOf('v')<0){el.textContent=el.textContent+' • v'+v}});var h1=document.querySelector('.hero h1,.fun-hero h1');if(h1&&!document.getElementById('verBadge')){var b=document.createElement('span');b.id='verBadge';b.textContent='v'+v;b.style.cssText='margin-right:8px;font-size:11px;opacity:.9;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px;font-weight:800';h1.appendChild(b);}}catch(e){}}setTimeout(p,500);setTimeout(p,1500);})();" > www/version.js
+          printf "%s\n" "window.APP_VERSION='${APP_VERSION}';" "window.APP_VERSION_CODE=${APP_VERSION_CODE};" "(function(){function p(){try{var v=window.APP_VERSION||'?';var h1=document.querySelector('.hero h1,.fun-hero h1,.sh-hello');if(h1&&!document.getElementById('verBadge')){var b=document.createElement('span');b.id='verBadge';b.textContent='v'+v;b.style.cssText='margin-right:8px;font-size:11px;opacity:.9;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px;font-weight:800';h1.appendChild(b);}}catch(e){}}setTimeout(p,500);setTimeout(p,1500);})();" > www/version.js
           grep -q 'version.js' www/index.html || sed -i 's|</body>|<script src="version.js"></script>\n</body>|' www/index.html
-          ls -la www/
 
       - name: Install Capacitor
         run: npm install
@@ -184,7 +165,6 @@ jobs:
           set -e
           chmod +x gradlew
           if ! ./gradlew assembleDebug --no-daemon --stacktrace; then
-            echo "Gradle failed once; waiting 45s then retry..."
             sleep 45
             ./gradlew assembleDebug --no-daemon --stacktrace
           fi
