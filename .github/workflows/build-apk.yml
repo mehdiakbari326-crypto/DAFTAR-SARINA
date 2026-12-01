@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2323
-          NAME="3.26"
+          CODE=2324
+          NAME="3.27"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -51,9 +51,31 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js; do
+          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js no-jump-v52.js render-gate-v52.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; echo "copied $f"; fi
           done
+
+          # Root jump fix: never re-render on _updatedAt-only changes
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('www/sync-fix.js')
+          t = p.read_text(encoding='utf-8')
+          t2 = t.replace(
+            'var changed = sigOf(remote) !== lastSig || remoteAt > lastRemoteAt;',
+            'var contentChanged = sigOf(remote) !== lastSig; var changed = contentChanged;'
+          )
+          if 'contentChanged' not in t2:
+              t2 = t.replace(
+                'if(changed || showMsg){ try{ if(typeof render===\'function\') render(); }catch(e){} }',
+                'var contentChanged = sigOf(remote) !== lastSig;\n      if(contentChanged || showMsg){ try{ if(typeof render===\'function\') render(); }catch(e){} }'
+              )
+          else:
+              t2 = t2.replace('if(changed || showMsg)', 'if(contentChanged || showMsg)')
+          if 'pullSilent' not in t2:
+              t2 = t2.replace('pull:function(){return pull(true)},', 'pull:function(){return pull(true)},\n    pullSilent:function(){return pull(false)},')
+          p.write_text(t2, encoding='utf-8')
+          print('sync-fix patched contentChanged', 'contentChanged' in t2)
+          PY
 
           BLOB_SHA="585efac004c605bf4f15e3e116151ab98a3c17fd"
           if [ -f app.js ] && [ "$(wc -c < app.js)" -gt 40000 ]; then
@@ -76,6 +98,8 @@ jobs:
           test -f www/wx-health-v49.js
           test -f www/fast-sync-v50.js
           test -f www/sync-silent-v51.js
+          test -f www/no-jump-v52.js
+          test -f www/render-gate-v52.js
           test -f www/display-fix.js
           test -f www/cheer-gate.js
           test -f www/fix-v28.js
@@ -100,6 +124,8 @@ jobs:
           grep -q 'wx-health-v49' www/index.html
           grep -q 'fast-sync-v50' www/index.html
           grep -q 'sync-silent-v51' www/index.html
+          grep -q 'no-jump-v52' www/index.html
+          grep -q 'render-gate-v52' www/index.html
           grep -q 'ui-pro-v34' www/index.html
           grep -q 'reset-fix-v33' www/index.html
           grep -q 'reset-today-v38' www/index.html
@@ -146,7 +172,7 @@ jobs:
               print('motivate pattern missing')
 
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.26';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.27';\n" + t
           p.write_text(t, encoding='utf-8')
           print('patched app.js', p.stat().st_size)
           PY
