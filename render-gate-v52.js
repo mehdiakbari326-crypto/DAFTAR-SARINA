@@ -1,11 +1,8 @@
-/* render-gate-v52: stop background full re-renders that jump the page
- * User actions always render immediately.
- * Background (sync) renders at most once per 8s and only if still needed.
- */
+/* render-gate-v52b: skip bg render while scrolling; 15s min interval */
 (function(){
   var lastUserAt = 0;
   var lastBgRenderAt = 0;
-  var BG_MIN_MS = 8000;
+  var BG_MIN_MS = 15000;
 
   function markUser(){ lastUserAt = Date.now(); }
   try{
@@ -28,9 +25,11 @@
     render = function(){
       var now = Date.now();
       var userDriven = (now - lastUserAt) < 2000;
+      var scrolling = false;
+      try{ scrolling = (now - (window.__sarinaScrollAt||0)) < 900; }catch(e){}
       if(!userDriven){
+        if(scrolling) return;
         if(lastBgRenderAt && (now - lastBgRenderAt) < BG_MIN_MS){
-          // Skip redundant background re-render → prevents jump every few seconds
           return;
         }
         lastBgRenderAt = now;
@@ -38,9 +37,7 @@
       var y = yNow();
       var out = _r.apply(this, arguments);
       try{
-        window.scrollTo(0, y);
         requestAnimationFrame(function(){ try{ window.scrollTo(0, y); }catch(e){} });
-        setTimeout(function(){ try{ window.scrollTo(0, y); }catch(e){} }, 50);
       }catch(e){}
       return out;
     };
@@ -55,5 +52,5 @@
     if(tries < 50) setTimeout(wait, 100);
   })();
 
-  console.log('render-gate-v52 active');
+  console.log('render-gate-v52b active');
 })();
