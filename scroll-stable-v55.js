@@ -1,9 +1,4 @@
-/* scroll-stable-v55: stop mid-scroll page jump
- * Root causes fixed:
- * 1) no-jump forced scroll back while user is scrolling
- * 2) cascade of scrollTo timeouts fighting each other
- * 3) background sync re-render during scroll
- */
+/* scroll-stable-v55b: stop mid-scroll jump; honor force render for sync */
 (function(){
   var lastScrollAt = 0;
   var lastTouchAt = 0;
@@ -61,7 +56,9 @@
     if(render.__scrollStable55) return true;
     var _r = render;
     render = function(){
-      if(isScrolling() && !isUserAction()){
+      var forced=false;
+      try{ forced=!!window.__sarinaForceRender; }catch(e){}
+      if(!forced && isScrolling() && !isUserAction()){
         return;
       }
       var y = yNow();
@@ -69,7 +66,7 @@
         try{ y = window.__sarinaLastScrollY || y; }catch(e){}
       }
       var out = _r.apply(this, arguments);
-      if(isScrolling() && !isUserAction()){
+      if(!forced && isScrolling() && !isUserAction()){
         return out;
       }
       softRestore(y);
@@ -78,28 +75,6 @@
     render.__scrollStable55 = true;
     return true;
   }
-
-  var lastGoodY = 0;
-  try{
-    window.addEventListener('scroll', function(){
-      if(restoring) return;
-      lastGoodY = yNow();
-    }, {passive:true});
-  }catch(e){}
-
-  var calmTimer = null;
-  try{
-    window.addEventListener('scroll', function(){
-      if(restoring || isUserAction()) return;
-      var y = yNow();
-      if(lastGoodY > 80 && Math.abs(y - lastGoodY) > 120 && isScrolling()){
-        if(calmTimer) clearTimeout(calmTimer);
-        calmTimer = setTimeout(function(){
-          if(isScrolling()) softRestore(lastGoodY);
-        }, 30);
-      }
-    }, {passive:true});
-  }catch(e){}
 
   function patchPull(){
     try{
@@ -125,5 +100,5 @@
   })();
 
   setInterval(patchPull, 3000);
-  console.log('scroll-stable-v55 active');
+  console.log('scroll-stable-v55b active');
 })();
