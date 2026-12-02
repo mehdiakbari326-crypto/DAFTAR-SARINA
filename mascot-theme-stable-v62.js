@@ -1,4 +1,4 @@
-/* mascot-theme-stable-v62: single source of truth — re-apply after every render/sync */
+/* mascot-theme-stable-v62: single source of truth — fewer timers for Android */
 (function(){
   var applying=false;
 
@@ -43,9 +43,8 @@
       applyThemeNow();
       applyMascotNow();
       try{
-        if(window.__sarinaWorldThemes && typeof window.__sarinaWorldThemes.refresh==='function'){
+        if(window.__sarinaWorldThemes && typeof window.__sarinaWorldThemes.refresh==='function')
           window.__sarinaWorldThemes.refresh();
-        }
       }catch(e){}
       try{
         var theme=themeId();
@@ -73,9 +72,8 @@
     var _r=render;
     render=function(){
       var out=_r.apply(this,arguments);
-      setTimeout(applyAll, 50);
-      setTimeout(applyAll, 220);
-      setTimeout(applyAll, 500);
+      setTimeout(applyAll, 100);
+      setTimeout(applyAll, 350);
       return out;
     };
     render.__stable62=true;
@@ -95,15 +93,11 @@
             document.documentElement.setAttribute('data-theme', id);
             if(document.body) document.body.setAttribute('data-theme', id);
           }catch(err){}
-          setTimeout(applyAll, 80);
-          setTimeout(applyAll, 300);
+          setTimeout(applyAll, 120);
         }
       }
       var ms=e.target && e.target.closest && e.target.closest('.sh-pick-mascot,[data-mascot]');
-      if(ms){
-        setTimeout(applyAll, 80);
-        setTimeout(applyAll, 300);
-      }
+      if(ms){ setTimeout(applyAll, 120); }
     }, true);
   }catch(e){}
 
@@ -117,7 +111,7 @@
       if(t!==want) need=true;
       if(need) applyAll();
     }catch(e){}
-  }, 2000);
+  }, 5000);
 
   setTimeout(applyAll, 600);
   setTimeout(applyAll, 1500);
