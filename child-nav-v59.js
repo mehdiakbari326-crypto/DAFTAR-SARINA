@@ -81,20 +81,23 @@
       h+='</div>';
       tmp.innerHTML=h;
     } else if(kind==='mascot'){
-      title.textContent='\u2728 \u0645\u0627\u0633\u06a9\u0648\u062a \u0633\u0647\u200c\u0628\u0639\u062f\u06cc';
+      title.textContent='\u2728 \u062f\u0648\u0633\u062a\u0627\u0646 \u067e\u0646\u0628\u0647\u200c\u0627\u06cc';
       body.innerHTML='';
       var tmp=document.createElement('div');
       tmp.id='shMascotPanel';
       tmp.style.display='block';
       body.appendChild(tmp);
-      var MASCOTS=['\ud83e\udd84','\ud83d\udc31','\ud83d\udc30','\ud83d\udc3b','\ud83e\udd8a','\ud83d\udc3c','\ud83d\udc2f','\ud83e\udd8b','\ud83d\udc36','\ud83d\udc38','\ud83d\udc19','\ud83e\udda9','\ud83d\udc1e','\ud83d\udc22','\ud83d\udc33','\ud83d\udc25','\ud83d\udc28','\ud83e\udd81','\ud83d\udc37','\ud83d\udc35','\ud83c\udf38','\u2b50','\ud83c\udf08','\ud83d\udc96','\ud83d\udc51','\ud83e\uddda','\ud83d\udc09','\ud83c\udf19'];
-      var cur=mascot();
-      var h='<div class="sh-mascot-grid-v59">';
-      MASCOTS.forEach(function(x){
-        h+='<button type="button" class="sh-pick-mascot sh-mascot-3d '+(x===cur?'on':'')+'" data-mascot="'+x+'">'+x+'</button>';
-      });
-      h+='</div>';
-      tmp.innerHTML=h;
+      if(window.__sarinaKawaii && typeof window.__sarinaKawaii.pickerHtml==='function'){
+        tmp.innerHTML=window.__sarinaKawaii.pickerHtml();
+      } else {
+        tmp.innerHTML='<p class="muted" style="padding:12px;text-align:center">\u062f\u0631 \u062d\u0627\u0644 \u0622\u0645\u0627\u062f\u0647\u200c\u0633\u0627\u0632\u06cc \u0645\u0627\u0633\u06a9\u0648\u062a\u200c\u0647\u0627\u2026</p>';
+        setTimeout(function(){
+          try{ if(window.__sarinaKawaii) tmp.innerHTML=window.__sarinaKawaii.pickerHtml(); }catch(e){}
+        }, 80);
+        setTimeout(function(){
+          try{ if(window.__sarinaKawaii) tmp.innerHTML=window.__sarinaKawaii.pickerHtml(); }catch(e){}
+        }, 250);
+      }
     }
     m.style.display='flex';
   }
@@ -140,8 +143,8 @@
       '.sh-theme-grid-v59 .sh-theme-btn.on{border-color:#A78BFA;background:linear-gradient(145deg,#F3E8FF,#FCE7F3);transform:scale(1.04)}',
       '.sh-theme-grid-v59 .th-emoji{font-size:28px}',
       '.sh-theme-grid-v59 .th-name{font-size:11px;font-weight:800;color:#6B3FBF}',
-      '.sh-mascot-grid-v59{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}',
-      '.sh-mascot-grid-v59 button{font-size:32px;padding:14px 4px;border-radius:18px;border:2px solid #E9D5FF;background:#fff}',
+      '.sh-mascot-grid-v59{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}',
+      '.sh-mascot-grid-v59 button{font-size:12px;padding:12px 4px;border-radius:18px;border:2px solid #E9D5FF;background:#fff;min-height:100px}',
       '.sh-mascot-grid-v59 button.on{border-color:#A78BFA;background:#F3E8FF}'
     ].join('');
     document.head.appendChild(st);
