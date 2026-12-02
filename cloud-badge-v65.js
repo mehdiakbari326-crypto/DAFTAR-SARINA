@@ -24,7 +24,6 @@
       '  padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;',
       '  background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.35);',
       '  box-shadow:0 4px 12px rgba(0,0,0,.12);line-height:1.2;vertical-align:middle;',
-      '  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);',
       '}',
       '#cloudBadge .cb-dot,.cloud-badge .cb-dot{',
       '  width:10px;height:10px;border-radius:50%;flex-shrink:0;',
@@ -64,8 +63,7 @@
 
   function paint(){
     ensureCss();
-    var nodes=document.querySelectorAll('#cloudBadge,.cloud-badge,#cloudBadgeFixed,.sync-dot,#syncDot');
-    nodes.forEach(function(el){
+    document.querySelectorAll('#cloudBadge,.cloud-badge,#cloudBadgeFixed,.sync-dot,#syncDot').forEach(function(el){
       if(!el) return;
       el.classList.toggle('on', online);
       el.classList.toggle('off', !online);
@@ -75,7 +73,6 @@
         var lab=el.querySelector('.cb-lab');
         if(lab) lab.textContent=label();
       }
- genericity
     });
     try{
       if(typeof syncStatus!=='undefined') syncStatus = online ? 'online' : 'offline';
@@ -95,7 +92,7 @@
       fixed=document.createElement('div');
       fixed.id='cloudBadgeFixed';
       fixed.className='cloud-badge';
-      fixed.innerHTML='< freestyle span class="cb-dot"></span><span class="cb-lab">'+label()+'</span>';
+      fixed.innerHTML='<span class="cb-dot"></span><span class="cb-lab">'+label()+'</span>';
       fixed.title='\u0648\u0636\u0639\u06cc\u062a \u0627\u062a\u0635\u0627\u0644 \u0628\u0647 \u0641\u0636\u0627\u06cc \u0627\u0628\u0631\u06cc';
       fixed.addEventListener('click', function(){ ping(true); });
       document.body.appendChild(fixed);
