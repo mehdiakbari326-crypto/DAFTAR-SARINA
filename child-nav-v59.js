@@ -11,14 +11,24 @@
     try{ return localStorage.getItem('sarina-mascot-v1')||'\ud83e\udd84'; }catch(e){ return '\ud83e\udd84'; }
   }
 
+  var _savedScroll=0;
   function injectTabs(){
     if(!isChild()) return;
     var tabs=document.getElementById('mainTabs')||document.querySelector('.fun-tabs');
     if(!tabs) return;
     var view=(typeof window.view!=='undefined'?window.view:'today');
+    if(tabs.dataset.stableNav==='1' && tabs.querySelectorAll('button').length>=5){
+      tabs.querySelectorAll('button').forEach(function(btn){
+        var v=btn.getAttribute('data-v');
+        var special=btn.getAttribute('data-special');
+        var sel=(!special && (v===view || (v==='today' && (!view||view==='today'))))?'true':'false';
+        btn.setAttribute('aria-selected', sel);
+      });
+      return;
+    }
     var items=[
       {v:'today', icon:'\ud83c\udf1f', lab:'\u0627\u0645\u0631\u0648\u0632'},
-      {v:'mascot', icon:mascot(), lab:'\u0645\u0627\u0633\u06a9\u0648\u062a', special:'mascot'},
+      {v:'mascot', icon:'\ud83e\udd84', lab:'\u0645\u0627\u0633\u06a9\u0648\u062a', special:'mascot'},
       {v:'health', icon:'\ud83e\udd57', lab:'\u0633\u0644\u0627\u0645\u062a\u06cc'},
       {v:'theme', icon:'\ud83c\udfa8', lab:'\u062a\u0645 \u0645\u0646', special:'theme'},
       {v:'rewards', icon:'\ud83c\udf81', lab:'\u062c\u0648\u0627\u06cc\u0632'}
@@ -34,6 +44,7 @@
       h+='<span class="tab-icon">'+t.icon+'</span><span class="tab-lab">'+t.lab+'</span></button>';
     });
     tabs.innerHTML=h;
+    tabs.dataset.stableNav='1';
     try{
       document.querySelectorAll('.sh-mini').forEach(function(el){
         var sec=el.closest('section')||el;
@@ -99,12 +110,25 @@
         }, 250);
       }
     }
+    try{
+      _savedScroll=window.scrollY||document.documentElement.scrollTop||0;
+      document.body.style.overflow='hidden';
+      document.documentElement.style.overflow='hidden';
+    }catch(e){}
     m.style.display='flex';
   }
 
   function closeModal(){
     var m=document.getElementById('shNavModal');
     if(m) m.style.display='none';
+    try{
+      document.body.style.overflow='';
+      document.documentElement.style.overflow='';
+      if(typeof _savedScroll==='number'){
+        var yy=_savedScroll;
+        requestAnimationFrame(function(){ try{ window.scrollTo(0, yy); }catch(e){} });
+      }
+    }catch(e){}
   }
 
   try{
