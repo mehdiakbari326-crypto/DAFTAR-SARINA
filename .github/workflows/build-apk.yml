@@ -61,7 +61,7 @@ jobs:
           t = p.read_text(encoding='utf-8')
           t2 = t.replace(
             'var changed = sigOf(remote) !== lastSig || remoteAt > lastRemoteAt;',
-            'var contentChanged = sigOf(remote) !== lastSig lastSig; var changed = contentChanged;'
+            'var contentChanged = sigOf(remote) !== lastSig; var changed = contentChanged;'
           )
           if 'contentChanged' not in t2:
               t2 = t.replace(
