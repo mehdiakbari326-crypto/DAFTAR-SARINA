@@ -21,8 +21,6 @@
     var now = Date.now();
     if(now - lastPullAt < 2000) return Promise.resolve(false);
     lastPullAt = now;
-    var y = 0;
-    try{ y = window.scrollY || window.pageYOffset || 0; }catch(e){}
     try{
       var p;
       if(typeof a.pullSilent === 'function') p = Promise.resolve(a.pullSilent());
@@ -40,10 +38,7 @@
           return ok;
         }).catch(function(){ if(_t) try{ showToast=_t; }catch(e){} return false; });
       } else return Promise.resolve(false);
-      return p.then(function(ok){
-        try{ window.scrollTo(0, y); }catch(e){}
-        return ok;
-      });
+      return p.then(function(ok){ return ok; });
     }catch(e){ return Promise.resolve(false); }
   }
 

@@ -1,14 +1,8 @@
-/* sync-pull-v56b: pull parent marks at full speed; render only if tasks changed; pin via scroll-lock */
+/* sync-pull-v56b: pull parent marks at full speed; render only if tasks changed; no scrollTo */
 (function(){
+  function pin(y){}
   function yNow(){
     try{ return window.scrollY||window.pageYOffset||window.__sarinaLastScrollY||0; }catch(e){ return 0; }
-  }
-  function pin(y){
-    try{
-      if(typeof window.__sarinaPinScroll==='function'){ window.__sarinaPinScroll(y); return; }
-      window.scrollTo(0,y);
-      requestAnimationFrame(function(){ try{ window.scrollTo(0,y); }catch(e){} });
-    }catch(e){}
   }
   function patch(){
     try{
