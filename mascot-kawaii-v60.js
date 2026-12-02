@@ -2,8 +2,10 @@
 (function(){
   var LS='sarina-mascot-v1';
 
+  var __kwUid = 0;
   function blobSvg(opts){
-    var id=opts.id;
+    __kwUid++;
+    var id = (opts.id||'kw') + 'x' + __kwUid;
     var c1=opts.c1, c2=opts.c2, ear=opts.ear||c1;
     var tuft=opts.tuft||null;
     var shape=opts.shape||'round';
@@ -13,49 +15,41 @@
       ? 'M50 22 C78 22 90 40 90 60 C90 82 72 92 50 92 C28 92 10 82 10 60 C10 40 22 22 50 22 Z'
       : 'M50 16 C74 16 88 34 88 56 C88 80 70 92 50 92 C30 92 12 80 12 56 C12 34 26 16 50 16 Z';
     var ears = opts.ears!==false
-      ? '<ellipse cx="28" cy="28" rx="12" ry="16" fill="url(#'+id+'e)" transform="rotate(-18 28 28)"/>'+
-        '<ellipse cx="72" cy="28" rx="12" ry="16" fill="url(#'+id+'e)" transform="rotate(18 72 28)"/>'+
-        '<ellipse cx="28" cy="30" rx="6" ry="9" fill="'+opts.inner+'" opacity=".55" transform="rotate(-18 28 30)"/>'+
-        '<ellipse cx="72" cy="30" rx="6" ry="9" fill="'+opts.inner+'" opacity=".55" transform="rotate(18 72 30)"/>'
+      ? '<ellipse cx="28" cy="28" rx="12" ry="16" fill="'+ear+'" transform="rotate(-18 28 28)"/>'+
+        '<ellipse cx="72" cy="28" rx="12" ry="16" fill="'+ear+'" transform="rotate(18 72 28)"/>'+
+        '<ellipse cx="28" cy="30" rx="6" ry="9" fill="'+(opts.inner||c1)+'" opacity=".55" transform="rotate(-18 28 30)"/>'+
+        '<ellipse cx="72" cy="30" rx="6" ry="9" fill="'+(opts.inner||c1)+'" opacity=".55" transform="rotate(18 72 30)"/>'
       : '';
     var tuftSvg = tuft
       ? '<path d="M44 20 C46 8 54 8 56 20" fill="none" stroke="'+tuft+'" stroke-width="5" stroke-linecap="round"/>'+
         '<path d="M50 18 C52 10 58 12 56 20" fill="none" stroke="'+tuft+'" stroke-width="4" stroke-linecap="round" opacity=".85"/>'
       : '';
     return (
-      '<svg class="kw-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+
+      '<svg class="kw-svg" viewBox="0 0 100 100" width="64" height="64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+
       '<defs>'+
         '<linearGradient id="'+id+'g" x1="0" y1="0" x2="0" y2="1">'+
           '<stop offset="0%" stop-color="'+c1+'"/>'+
           '<stop offset="100%" stop-color="'+c2+'"/>'+
         '</linearGradient>'+
-        '<linearGradient id="'+id+'e" x1="0" y1="0" x2="0" y2="1">'+
-          '<stop offset="0%" stop-color="'+ear+'"/>'+
-          '<stop offset="100%" stop-color="'+c2+'"/>'+
-        '</linearGradient>'+
         '<radialGradient id="'+id+'h" cx="35%" cy="30%" r="50%">'+
-          '<stop offset="0%" stop-color="#fff" stop-opacity=".65"/>'+
+          '<stop offset="0%" stop-color="#fff" stop-opacity=".55"/>'+
           '<stop offset="100%" stop-color="#fff" stop-opacity="0"/>'+
         '</radialGradient>'+
-        '<filter id="'+id+'s" x="-20%" y="-10%" width="140%" height="140%">'+
-          '<feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="'+c2+'" flood-opacity=".35"/>'+
-        '</filter>'+
       '</defs>'+
       '<ellipse cx="50" cy="93" rx="28" ry="5" fill="'+c2+'" opacity=".18"/>'+
-      '<g filter="url(#'+id+'s)">'+
-        ears+
-        '<path d="'+body+'" fill="url(#'+id+'g)"/>'+
-        '<path d="'+body+'" fill="url(#'+id+'h)"/>'+
-        tuftSvg+
-        '<circle cx="38" cy="52" r="5.2" fill="#2b2b2b"/>'+
-        '<circle cx="62" cy="52" r="5.2" fill="#2b2b2b"/>'+
-        '<circle cx="36.5" cy="50.5" r="1.8" fill="#fff"/>'+
-        '<circle cx="60.5" cy="50.5" r="1.8" fill="#fff"/>'+
-        '<ellipse cx="30" cy="62" rx="7" ry="4.5" fill="#ff8fab" opacity=".45"/>'+
-        '<ellipse cx="70" cy="62" rx="7" ry="4.5" fill="#ff8fab" opacity=".45"/>'+
-        '<path d="M42 66 Q50 74 58 66" fill="none" stroke="#2b2b2b" stroke-width="2.4" stroke-linecap="round"/>'+
-        '<circle cx="50" cy="58" r="1.6" fill="#ff6b8a" opacity=".7"/>'+
-      '</g>'+
+      ears+
+      '<path d="'+body+'" fill="'+c1+'"/>'+
+      '<path d="'+body+'" fill="url(#'+id+'g)"/>'+
+      '<path d="'+body+'" fill="url(#'+id+'h)"/>'+
+      tuftSvg+
+      '<circle cx="38" cy="52" r="5.2" fill="#2b2b2b"/>'+
+      '<circle cx="62" cy="52" r="5.2" fill="#2b2b2b"/>'+
+      '<circle cx="36.5" cy="50.5" r="1.8" fill="#fff"/>'+
+      '<circle cx="60.5" cy="50.5" r="1.8" fill="#fff"/>'+
+      '<ellipse cx="30" cy="62" rx="7" ry="4.5" fill="#ff8fab" opacity=".45"/>'+
+      '<ellipse cx="70" cy="62" rx="7" ry="4.5" fill="#ff8fab" opacity=".45"/>'+
+      '<path d="M42 66 Q50 74 58 66" fill="none" stroke="#2b2b2b" stroke-width="2.4" stroke-linecap="round"/>'+
+      '<circle cx="50" cy="58" r="1.6" fill="#ff6b8a" opacity=".7"/>'+
       '</svg>'
     );
   }
@@ -74,10 +68,6 @@
     {id:'lavender',name:'اسطوخودوس', c1:'#E0D4FF', c2:'#B8A0F0', ear:'#CDBDF5', inner:'#F0EBFF', tuft:'#9B82E0', shape:'round'},
     {id:'cream',  name:'کرمی',   c1:'#FFF0D6', c2:'#FFD9A0', ear:'#FFE6B8', inner:'#FFF8EA', tuft:'#E8B86D', shape:'wide'}
   ];
-
-  CATALOG.forEach(function(m){
-    m.svg=blobSvg({id:'kw'+m.id, c1:m.c1, c2:m.c2, ear:m.ear, inner:m.inner, tuft:m.tuft, shape:m.shape, ears:true});
-  });
 
   var BY_ID={};
   CATALOG.forEach(function(m){ BY_ID[m.id]=m; });
@@ -99,20 +89,21 @@
   }
   function htmlFor(id){
     var m=BY_ID[normalizeId(id)]||BY_ID.pink;
-    return '<span class="kw-wrap" data-mascot-id="'+m.id+'" title="'+m.name+'">'+m.svg+'</span>';
+    var svg=blobSvg({id:'kw'+m.id, c1:m.c1, c2:m.c2, ear:m.ear, inner:m.inner, tuft:m.tuft, shape:m.shape, ears:true});
+    return '<span class="kw-wrap" data-mascot-id="'+m.id+'" title="'+m.name+'">'+svg+'</span>';
   }
 
   try{
     var st=document.createElement('style');
     st.id='mascot-kawaii-v60-css';
     st.textContent=[
-      '.kw-wrap{display:inline-flex;align-items:center;justify-content:center;line-height:0}',
+      '.kw-wrap{display:inline-flex;align-items:center;justify-content:center;line-height:0;position:relative}',
       '.kw-svg{width:64px;height:64px;display:block;overflow:visible}',
       '.fun-hero .mascot .kw-svg, .hero .mascot .kw-svg, .sh-mascot .kw-svg, #shMascotBtn .kw-svg{width:72px;height:72px}',
       '.fun-hero .mascot, .hero .mascot, .sh-mascot, #shMascotBtn{',
       '  font-size:0!important; background:transparent!important; border:0!important;',
       '  filter:none!important; animation:kw-float 2.8s ease-in-out infinite;',
-      '  transform:none!important; text-shadow:none!important;',
+      '  transform:none!important; text-shadow:none!important; min-width:56px;min-height:56px;',
       '}',
       '@keyframes kw-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}',
       '.sh-mascot-grid-v59, .sh-mascot-grid{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:12px!important}',
@@ -145,7 +136,7 @@
       var h='<div class="sh-mascot-grid-v59">';
       CATALOG.forEach(function(m){
         h+='<button type="button" class="sh-pick-mascot '+(m.id===cur?'on':'')+'" data-mascot="'+m.id+'">';
-        h+=m.svg+'<span class="kw-name">'+m.name+'</span></button>';
+        h+=blobSvg({id:'kw'+m.id, c1:m.c1, c2:m.c2, ear:m.ear, inner:m.inner, tuft:m.tuft, shape:m.shape, ears:true})+'<span class="kw-name">'+m.name+'</span></button>';
       });
       h+='</div>';
       return h;
@@ -154,11 +145,13 @@
 
   function paintAll(){
     var id=getId();
+    if(!id) id='pink';
     var html=htmlFor(id);
     try{
-      document.querySelectorAll('#shMascotBtn, .sh-mascot, .fun-hero .mascot, .hero .mascot').forEach(function(el){
-        el.innerHTML=html;
-      });
+      var nodes=document.querySelectorAll('#shMascotBtn, .sh-mascot, .fun-hero .mascot, .hero .mascot, .mascot');
+      if(nodes && nodes.length){
+        nodes.forEach(function(el){ el.innerHTML=html; });
+      }
       document.querySelectorAll('[data-special="mascot"] .tab-icon').forEach(function(el){
         el.innerHTML=htmlFor(id);
       });
@@ -209,8 +202,9 @@
     return true;
   }
   var n=0;(function w(){n++;hookRender();if(n<40)setTimeout(w,100);})();
-  setTimeout(paintAll, 500);
-  setTimeout(paintAll, 1500);
-  try{ setId(getId()); }catch(e){}
+  setTimeout(paintAll, 400);
+  setTimeout(paintAll, 1000);
+  setTimeout(paintAll, 2200);
+  try{ if(!localStorage.getItem(LS)) setId('pink'); else setId(getId()); }catch(e){} try{ paintAll(); }catch(e){}
   console.log('mascot-kawaii-v60 active');
 })();
