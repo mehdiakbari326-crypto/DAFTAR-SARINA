@@ -1,17 +1,10 @@
-/* task-sync-v56b: sync full speed; render only when task data changes; pin scroll */
+/* task-sync-v56b: sync full speed; render only when task data changes; no scrollTo */
 (function(){
   var lastDaysSig = '';
 
+  function pin(y){}
   function yNow(){
     try{ return window.scrollY||window.pageYOffset||window.__sarinaLastScrollY||0; }catch(e){ return 0; }
-  }
-  function pin(y){
-    try{
-      window.scrollTo(0,y);
-      requestAnimationFrame(function(){ try{ window.scrollTo(0,y); }catch(e){} });
-      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 40);
-      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 120);
-    }catch(e){}
   }
   function daysSig(){
     try{
@@ -23,10 +16,8 @@
   }
   function forceRender(){
     try{
-      var y=yNow();
       window.__sarinaForceRender = true;
       if(typeof render==='function') render();
-      pin(y);
     }catch(e){}
     setTimeout(function(){ try{ window.__sarinaForceRender = false; }catch(e){} }, 400);
   }
@@ -79,9 +70,8 @@
       if(typeof pullS!=='function') return false;
       var orig = pullS.bind(a);
       a.pullSilent = function(){
-        var y=yNow();
         return orig().then(function(ok){
-          try{ renderIfChanged(); pin(y); }catch(e){}
+          try{ renderIfChanged(); }catch(e){}
           return ok;
         });
       };
