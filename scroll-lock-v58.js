@@ -1,13 +1,13 @@
-/* scroll-lock-v58 — PRINCIPLED no-jump
+/* scroll-lock-v58b — no shake on scroll; tabs/buttons always render on tap
  *
- * Root cause of shake: many layers call scrollTo() while the finger is moving.
- * Rule: while the user is scrolling, JS must NEVER call scrollTo.
- * Only after a programmatic render, and only if idle, restore once.
+ * ONLY change from broken v58:
+ * - touchstart/tap must NOT block render (that broke top tabs)
+ * - only touchmove/wheel (real scroll) blocks background re-render + scrollTo
  */
 (function(){
-  var userUntil = 0;
+  var scrollUntil = 0;
+  var lastClickAt = 0;
   var lastY = 0;
-  var pendingY = null;
   var restoring = false;
 
   function now(){ return Date.now(); }
@@ -15,12 +15,12 @@
     try{ return window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0; }
     catch(e){ return 0; }
   }
-  function markUser(){
-    userUntil = now() + 220;
-    pendingY = null;
-    try{ window.__sarinaScrollAt = userUntil; }catch(e){}
+  function markScroll(){
+    scrollUntil = now() + 200;
+    try{ window.__sarinaScrollAt = scrollUntil; }catch(e){}
   }
-  function isUser(){ return now() < userUntil; }
+  function isScrolling(){ return now() < scrollUntil; }
+  function isTap(){ return (now() - lastClickAt) < 600; }
 
   function remember(){
     if(restoring) return;
@@ -29,13 +29,13 @@
   }
 
   function restoreOnce(y){
-    if(isUser()) return;
+    if(isScrolling()) return;
     if(y==null || y!==y) y = lastY;
     restoring = true;
     try{ window.scrollTo(0, y); }catch(e){}
     requestAnimationFrame(function(){
       try{
-        if(!isUser() && Math.abs(yNow() - y) > 8) window.scrollTo(0, y);
+        if(!isScrolling() && Math.abs(yNow() - y) > 8) window.scrollTo(0, y);
       }catch(e){}
       restoring = false;
     });
@@ -49,33 +49,26 @@
   }catch(e){}
 
   try{
-    window.addEventListener('touchstart', markUser, {passive:true, capture:true});
-    window.addEventListener('touchmove', markUser, {passive:true, capture:true});
-    window.addEventListener('wheel', markUser, {passive:true, capture:true});
-    window.addEventListener('pointerdown', function(e){
-      if(e.pointerType==='touch' || e.pointerType==='pen') markUser();
-    }, {passive:true, capture:true});
+    window.addEventListener('touchmove', markScroll, {passive:true, capture:true});
+    window.addEventListener('wheel', markScroll, {passive:true, capture:true});
     window.addEventListener('scroll', function(){
       if(restoring) return;
-      if(isUser()){
-        markUser();
-        remember();
-        return;
-      }
       remember();
     }, {passive:true, capture:true});
+    document.addEventListener('click', function(){ lastClickAt = now(); }, true);
+    document.addEventListener('touchend', function(){ lastClickAt = now(); }, true);
   }catch(e){}
 
   try{
     window.__sarinaPinScroll = function(y){
-      if(isUser()) return;
+      if(isScrolling()) return;
       restoreOnce(y!=null?y:lastY);
     };
   }catch(e){}
 
   function patchRender(){
     if(typeof render !== 'function') return false;
-    if(render.__scrollLock58) return true;
+    if(render.__scrollLock58b) return true;
     var _r = render;
     render = function(){
       var y = yNow();
@@ -86,26 +79,24 @@
       var forced=false;
       try{ forced=!!window.__sarinaForceRender; }catch(e){}
 
-      if(isUser() && !forced){
+      if(isScrolling() && !isTap() && !forced){
         return;
       }
 
       var out = _r.apply(this, arguments);
 
-      if(isUser()){
-        return out;
-      }
+      if(isScrolling()) return out;
       restoreOnce(y);
       return out;
     };
-    render.__scrollLock58 = true;
+    render.__scrollLock58b = true;
     return true;
   }
 
   function wrapApi(){
     try{
       var a = window.__sarinaSync;
-      if(!a || a.__scrollLock58) return !!a;
+      if(!a || a.__scrollLock58b) return !!a;
       ['pullSilent','pull','push'].forEach(function(name){
         if(typeof a[name] !== 'function') return;
         var orig = a[name].bind(a);
@@ -114,15 +105,15 @@
           if(y < 1) y = lastY || 0;
           var ret = orig.apply(a, arguments);
           return Promise.resolve(ret).then(function(v){
-            if(!isUser()) restoreOnce(y);
+            if(!isScrolling()) restoreOnce(y);
             return v;
           }).catch(function(err){
-            if(!isUser()) restoreOnce(y);
+            if(!isScrolling()) restoreOnce(y);
             throw err;
           });
         };
       });
-      a.__scrollLock58 = true;
+      a.__scrollLock58b = true;
       return true;
     }catch(e){ return false; }
   }
@@ -135,7 +126,7 @@
     if(n < 80) setTimeout(wait, 80);
   })();
   setInterval(wrapApi, 3000);
-  setInterval(function(){ if(!isUser()) remember(); }, 2000);
+  setInterval(function(){ if(!isScrolling()) remember(); }, 2000);
 
-  console.log('scroll-lock-v58 active (no fight during scroll)');
+  console.log('scroll-lock-v58b active (tabs ok, no scroll fight)');
 })();
