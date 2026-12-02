@@ -1,26 +1,18 @@
-/* themes-3d-v59: creative theme skins + true 3D mascots (not just hue swap) */
+/* themes-3d-v59: creative theme skins — light version for Android */
 (function(){
   var css=[
     '.mascot,.sh-mascot,#shMascotBtn,.fun-hero .mascot{',
     '  font-size:52px!important;line-height:1;display:inline-block;',
-    '  transform:perspective(240px) rotateX(18deg) translateZ(12px);',
-    '  filter:drop-shadow(0 3px 0 rgba(0,0,0,.12)) drop-shadow(0 10px 14px rgba(107,63,191,.35));',
-    '  animation:m3d-bob 2.4s ease-in-out infinite;',
+    '  transform:none;',
+    '  filter:none;',
+    '  animation:none;',
     '  text-shadow:0 1px 0 rgba(255,255,255,.8),0 8px 16px rgba(0,0,0,.18);',
     '}',
-    '.sh-mascot-3d,.sh-pick-mascot{',
-    '  transform:perspective(200px) rotateX(12deg);',
-    '  filter:drop-shadow(0 6px 8px rgba(155,109,255,.28));',
-    '  transition:transform .2s, filter .2s;',
-    '}',
-    '.sh-mascot-3d:active,.sh-pick-mascot:active{transform:perspective(200px) rotateX(0) scale(.94)}',
-    '.sh-mascot-3d.on,.sh-pick-mascot.on{',
-    '  filter:drop-shadow(0 8px 14px rgba(167,139,250,.55));',
-    '  transform:perspective(200px) rotateX(12deg) scale(1.08);',
-    '}',
-    '@keyframes m3d-bob{0%,100%{transform:perspective(240px) rotateX(18deg) translateY(0)}50%{transform:perspective(240px) rotateX(18deg) translateY(-8px)}}',
+    '.sh-mascot-3d,.sh-pick-mascot{transform:none;filter:none;transition:transform .15s}',
+    '.sh-mascot-3d:active,.sh-pick-mascot:active{transform:scale(.96)}',
+    '.sh-mascot-3d.on,.sh-pick-mascot.on{transform:scale(1.04)}',
 
-    '[data-theme="unicorn"] body{background-image:radial-gradient lim(circle at 20% 20%,rgba(255,255,255,.9),transparent 40%),radial-gradient(circle at 80% 0%,rgba(244,114,182,.2),transparent 45%),linear-gradient(180deg,#FBF7FF,#F3E8FF)!important}'.replace(' lim',''),
+    '[data-theme="unicorn"] body{background-image:radial-gradient(circle at 20% 20%,rgba(255,255,255,.9),transparent 40%),radial-gradient(circle at 80% 0%,rgba(244,114,182,.2),transparent 45%),linear-gradient(180deg,#FBF7FF,#F3E8FF)!important}',
     '[data-theme="unicorn"] .card,.sh-card{border:2px dashed #D8B4FE!important;background:linear-gradient(145deg,#fff,#FDF4FF)!important}',
     '[data-theme="unicorn"] .fun-hero,.hero{background:linear-gradient(135deg,#C084FC 0%,#F472B6 50%,#FDE68A 100%)!important}',
 
@@ -33,7 +25,7 @@
     '[data-theme="candy"] .btn,.ok{border-radius:999px!important}',
 
     '[data-theme="ocean"] body{background:linear-gradient(180deg,#E0F2FE 0%,#BAE6FD 40%,#7DD3FC 100%)!important}',
-    '[data-theme="ocean"] .card,.sh-card{border-radius:24px!important;border:2px solid #7DD3FC!important;background:rgba(255,255,255,.85)!important;backdrop-filter:blur(6px)}',
+    '[data-theme="ocean"] .card,.sh-card{border-radius:24px!important;border:2px solid #7DD3FC!important;background:rgba(255,255,255,.9)!important}',
     '[data-theme="ocean"] .fun-hero,.hero{background:linear-gradient(160deg,#0EA5E9,#38BDF8 40%,#A5F3FC)!important}',
 
     '[data-theme="mint"] body{background:repeating-linear-gradient(90deg,rgba(167,243,208,.15) 0 8px,transparent 8px 16px),#F0FDFA!important}',
@@ -68,8 +60,8 @@
     '[data-theme="berry"] .card,.sh-card{border:3px double #E879F9!important;border-radius:20px!important;box-shadow:0 0 0 4px rgba(232,121,249,.12)!important}',
     '[data-theme="berry"] .fun-hero,.hero{background:linear-gradient(145deg,#A21CAF,#E879F9 50%,#F5D0FE)!important}',
 
-    '[data-theme] .card,[data-theme] .sh-card{box-shadow:0 10px 24px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.8)!important}',
-    '[data-theme] .ok.on,[data-theme] button.ok.on{box-shadow:0 6px 0 rgba(0,0,0,.12),0 8px 16px rgba(46,158,106,.25)!important;transform:translateY(-1px)}'
+    '[data-theme] .card,[data-theme] .sh-card{box-shadow:0 8px 18px rgba(0,0,0,.08)!important}',
+    '[data-theme] .ok.on,[data-theme] button.ok.on{box-shadow:0 4px 0 rgba(0,0,0,.10)!important}'
   ].join('');
 
   try{
@@ -80,5 +72,5 @@
     st.textContent=css;
     document.head.appendChild(st);
   }catch(e){}
-  console.log('themes-3d-v59 active');
+  console.log('themes-3d-v59 light active');
 })();
