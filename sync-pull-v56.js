@@ -1,52 +1,76 @@
-/* sync-pull-v56: child receives parent task marks even with pending */
+/* sync-pull-v56b: pull parent marks at full speed; render only if tasks changed; pin scroll */
 (function(){
+  function yNow(){
+    try{ return window.scrollY||window.pageYOffset||window.__sarinaLastScrollY||0; }catch(e){ return 0; }
+  }
+  function pin(y){
+    try{
+      window.scrollTo(0,y);
+      requestAnimationFrame(function(){ try{ window.scrollTo(0,y); }catch(e){} });
+      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 50);
+      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 150);
+    }catch(e){}
+  }
   function patch(){
     try{
       var a=window.__sarinaSync;
-      if(!a || a.__pull56) return !!a;
-      if(typeof a.pull!=='function') return false;
-      if(typeof a.pullSilent==='function'){
-        var origS=a.pullSilent.bind(a);
-        a.pullSilent=function(){
+      if(!a || a.__pull56b) return !!a;
+      if(typeof a.pullSilent!=='function') return false;
+      var origS=a.pullSilent.bind(a);
+      a.pullSilent=function(){
+        try{
+          var url=null;
           try{
-            var url=null;
-            try{
-              url=(localStorage.getItem('daftar-cloud-api')||'https://sarina-kv.mehdiakbari326.workers.dev').replace(/\/$/,'')+'/family/sarina';
-            }catch(e){}
-            if(!url) return origS();
-            return fetch(url,{cache:'no-store',headers:{'Accept':'application/json'}}).then(function(r){
-              if(!r.ok) return false;
-              return r.json();
-            }).then(function(remote){
-              if(!remote || !remote.days) return false;
-              S.days = S.days || {};
-              Object.keys(remote.days||{}).forEach(function(k){
-                var rd=remote.days[k]||{};
-                var ld=S.days[k]||{tasks:{},notes:[],behaviors:{}};
-                var mergedTasks=Object.assign({}, ld.tasks||{}, rd.tasks||{});
-                Object.keys(rd.tasks||{}).forEach(function(tid){
-                  if(rd.tasks[tid] && rd.tasks[tid].s){
-                    mergedTasks[tid]=Object.assign({}, mergedTasks[tid]||{}, rd.tasks[tid]);
-                  }
-                });
-                S.days[k]=Object.assign({}, ld, {
-                  tasks: mergedTasks,
-                  behaviors: Object.assign({}, ld.behaviors||{}, rd.behaviors||{}),
-                  weight: rd.weight!=null?rd.weight:ld.weight
-                });
+            url=(localStorage.getItem('daftar-cloud-api')||'https://sarina-kv.mehdiakbari326.workers.dev').replace(/\/$/,'')+'/family/sarina';
+          }catch(e){}
+          if(!url) return origS();
+          var y=yNow();
+          return fetch(url,{cache:'no-store',headers:{'Accept':'application/json'}}).then(function(r){
+            if(!r.ok) return false;
+            return r.json();
+          }).then(function(remote){
+            if(!remote || !remote.days) return false;
+            S.days = S.days || {};
+            var changed=false;
+            Object.keys(remote.days||{}).forEach(function(k){
+              var rd=remote.days[k]||{};
+              var ld=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+              var before=JSON.stringify(ld.tasks||{});
+              var mergedTasks=Object.assign({}, ld.tasks||{}, rd.tasks||{});
+              Object.keys(rd.tasks||{}).forEach(function(tid){
+                if(rd.tasks[tid] && rd.tasks[tid].s){
+                  mergedTasks[tid]=Object.assign({}, mergedTasks[tid]||{}, rd.tasks[tid]);
+                }
               });
-              try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
-              try{ window.__sarinaForceRender=true; if(typeof render==='function') render(); }catch(e){}
-              setTimeout(function(){ try{ window.__sarinaForceRender=false; }catch(e){} }, 200);
-              return true;
-            }).catch(function(){ return origS(); });
-          }catch(e){ return origS(); }
-        };
-      }
-      a.__pull56=true;
+              var after=JSON.stringify(mergedTasks);
+              if(before!==after) changed=true;
+              var bBeh=JSON.stringify(ld.behaviors||{});
+              var mBeh=Object.assign({}, ld.behaviors||{}, rd.behaviors||{});
+              if(bBeh!==JSON.stringify(mBeh)) changed=true;
+              if(rd.weight!=null && rd.weight!==ld.weight) changed=true;
+              S.days[k]=Object.assign({}, ld, {
+                tasks: mergedTasks,
+                behaviors: mBeh,
+                weight: rd.weight!=null?rd.weight:ld.weight
+              });
+            });
+            try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
+            if(changed){
+              try{
+                window.__sarinaForceRender=true;
+                if(typeof render==='function') render();
+              }catch(e){}
+              setTimeout(function(){ try{ window.__sarinaForceRender=false; }catch(e){} }, 400);
+            }
+            pin(y);
+            return true;
+          }).catch(function(){ return origS(); });
+        }catch(e){ return origS(); }
+      };
+      a.__pull56b=true;
       return true;
     }catch(e){ return false; }
   }
   var n=0;(function w(){n++;patch();if(n<50)setTimeout(w,120);})();
-  console.log('sync-pull-v56 active');
+  console.log('sync-pull-v56b active');
 })();

@@ -1,11 +1,46 @@
-/* task-sync-v56: parent task status → child live; weather refresh; force render on sync */
+/* task-sync-v56b: sync full speed; render only when task data changes; pin scroll */
 (function(){
+  var lastDaysSig = '';
+
+  function yNow(){
+    try{ return window.scrollY||window.pageYOffset||window.__sarinaLastScrollY||0; }catch(e){ return 0; }
+  }
+  function pin(y){
+    try{
+      window.scrollTo(0,y);
+      requestAnimationFrame(function(){ try{ window.scrollTo(0,y); }catch(e){} });
+      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 40);
+      setTimeout(function(){ try{ window.scrollTo(0,y); }catch(e){} }, 120);
+    }catch(e){}
+  }
+  function daysSig(){
+    try{
+      var d=S.days||{};
+      return Object.keys(d).sort().map(function(k){
+        return k+':'+JSON.stringify((d[k]&&d[k].tasks)||{})+':'+JSON.stringify((d[k]&&d[k].behaviors)||{});
+      }).join('|');
+    }catch(e){ return ''; }
+  }
   function forceRender(){
     try{
+      var y=yNow();
       window.__sarinaForceRender = true;
       if(typeof render==='function') render();
+      pin(y);
     }catch(e){}
-    setTimeout(function(){ try{ window.__sarinaForceRender = false; }catch(e){} }, 300);
+    setTimeout(function(){ try{ window.__sarinaForceRender = false; }catch(e){} }, 400);
+  }
+  function renderIfChanged(){
+    try{
+      var sig=daysSig();
+      if(sig && sig!==lastDaysSig){
+        lastDaysSig = sig;
+        forceRender();
+        return true;
+      }
+      if(!lastDaysSig) lastDaysSig = sig;
+    }catch(e){}
+    return false;
   }
 
   function forcePush(){
@@ -39,41 +74,25 @@
   function patchSync(){
     try{
       var a=window.__sarinaSync;
-      if(!a || a.__taskSync56) return !!a;
+      if(!a || a.__taskSync56b) return !!a;
       var pullS = a.pullSilent || a.pull;
       if(typeof pullS!=='function') return false;
       var orig = pullS.bind(a);
       a.pullSilent = function(){
+        var y=yNow();
         return orig().then(function(ok){
-          try{ if(ok) forceRender(); }catch(e){}
+          try{ renderIfChanged(); pin(y); }catch(e){}
           return ok;
         });
       };
-      a.__taskSync56 = true;
+      a.__taskSync56b = true;
       return true;
     }catch(e){ return false; }
   }
 
-  var lastDaysSig = '';
-  function daysSig(){
-    try{
-      var d=S.days||{};
-      var keys=Object.keys(d).sort();
-      return keys.map(function(k){
-        return k+':'+JSON.stringify((d[k]&&d[k].tasks)||{});
-      }).join('|');
-    }catch(e){ return ''; }
-  }
-  function watchDays(){
-    try{
-      var sig=daysSig();
-      if(lastDaysSig && sig && sig!==lastDaysSig){
-        forceRender();
-      }
-      lastDaysSig = sig || lastDaysSig;
-    }catch(e){}
-  }
-  setInterval(watchDays, 2000);
+  setInterval(function(){
+    try{ renderIfChanged(); }catch(e){}
+  }, 2000);
 
   setInterval(function(){
     try{
@@ -119,16 +138,6 @@
     }catch(e){}
   }
   setInterval(prunePendingLabels, 1500);
-  if(typeof render==='function' && !render.__taskSync56){
-    var _r=render;
-    render=function(){
-      var out=_r.apply(this,arguments);
-      setTimeout(prunePendingLabels, 40);
-      setTimeout(prunePendingLabels, 180);
-      return out;
-    };
-    render.__taskSync56=true;
-  }
 
   function refreshWx(){
     try{
@@ -163,11 +172,12 @@
   }
   setInterval(refreshWx, 20*60*1000);
   document.addEventListener('visibilitychange', function(){
-    if(document.visibilityState==='visible'){ refreshWx(); forceRender(); }
+    if(document.visibilityState==='visible') refreshWx();
   });
   setTimeout(refreshWx, 2500);
+  setTimeout(function(){ try{ lastDaysSig = daysSig(); }catch(e){} }, 500);
 
   var tries=0;
   (function wait(){ tries++; patchSync(); if(tries<40) setTimeout(wait,150); })();
-  console.log('task-sync-v56 active');
+  console.log('task-sync-v56b active');
 })();
