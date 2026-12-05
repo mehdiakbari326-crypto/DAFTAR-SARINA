@@ -49,11 +49,15 @@
             });
             try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
             if(changed){
-              try{
-                window.__sarinaForceRender=true;
-                if(typeof render==='function') render();
-              }catch(e){}
-              setTimeout(function(){ try{ window.__sarinaForceRender=false; }catch(e){} }, 400);
+              var locked=false;
+              try{ locked=!!(window.__sarinaMarkLockUntil && Date.now()<window.__sarinaMarkLockUntil); }catch(e){}
+              if(!locked){
+                try{
+                  window.__sarinaForceRender=true;
+                  if(typeof render==='function') render();
+                }catch(e){}
+                setTimeout(function(){ try{ window.__sarinaForceRender=false; }catch(e){} }, 400);
+              }
             }
             pin(y);
             return true;
