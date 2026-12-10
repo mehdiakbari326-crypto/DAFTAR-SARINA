@@ -168,7 +168,21 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
-      return json({ ok: true, service: 'sarina-daftar', version: 9, storage: 'durable-object-sqlite', authRequired: true });
+      if (!env.SARINA_FAMILY) return json({ ok: false, error: 'Durable Object binding SARINA_FAMILY is missing' }, 500);
+      const healthId = env.SARINA_FAMILY.idFromName(FAMILY_ID);
+      const healthStub = env.SARINA_FAMILY.get(healthId);
+      const healthResponse = await healthStub.fetch(new Request(new URL('/_internal/status', url.origin)));
+      const state = await healthResponse.json();
+      const ready = !!(state && state.initialized && state.legacyImported);
+      return json({
+        ok: ready,
+        service: 'sarina-daftar',
+        version: 9,
+        storage: 'durable-object-sqlite',
+        authRequired: true,
+        initialized: !!(state && state.initialized),
+        legacyImported: !!(state && state.legacyImported)
+      }, ready ? 200 : 503);
     }
 
     if (path !== '/family/sarina') return json({ error: 'not found' }, 404);
