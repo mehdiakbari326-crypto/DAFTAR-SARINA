@@ -10,10 +10,10 @@ function harness(fetchImpl){
   location:{href:'https://app.example/'},
   fetch:fetchImpl,
   addEventListener:(n,fn)=>{(listeners[n]||(listeners[n]=[])).push(fn);},
-  dispatchEvent:()=>{}
+  dispatchEvent:(event)=>{(listeners[event.type]||[]).forEach(fn=>fn(event));}
  };
  const context={
-  window, URL, Promise, Date, JSON, String, Number, CustomEvent:function(){},
+  window, URL, Promise, Date, JSON, String, Number, CustomEvent:function(type,options){this.type=type;this.detail=options&&options.detail;},
   localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},
   document:{getElementById:()=>null},
   console:{log:()=>{}}
@@ -53,4 +53,19 @@ test('records network errors without exposing error details',async()=>{
  const h=harness(async()=>{throw new Error('offline');});
  await assert.rejects(h.window.fetch('https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina'));
  assert.equal(h.window.__sarinaCloudDiagnostic.getLast().category,'NETWORK_ERROR');
+});
+
+test('records safe role and token metadata without secret values',async()=>{
+ const h=harness(async()=>new Response('{}',{status:401}));
+ h.window.dispatchEvent(new CustomEvent('sarina-cloud-auth-diagnostic',{detail:{
+  role:'parent',tokenPresent:true,tokenLength:55,authorizationAttached:true
+ }}));
+ await h.window.fetch('https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina');
+ const d=h.window.__sarinaCloudDiagnostic.getLast();
+ assert.equal(d.category,'HTTP_401');
+ assert.equal(d.role,'parent');
+ assert.equal(d.tokenPresent,true);
+ assert.equal(d.tokenLength,55);
+ assert.equal(d.authorizationAttached,true);
+ assert.equal(JSON.stringify(d).includes('Bearer'),false);
 });
