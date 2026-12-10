@@ -45,3 +45,13 @@ test('legacy notes without IDs are removed by a stable tombstone key',()=>{
  const got=merge.mergeDays(source,{d:{notes:[],noteTombstones:[{_key:key,_deleted:true,updatedAt:10}]}});
  assert.equal(got.d.notes.length,0);
 });
+
+test('array merge keeps independent records but honors deletion markers',()=>{
+ const tombs={tasks:{gone:{_deleted:true,updatedAt:30}}};
+ const got=merge.mergeArray([{id:'keep',title:'K'} ,{id:'gone',title:'G'}],[{id:'local',title:'L'}],tombs,'tasks');
+ assert.deepEqual(got.map(x=>x.id),['keep','local']);
+});
+test('tombstone merge preserves deletions from both devices',()=>{
+ const got=merge.mergeTombstones({tasks:{a:{_deleted:true,updatedAt:10}}},{tasks:{b:{_deleted:true,updatedAt:20}}});
+ assert.deepEqual(Object.keys(got.tasks).sort(),['a','b']);
+});
