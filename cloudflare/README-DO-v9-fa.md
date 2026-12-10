@@ -51,7 +51,7 @@ npx wrangler deploy
 - تا وقتی APK دارای این کلاینت نصب نشده و توکن‌ها ثبت نشده‌اند، Worker جدید را روی آدرس اصلی فعال نکنید؛ نسخه‌های قدیمی بدون توکن پاسخ 401 می‌گیرند.
 
 ## آزمون پس از Deploy
-1. `/health` باید `storage: durable-object-sqlite` و `authRequired: true` برگرداند.
+1. `/health` باید `storage: durable-object-sqlite`، `authRequired: true`، `initialized: true` و `legacyImported: true` برگرداند. اگر KV به‌درستی متصل نشده یا رکورد قدیمی وارد نشده باشد، health با 503 پاسخ می‌دهد و این خطا را نباید نادیده گرفت.
 2. GET بدون توکن باید 401 بدهد.
 3. GET با توکن والد باید داده خانواده را برگرداند.
 4. GET با توکن کودک نباید `parentPin` را برگرداند.
