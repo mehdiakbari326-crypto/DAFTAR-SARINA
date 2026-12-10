@@ -45,7 +45,8 @@
       throw error;
     });
   };
-  window.__sarinaCloudDiagnostic={getLast:getLast,refresh:function(){last=null;return getLast();}};
+  window.__sarinaCloudDiagnostic={getLast:getLast,record:function(method,category,status){save(method,category,status,'/family/sarina');},refresh:function(){last=null;return getLast();}};
+  window.addEventListener('sarina-cloud-auth-error',function(event){var detail=event&&event.detail||{};save(detail.method||'GET',detail.category||'TOKEN_READ_ERROR',null,'/family/sarina');});
   function renderStatus(){
     var el=document.getElementById('sarinaCloudDiagnosticStatus');
     if(!el)return;

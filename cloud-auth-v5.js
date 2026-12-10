@@ -67,14 +67,29 @@
     try{return new URL(url,window.location.href).hostname===LEGACY_HOST;}
     catch(e){return String(url).indexOf(LEGACY_HOST)>=0;}
   }
+  function reportAuthFailure(error,input,init){
+    var message=String(error&&error.message||error||'').toLowerCase();
+    var category=message.indexOf('توکن اختصاصی')>=0?'NO_TOKEN':
+      (message.indexOf('ذخیره‌سازی امن')>=0||message.indexOf('secure')>=0||message.indexOf('plugin')>=0?'TOKEN_READ_ERROR':'TOKEN_READ_ERROR');
+    var method='GET';
+    try{method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();}catch(e){}
+    try{window.dispatchEvent(new CustomEvent('sarina-cloud-auth-error',{detail:{category:category,method:method}}));}catch(e){}
+  }
   function fetchWithToken(input,init,url){
     return getToken().then(function(token){
-      if(!token) throw new Error('توکن اختصاصی این دستگاه ثبت نشده است؛ از بخش تنظیمات آن را وارد کنید.');
+      if(!token){
+        var missing=new Error('توکن اختصاصی این دستگاه ثبت نشده است؛ از بخش تنظیمات آن را وارد کنید.');
+        reportAuthFailure(missing,input,init);
+        throw missing;
+      }
       var sourceHeaders=(init&&init.headers)||(input instanceof Request?input.headers:undefined);
       var headers=new Headers(sourceHeaders);
       headers.set('Authorization','Bearer '+token);
       var next=Object.assign({},init||{},{headers:headers});
       return originalFetch(input,next);
+    },function(error){
+      reportAuthFailure(error,input,init);
+      throw error;
     });
   }
 
