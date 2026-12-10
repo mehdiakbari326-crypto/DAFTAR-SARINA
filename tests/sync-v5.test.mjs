@@ -38,3 +38,10 @@ test('merge does not mutate inputs',()=>{
  const a=[{id:'a',nested:{v:1}}],b=[{id:'b'}];merge.mergeById(a,b);
  assert.deepEqual(a,[{id:'a',nested:{v:1}}]);assert.deepEqual(b,[{id:'b'}]);
 });
+
+test('legacy notes without IDs are removed by a stable tombstone key',()=>{
+ const source={d:{notes:[{t:'old',type:'pos',ts:5}]}};
+ const note=source.d.notes[0], key=merge.keyOf(note);
+ const got=merge.mergeDays(source,{d:{notes:[],noteTombstones:[{_key:key,_deleted:true,updatedAt:10}]}});
+ assert.equal(got.d.notes.length,0);
+});
