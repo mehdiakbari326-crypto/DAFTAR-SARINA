@@ -21,25 +21,31 @@
     return CLOUD;
   }
 
+  function mergeArray(local,remote){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeById(remote||[],local||[]);
+    var all=(remote||[]).concat(local||[]), seen=Object.create(null), out=[];
+    all.forEach(function(x){var k=x&&x.id!=null?String(x.id):JSON.stringify(x);if(!seen[k]){seen[k]=1;out.push(x);}});
+    return out;
+  }
   function applyCloud(remote){
     if(!remote || typeof remote!=='object') return false;
     if(!remote.tasks && !remote.days) return false;
     if(typeof S==='undefined') return false;
 
     if(remote.days) S.days = window.SarinaV5Merge ? window.SarinaV5Merge.mergeDays(remote.days,S.days||{}) : Object.assign({},remote.days,S.days||{});
-    if(Array.isArray(remote.tasks)) S.tasks = remote.tasks;
-    if(Array.isArray(remote.rewards)) S.rewards = remote.rewards;
-    if(Array.isArray(remote.claims)) S.claims = remote.claims;
+    if(Array.isArray(remote.tasks)) S.tasks = mergeArray(S.tasks,remote.tasks);
+    if(Array.isArray(remote.rewards)) S.rewards = mergeArray(S.rewards,remote.rewards);
+    if(Array.isArray(remote.claims)) S.claims = mergeArray(S.claims,remote.claims);
     if(remote.goal!=null) S.goal = remote.goal;
-    if(Array.isArray(remote.posBehaviors)) S.posBehaviors = remote.posBehaviors;
-    if(Array.isArray(remote.negBehaviors)) S.negBehaviors = remote.negBehaviors;
-    if(Array.isArray(remote.healthItems)) S.healthItems = remote.healthItems;
-    if(Array.isArray(remote.pendingChanges)) S.pendingChanges = remote.pendingChanges;
+    if(Array.isArray(remote.posBehaviors)) S.posBehaviors = mergeArray(S.posBehaviors,remote.posBehaviors);
+    if(Array.isArray(remote.negBehaviors)) S.negBehaviors = mergeArray(S.negBehaviors,remote.negBehaviors);
+    if(Array.isArray(remote.healthItems)) S.healthItems = mergeArray(S.healthItems,remote.healthItems);
+    if(Array.isArray(remote.pendingChanges)) S.pendingChanges = mergeArray(S.pendingChanges,remote.pendingChanges);
     if(remote.play) S.play = remote.play;
 
-    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? remote.bonusByDay : (S.bonusByDay||{});
-    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? remote.bonusMeta : (S.bonusMeta||{});
-    if(Array.isArray(remote.bonusLog)) S.bonusLog = remote.bonusLog;
+    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusByDay,S.bonusByDay||{}) : Object.assign({},remote.bonusByDay,S.bonusByDay||{})) : (S.bonusByDay||{});
+    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusMeta,S.bonusMeta||{}) : Object.assign({},remote.bonusMeta,S.bonusMeta||{})) : (S.bonusMeta||{});
+    if(Array.isArray(remote.bonusLog)) S.bonusLog = mergeArray(S.bonusLog,remote.bonusLog);
     try{
       Object.keys(S.bonusByDay||{}).forEach(function(k){
         S.days=S.days||{};
