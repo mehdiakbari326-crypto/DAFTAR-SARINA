@@ -78,12 +78,9 @@
       .then(function(r){ return r.json(); })
       .then(function(remote){
         remote=remote||{};
-        var map={};
-        (remote.pendingChanges||[]).concat(list).forEach(function(p){
-          if(p&&p.id) map[p.id]=p;
-        });
+        var pending=window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[],list) : (remote.pendingChanges||[]).concat(list);
         var payload=Object.assign({}, remote, {
-          pendingChanges: Object.keys(map).map(function(k){ return map[k]; }),
+          pendingChanges: pending,
           _updatedAt: Date.now()
         });
         return fetch(url,{
