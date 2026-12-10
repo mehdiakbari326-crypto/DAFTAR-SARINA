@@ -46,10 +46,20 @@
     return out;
   }
   function mergeTombstones(left,right){
-    var out={},keys=Object.create(null);
-    Object.keys(left||{}).forEach(function(k){keys[k]=1;});
-    Object.keys(right||{}).forEach(function(k){keys[k]=1;});
-    Object.keys(keys).forEach(function(k){out[k]=mergeMap((left||{})[k],(right||{})[k]);});
+    var out={},collections=Object.create(null);
+    Object.keys(left||{}).forEach(function(k){collections[k]=1;});
+    Object.keys(right||{}).forEach(function(k){collections[k]=1;});
+    Object.keys(collections).forEach(function(k){
+      var a=(left||{})[k]||{},b=(right||{})[k]||{},ids=Object.create(null),m={};
+      Object.keys(a).forEach(function(id){ids[id]=1;});
+      Object.keys(b).forEach(function(id){ids[id]=1;});
+      Object.keys(ids).forEach(function(id){
+        if(a[id]==null)m[id]=clone(b[id]);
+        else if(b[id]==null)m[id]=clone(a[id]);
+        else m[id]=compare(b[id],a[id])>=0?clone(b[id]):clone(a[id]);
+      });
+      out[k]=m;
+    });
     return out;
   }
   function mergeArray(left,right,tombstones,collection){
