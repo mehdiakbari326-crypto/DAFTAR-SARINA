@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeRolePayload, resolveRole } from '../worker.js';
+import { isWorkerReady, mergeRolePayload, resolveRole } from '../worker.js';
 
 test('worker requires a valid parent or child bearer token',()=>{
  const req=(token)=>new Request('https://example.test/family/sarina',{headers:token?{Authorization:'Bearer '+token}:{}});
@@ -9,6 +9,15 @@ test('worker requires a valid parent or child bearer token',()=>{
  assert.equal(resolveRole(req('c'.repeat(64)),env),'child');
  assert.equal(resolveRole(req('x'.repeat(64)),env),'');
  assert.equal(resolveRole(req(''),env),'');
+ assert.equal(resolveRole(req('p'.repeat(64)),{...env,FAMILY_CHILD_TOKEN:'p'.repeat(64)}),'');
+ assert.equal(resolveRole(req('p'.repeat(47)),{...env,FAMILY_PARENT_TOKEN:'p'.repeat(47)}),'');
+});
+
+test('empty test mode is ready only after first parent initialization',()=>{
+ assert.equal(isWorkerReady({initialized:false,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'true'}),false);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'true'}),true);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'false'}),false);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:true},{ALLOW_EMPTY_INITIALIZE:'false'}),true);
 });
 
 test('child writes only pending requests and cannot change family data',()=>{

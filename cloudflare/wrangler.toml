@@ -18,4 +18,5 @@ new_sqlite_classes = ["SarinaFamily"]
 # id = "REPLACE_WITH_EXISTING_KV_NAMESPACE_ID"
 
 [vars]
-REQUIRE_LEGACY_IMPORT = "true"
+REQUIRE_LEGACY_IMPORT = "false"
+ALLOW_EMPTY_INITIALIZE = "true"

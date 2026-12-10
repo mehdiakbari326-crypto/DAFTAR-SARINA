@@ -36,9 +36,18 @@ function constantTimeEqual(a, b) {
 
 export function resolveRole(request, env) {
   const token = bearer(request);
-  if (constantTimeEqual(token, env.FAMILY_PARENT_TOKEN)) return 'parent';
-  if (constantTimeEqual(token, env.FAMILY_CHILD_TOKEN)) return 'child';
+  const parentToken = env.FAMILY_PARENT_TOKEN || '';
+  const childToken = env.FAMILY_CHILD_TOKEN || '';
+  // Fail closed if credentials are missing, weak, or accidentally identical.
+  if (parentToken.length < 48 || childToken.length < 48 || constantTimeEqual(parentToken, childToken)) return '';
+  if (constantTimeEqual(token, parentToken)) return 'parent';
+  if (constantTimeEqual(token, childToken)) return 'child';
   return '';
+}
+
+export function isWorkerReady(state, env) {
+  if (!state || !state.initialized) return false;
+  return !!state.legacyImported || env.ALLOW_EMPTY_INITIALIZE === 'true';
 }
 
 export function mergeRolePayload(current, incoming, role) {
@@ -173,7 +182,7 @@ export default {
       const healthStub = env.SARINA_FAMILY.get(healthId);
       const healthResponse = await healthStub.fetch(new Request(new URL('/_internal/status', url.origin)));
       const state = await healthResponse.json();
-      const ready = !!(state && state.initialized && state.legacyImported);
+      const ready = isWorkerReady(state, env);
       return json({
         ok: ready,
         service: 'sarina-daftar',
@@ -181,7 +190,8 @@ export default {
         storage: 'durable-object-sqlite',
         authRequired: true,
         initialized: !!(state && state.initialized),
-        legacyImported: !!(state && state.legacyImported)
+        legacyImported: !!(state && state.legacyImported),
+        testMode: env.ALLOW_EMPTY_INITIALIZE === 'true' && !state.legacyImported
       }, ready ? 200 : 503);
     }
 
