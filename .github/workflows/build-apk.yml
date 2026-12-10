@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2373
-          NAME="3.77"
+          CODE=2374
+          NAME="3.78"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -88,7 +88,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.77';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.78';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -155,11 +155,9 @@ jobs:
           OUT=android/app/build/outputs/apk/debug/daftar-sarina-v${APP_VERSION}.apk
           test -f "$SRC"
           cp "$SRC" "$OUT"
-          # Verify APK is a valid zip/apk
           unzip -t "$OUT" >/tmp/apk-test.txt
           file "$OUT"
           ls -la "$OUT"
-          # Also place a clearly named copy for artifact
           mkdir -p dist
           cp "$OUT" "dist/daftar-sarina-v${APP_VERSION}.apk"
           ls -la dist/
