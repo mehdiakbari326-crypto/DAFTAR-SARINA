@@ -32,3 +32,8 @@ test('merge does not mutate either input',()=>{
   merge.mergeById(a,b);
   assert.deepEqual(a,[{id:'a',nested:{v:1}}]); assert.deepEqual(b,[{id:'b'}]);
 });
+
+test('preserves legacy notes that have no ID',()=>{
+  const got=merge.mergeDays({'d':{notes:[{text:'legacy note'}]}},{'d':{notes:[{text:'another note'}] }});
+  assert.equal(got.d.notes.length,2);
+});
