@@ -4,7 +4,7 @@
   function clone(v){return v==null?v:JSON.parse(JSON.stringify(v));}
   function clock(x){
     if(!x||typeof x!=='object')return 0;
-    return Number(x.updatedAt||x._updatedAt||x.ts||x.timestamp||x.t||0)||0;
+    return Number(x.updatedAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
   }
   function compare(a,b){
     var ca=clock(a),cb=clock(b);
