@@ -97,7 +97,7 @@
     if(Array.isArray(r.posBehaviors)) S.posBehaviors=mergeArray(r.posBehaviors,S.posBehaviors,S._v5Tombstones,'posBehaviors');
     if(Array.isArray(r.negBehaviors)) S.negBehaviors=mergeArray(r.negBehaviors,S.negBehaviors,S._v5Tombstones,'negBehaviors');
     if(Array.isArray(r.healthItems)) S.healthItems=mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
-    if(Array.isArray(r.pendingChanges)) S.pendingChanges=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(r.pendingChanges,S.pendingChanges||[]):clone(r.pendingChanges);
+    if(Array.isArray(r.pendingChanges)) S.pendingChanges=mergePending(r.pendingChanges,S.pendingChanges||[]);
     if(r.play&&typeof r.play==='object') S.play=clone(r.play);
     S.bonusMeta=S.bonusMeta||{};
     S.bonusByDay=S.bonusByDay||{};
@@ -168,7 +168,7 @@
         payload.negBehaviors=mergeArray(remote.negBehaviors,payload.negBehaviors,payload._v5Tombstones,'negBehaviors');
         payload.healthItems=mergeArray(remote.healthItems,payload.healthItems,payload._v5Tombstones,'healthItems');
         payload.parentTasks=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.parentTasks||[],payload.parentTasks||[]):payload.parentTasks;
-        payload.pendingChanges=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.pendingChanges||[],payload.pendingChanges||[]):payload.pendingChanges;
+        payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
         payload.bonusLog=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.bonusLog||[],payload.bonusLog||[]):payload.bonusLog;
         payload.bonusByDay=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusByDay||{},payload.bonusByDay||{}):Object.assign({},remote.bonusByDay||{},payload.bonusByDay||{});
         payload.bonusMeta=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusMeta||{},payload.bonusMeta||{}):Object.assign({},remote.bonusMeta||{},payload.bonusMeta||{});
@@ -177,11 +177,7 @@
         var bp=buildBonusPayload(remote);
         payload.bonusByDay=bp.bb;
         payload.bonusMeta=bp.meta;
-        try{
-          var map={};
-          (remote.pendingChanges||[]).concat(payload.pendingChanges||[]).forEach(function(p){ if(p&&p.id) map[p.id]=p; });
-          payload.pendingChanges=Object.keys(map).map(function(k){return map[k];});
-        }catch(e){}
+        payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
         payload._updatedAt=Date.now();
         return fetch(url,{
           method:'PUT',
