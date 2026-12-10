@@ -45,6 +45,14 @@
     return out;
   }
 
+  function mergeArray(remote,local,tombs,collection){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeArray(remote||[],local||[],tombs||{},collection);
+    return (local&&local.length?local:remote)||[];
+  }
+  function mergeTombstones(remote,local){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeTombstones(remote||{},local||{});
+    return Object.assign({},remote||{},local||{});
+  }
   function buildBonusPayload(remote){
     var bb={}, meta={};
     var rm=(remote&&remote.bonusMeta)||{}, lm=(S&&S.bonusMeta)||{};
