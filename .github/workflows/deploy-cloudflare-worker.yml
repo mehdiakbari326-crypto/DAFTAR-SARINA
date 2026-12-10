@@ -1,0 +1,73 @@
+name: Deploy Sarina Cloudflare Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync-audit/cloudflare-preserve
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate deployment secrets and bind existing KV namespace
+        env:
+          SARINA_KV_NAMESPACE_ID: ${{ secrets.SARINA_KV_NAMESPACE_ID }}
+          FAMILY_PARENT_TOKEN: ${{ secrets.FAMILY_PARENT_TOKEN }}
+          FAMILY_CHILD_TOKEN: ${{ secrets.FAMILY_CHILD_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$SARINA_KV_NAMESPACE_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "SARINA_KV_NAMESPACE_ID must be the 32-character ID of the existing KV namespace"; exit 1; }
+          [[ ${#FAMILY_PARENT_TOKEN} -ge 48 ]] || { echo "FAMILY_PARENT_TOKEN must contain at least 48 characters"; exit 1; }
+          [[ ${#FAMILY_CHILD_TOKEN} -ge 48 ]] || { echo "FAMILY_CHILD_TOKEN must contain at least 48 characters"; exit 1; }
+          [[ "$FAMILY_PARENT_TOKEN" != "$FAMILY_CHILD_TOKEN" ]] || { echo "Parent and child tokens must be different"; exit 1; }
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path("cloudflare/wrangler.toml")
+          s=p.read_text()
+          old='# [[kv_namespaces]]\n# binding = "SARINA_KV"\n# id = "REPLACE_WITH_EXISTING_KV_NAMESPACE_ID"'
+          new='[[kv_namespaces]]\nbinding = "SARINA_KV"\nid = "'+os.environ["SARINA_KV_NAMESPACE_ID"]+'"'
+          if old not in s:
+              raise SystemExit("Expected KV placeholder was not found; refusing to rewrite Wrangler config")
+          p.write_text(s.replace(old,new))
+          PY
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Store parent and child tokens as Cloudflare secrets
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FAMILY_PARENT_TOKEN: ${{ secrets.FAMILY_PARENT_TOKEN }}
+          FAMILY_CHILD_TOKEN: ${{ secrets.FAMILY_CHILD_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          printf '%s' "$FAMILY_PARENT_TOKEN" | wrangler secret put FAMILY_PARENT_TOKEN --config wrangler.toml
+          printf '%s' "$FAMILY_CHILD_TOKEN" | wrangler secret put FAMILY_CHILD_TOKEN --config wrangler.toml
+
+      - name: Deploy SQLite Durable Object Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --config wrangler.toml
+
+      - name: Verify health endpoint
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://sarina-kv.mehdiakbari326.workers.dev/health | tee /tmp/health.json
+          grep -q '"storage":"durable-object-sqlite"' /tmp/health.json
+          grep -q '"authRequired":true' /tmp/health.json
