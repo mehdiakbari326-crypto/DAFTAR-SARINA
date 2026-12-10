@@ -1,4 +1,4 @@
-/* stable-ui-v85 — Phase 1 soft: content-gated render + single pull; sig includes view */
+/* stable-ui-v85 — content-gated render; NO pull loop (sync-engine-v89) */
 (function(){
   if(window.__stableUi85) return;
   window.__stableUi85=true;
@@ -6,7 +6,6 @@
   var lastSig='';
   var lastRenderAt=0;
   var userUntil=0;
-  var pullBusy=false;
 
   function markUser(){ userUntil=Date.now()+2500; }
   try{
@@ -87,34 +86,13 @@
     return true;
   }
 
-  function doPull(){
-    if(pullBusy) return;
-    if(document.visibilityState==='hidden') return;
-    if(isTyping()) return;
-    if(Date.now()<userUntil) return;
-    pullBusy=true;
-    var p=Promise.resolve(false);
-    try{
-      if(window.__sarinaSync && window.__sarinaSync.pull) p=window.__sarinaSync.pull();
-      else if(window.__sarinaCoreSync && window.__sarinaCoreSync.pull) p=window.__sarinaCoreSync.pull({render:false});
-    }catch(e){}
-    Promise.resolve(p).then(function(){
-      pullBusy=false;
-      try{
-        var sig=contentSig();
-        if(sig!==lastSig && typeof render==='function') render();
-      }catch(e){}
-    }).catch(function(){ pullBusy=false; });
-  }
-
   function disarmSpam(){ try{ window.__sarinaForceRender=false; }catch(e){} }
 
-  setInterval(function(){ disarmSpam(); patchRender(); doPull(); }, 12000);
+  setInterval(function(){ disarmSpam(); patchRender(); }, 12000);
 
   var n=0;
   (function boot(){
     n++; patchRender();
-    if(n===3) doPull();
     if(n<25) setTimeout(boot, 150);
   })();
 
@@ -126,5 +104,5 @@
     markUser();
   }, true);
 
-  console.log('stable-ui-v85: gated render; sig includes view');
+  console.log('stable-ui-v85: gated render only (no pull)');
 })();

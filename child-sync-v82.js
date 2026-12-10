@@ -1,4 +1,4 @@
-/* child-sync-v82: Sarina tablet cloud pull (softened for stable-ui-v85) */
+/* child-sync-v82: one-shot pull on visibility — loop owned by sync-engine-v89 */
 (function(){
   if(window.__childSync82) return;
   window.__childSync82=true;
@@ -13,8 +13,11 @@
 
   function doPull(force){
     try{
-      if(window.__sarinaCoreSync && window.__sarinaCoreSync.pull)
-        return window.__sarinaCoreSync.pull({force:!!force, render:false});
+      if(window.__sarinaEngine && window.__sarinaEngine.pull)
+        return window.__sarinaEngine.pull();
+    }catch(e){}
+    try{
+      if(window.__sarinaHardPull) return window.__sarinaHardPull(!!force);
     }catch(e){}
     try{
       if(window.__sarinaSync && window.__sarinaSync.pull)
@@ -23,19 +26,10 @@
     return Promise.resolve(false);
   }
 
-  function tick(){
-    if(!isChild()) return;
-    if(document.visibilityState==='hidden') return;
-    doPull(false);
-  }
-
-  setInterval(tick, 15000);
-
   try{
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState==='visible' && isChild()){
-        setTimeout(function(){ doPull(true); }, 200);
-        setTimeout(function(){ doPull(true); }, 1500);
+        setTimeout(function(){ doPull(true); }, 400);
       }
     });
     window.addEventListener('online', function(){
@@ -47,8 +41,8 @@
   (function boot(){
     n++;
     if(isChild()) doPull(true);
-    if(n<8) setTimeout(boot, 800);
+    if(n<4) setTimeout(boot, 1000);
   })();
 
-  console.log('child-sync-v82: soft pull for Sarina tablet');
+  console.log('child-sync-v82: no interval (engine owns pull)');
 })();
