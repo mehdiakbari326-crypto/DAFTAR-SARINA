@@ -1,3 +1,4 @@
+import { mergeFamily as mergeFamilyV5 } from './merge-v5.mjs';
 /* Sarina Daftar Worker v7 — per-day reset + health lastDate merge */
 const KEY = 'family/sarina';
 
@@ -207,7 +208,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
-      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 7 });
+      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 8 });
     }
 
     if (path !== '/family/sarina') {
@@ -230,7 +231,7 @@ export default {
         const raw = await env.SARINA_KV.get(KEY);
         let current = {};
         try { current = raw ? JSON.parse(raw) : {}; } catch (e) { current = {}; }
-        const merged = mergeFamily(current, incoming);
+        const merged = mergeFamilyV5(current, incoming);
         merged._updatedAt = Date.now();
         await env.SARINA_KV.put(KEY, JSON.stringify(merged));
         return jsonResponse(merged);
