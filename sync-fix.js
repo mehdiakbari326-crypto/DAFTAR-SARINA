@@ -1,8 +1,8 @@
-/* Sync v24 — unified merge+bonus+always-merge-days
+/* Sync v25 — bonusByDay in payload+applyRemote
  * - saveProfile → coalesced push to Cloudflare
  * - never pull while dirty/grace
  * - days merge keeps bonus/tasks/behaviors
- * - health probe on boot; soft offline on blip
+ * - bonusByDay top-level survives worker day rebuild
  */
 (function(){
   var THEME_KEY='daftar-theme-local';
@@ -49,7 +49,7 @@
 
   function sharedFrom(Sref){
     return {
-      name: Sref.name || 'سارینا',
+      name: Sref.name || '\u0633\u0627\u0631\u06cc\u0646\u0627',
       tasks: clone(Sref.tasks || []),
       days: clone(Sref.days || {}),
       rewards: clone(Sref.rewards || []),
@@ -65,7 +65,10 @@
       healthItems: clone(Sref.healthItems || []),
       play: clone(Sref.play || {}),
       _daysResetAt: clone(Sref._daysResetAt || {}),
-      _claimsResetAt: Sref._claimsResetAt || 0
+      _claimsResetAt: Sref._claimsResetAt || 0,
+      bonusByDay: clone(Sref.bonusByDay || {}),
+      bonusLog: clone(Sref.bonusLog || []),
+      _settingsRev: Sref._settingsRev || 0
     };
   }
 
@@ -79,19 +82,20 @@
         }),
         rw:(r.rewards||[]).map(function(x){return x.id+':'+(x.t||'')+':'+(x.c||0);}),
         h:(r.healthItems||[]).map(function(x){return x.id+':'+(x.cooldownDays||0)+':'+(x.lastDate||'');}),
-        g:r.goal, cl:(r.claims||[]).length, p:(r.pendingChanges||[]).length
+        g:r.goal, cl:(r.claims||[]).length, p:(r.pendingChanges||[]).length,
+        bb:r.bonusByDay||{}
       });
     }catch(e){ return String(Date.now()); }
   }
 
   function summarize(r){
-    return 'تسک '+(r.tasks&&r.tasks.length||0)+' | روز '+(r.days?Object.keys(r.days).length:0)+' | پاداش '+(r.rewards&&r.rewards.length||0);
+    return '\u062a\u0633\u06a9 '+(r.tasks&&r.tasks.length||0)+' | \u0631\u0648\u0632 '+(r.days?Object.keys(r.days).length:0)+' | \u067e\u0627\u062f\u0627\u0634 '+(r.rewards&&r.rewards.length||0);
   }
 
   function applyRemote(r){
     if(!r || typeof r!=='object') return false;
     if(!r.tasks && !r.days) return false;
-    S.name = r.name != null ? r.name : (S.name || 'سارینا');
+    S.name = r.name != null ? r.name : (S.name || '\u0633\u0627\u0631\u06cc\u0646\u0627');
     S.tasks = Array.isArray(r.tasks) ? clone(r.tasks) : (S.tasks||[]);
     S.days = r.days && typeof r.days==='object' ? clone(r.days) : (S.days||{});
     S.rewards = Array.isArray(r.rewards) ? clone(r.rewards) : (S.rewards||[]);
@@ -108,6 +112,22 @@
     if(r.play && typeof r.play==='object') S.play = clone(r.play);
     if(r._daysResetAt) S._daysResetAt = clone(r._daysResetAt);
     if(r._claimsResetAt) S._claimsResetAt = r._claimsResetAt;
+    if(r.bonusByDay && typeof r.bonusByDay==='object'){
+      S.bonusByDay = S.bonusByDay || {};
+      Object.keys(r.bonusByDay).forEach(function(k){
+        S.bonusByDay[k]=Math.max(Number(S.bonusByDay[k]||0)||0, Number(r.bonusByDay[k]||0)||0);
+      });
+      Object.keys(S.bonusByDay).forEach(function(k){
+        var b=Number(S.bonusByDay[k]||0)||0;
+        if(!b) return;
+        S.days=S.days||{};
+        S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+        S.days[k].bonus=Math.max(Number(S.days[k].bonus||0)||0, b);
+      });
+    }
+    if(Array.isArray(r.bonusLog) && r.bonusLog.length){
+      S.bonusLog = r.bonusLog;
+    }
     applyThemeLocal();
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ localStorage.setItem('daftar-sarina-backup-v9', JSON.stringify(S)); }catch(e){}
@@ -162,7 +182,7 @@
 
   function pull(showMsg){
     var url=cloudUrl();
-    if(!url){ if(showMsg) toast('آدرس ابر خالی'); setDot(false); return Promise.resolve(false); }
+    if(!url){ if(showMsg) toast('\u0622\u062f\u0631\u0633 \u0627\u0628\u0631 \u062e\u0627\u0644\u06cc'); setDot(false); return Promise.resolve(false); }
     if(!showMsg && (dirty || writing || inGrace())){
       if(dirty && !writing) schedulePush();
       return Promise.resolve(false);
@@ -170,7 +190,7 @@
     return httpGet(url).then(function(remote){
       setDot(true);
       if(!remote || (!remote.tasks && !remote.days)){
-        if(showMsg) toast('ابر خالی است');
+        if(showMsg) toast('\u0627\u0628\u0631 \u062e\u0627\u0644\u06cc \u0627\u0633\u062a');
         return false;
       }
       remote = clone(remote);
@@ -184,6 +204,8 @@
         remote.goal = S.goal;
         remote.pendingChanges = S.pendingChanges;
         remote.claims = S.claims;
+        remote.bonusByDay = S.bonusByDay;
+        remote.bonusLog = S.bonusLog;
       }else{
         if((!remote.tasks||!remote.tasks.length) && S.tasks) remote.tasks=S.tasks;
         if((!remote.rewards||!remote.rewards.length) && S.rewards) remote.rewards=S.rewards;
@@ -196,13 +218,13 @@
       lastRemoteAt = Math.max(lastRemoteAt, remoteAt);
       window.__sarinaHydrated = true;
       if(changed || showMsg){ try{ if(typeof render==='function') render(); }catch(e){} }
-      if(showMsg) toast('✓ دریافت — '+summarize(remote));
+      if(showMsg) toast('\u2713 \u062f\u0631\u06cc\u0627\u0641\u062a \u2014 '+summarize(remote));
       if(dirty) schedulePush();
       return true;
     }).catch(function(){
       if(lastRemoteAt && (Date.now()-lastRemoteAt)<20000){ }
       else setDot(false);
-      if(showMsg) toast('خطا دریافت');
+      if(showMsg) toast('\u062e\u0637\u0627 \u062f\u0631\u06cc\u0627\u0641\u062a');
       return false;
     });
   }
@@ -220,6 +242,14 @@
       remote = remote || {};
       var payload = clone(localSnapshot);
       payload.days = mergeDays(remote.days||{}, localSnapshot.days||{});
+      try{
+        var bb={};
+        Object.assign(bb, remote.bonusByDay||{}, localSnapshot.bonusByDay||{});
+        Object.keys(bb).forEach(function(k){
+          bb[k]=Math.max(Number((remote.bonusByDay||{})[k]||0)||0, Number((localSnapshot.bonusByDay||{})[k]||0)||0);
+        });
+        payload.bonusByDay=bb;
+      }catch(e){}
       try{
         var map={};
         (remote.pendingChanges||[]).concat(payload.pendingChanges||[]).forEach(function(p){ if(p&&p.id) map[p.id]=p; });
@@ -239,6 +269,7 @@
           saved.healthItems = localSnapshot.healthItems;
           saved.posBehaviors = localSnapshot.posBehaviors;
           saved.negBehaviors = localSnapshot.negBehaviors;
+          saved.bonusByDay = payload.bonusByDay;
           applyRemote(saved);
           lastSig = sigOf(saved);
           lastRemoteAt = saved._updatedAt || payload._updatedAt;
@@ -274,7 +305,7 @@
   }
 
   function hardReset(){
-    toast('بازنشانی از ابر...');
+    toast('\u0628\u0627\u0632\u0646\u0634\u0627\u0646\u06cc \u0627\u0632 \u0627\u0628\u0631...');
     var role='', theme=loadTheme();
     try{ role=localStorage.getItem('daftar-device-role-v2')||localStorage.getItem('daftar-device-role-backup')||''; }catch(e){}
     try{ localStorage.removeItem('daftar-sarina-v9'); localStorage.removeItem('daftar-sarina-backup-v9'); }catch(e){}
@@ -292,13 +323,13 @@
   function fullSync(showMsg){
     if(busy) return Promise.resolve(false);
     busy=true;
-    if(showMsg) toast('همگام‌سازی...');
+    if(showMsg) toast('\u0647\u0645\u06af\u0627\u0645\u200c\u0633\u0627\u0632\u06cc...');
     var chain = dirty ? push() : Promise.resolve(true);
     return chain.then(function(){
       dirty=false; localEditUntil=0;
       return pull(!!showMsg);
     }).then(function(ok){
-      if(showMsg) toast(ok?('✓ '+lastSummary):'انجام شد');
+      if(showMsg) toast(ok?('\u2713 '+lastSummary):'\u0627\u0646\u062c\u0627\u0645 \u0634\u062f');
       try{ if(typeof render==='function') render(); }catch(e){}
       busy=false; return ok;
     }).catch(function(){ busy=false; return false; });
@@ -320,15 +351,15 @@
     var t=e.target.closest('[data-act]');
     if(!t) return;
     var a=t.getAttribute('data-act');
-    if(a==='push-cloud'){ e.preventDefault(); e.stopPropagation(); dirty=true; localEditUntil=Date.now()+20000; push().then(function(ok){ toast(ok?('✓ '+lastSummary):'ارسال نشد'); }); }
+    if(a==='push-cloud'){ e.preventDefault(); e.stopPropagation(); dirty=true; localEditUntil=Date.now()+20000; push().then(function(ok){ toast(ok?('\u2713 '+lastSummary):'\u0627\u0631\u0633\u0627\u0644 \u0646\u0634\u062f'); }); }
     if(a==='pull-cloud' || a==='sync-cloud'){ e.preventDefault(); e.stopPropagation(); fullSync(true); }
     if(a==='hard-sync'){ e.preventDefault(); e.stopPropagation(); hardReset(); }
     if(a==='set-cloud'){
       e.preventDefault(); e.stopPropagation();
-      var u=prompt('آدرس Worker:', getCloudBase());
+      var u=prompt('Worker URL:', getCloudBase());
       if(!u) return;
       u=String(u).trim().replace(/\/+$/,'');
-      if(u.indexOf('https://')!==0){ toast('باید https باشد'); return; }
+      if(u.indexOf('https://')!==0){ toast('https required'); return; }
       try{ localStorage.setItem(CFG_KEY,u); }catch(e){}
       window.CLOUD_API=u; hardReset();
     }
@@ -379,5 +410,5 @@
     online:function(){return online},
     summary:function(){return lastSummary}
   };
-  console.log('sync-fix v24: unified merge+bonus+always-merge-days');
+  console.log('sync-fix v25: bonusByDay in payload+applyRemote');
 })();
