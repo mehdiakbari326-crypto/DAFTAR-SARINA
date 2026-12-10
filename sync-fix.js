@@ -1,7 +1,7 @@
-/* Sync v23 — deletes stick: do NOT restore longer remote arrays; settings lists use local on push (no pickLonger)
+/* Sync v24 — unified merge+bonus+always-merge-days
  * - saveProfile → coalesced push to Cloudflare
  * - never pull while dirty/grace
- * - days merge; tasks/rewards/health/behaviors = local wins on push
+ * - days merge keeps bonus/tasks/behaviors
  * - health probe on boot; soft offline on blip
  */
 (function(){
@@ -75,7 +75,7 @@
         t:(r.tasks||[]).map(function(x){return x.id+':'+(x.title||'');}),
         d:Object.keys(r.days||{}).sort().map(function(k){
           var day=(r.days||{})[k]||{};
-          return k+':'+JSON.stringify(day.tasks||{})+':'+JSON.stringify(day.behaviors||{})+':'+(day.weight!=null?day.weight:'');
+          return k+':'+JSON.stringify(day.tasks||{})+':'+JSON.stringify(day.behaviors||{})+':'+(day.weight!=null?day.weight:'')+':b'+(day.bonus||0);
         }),
         rw:(r.rewards||[]).map(function(x){return x.id+':'+(x.t||'')+':'+(x.c||0);}),
         h:(r.healthItems||[]).map(function(x){return x.id+':'+(x.cooldownDays||0)+':'+(x.lastDate||'');}),
@@ -123,15 +123,26 @@
     Object.keys(keys).forEach(function(k){
       var da=(a&&a[k])||{}, db=(b&&b[k])||{};
       var tasks=Object.assign({}, da.tasks||{}, db.tasks||{});
+      Object.keys(da.tasks||{}).forEach(function(id){
+        var lt=(da.tasks||{})[id]||{}, rt=tasks[id]||{};
+        if(lt.s && !rt.s) tasks[id]=Object.assign({}, rt, lt);
+      });
       var seen={}, notes=[];
       ((da.notes)||[]).concat((db.notes)||[]).forEach(function(n){
         var id=n&&n.id; if(id&&seen[id]) return; if(id) seen[id]=1; notes.push(n);
       });
       var weight = db.weight!=null ? db.weight : da.weight;
       var behaviors=Object.assign({}, da.behaviors||{}, db.behaviors||{});
+      Object.keys(da.behaviors||{}).forEach(function(id){
+        var lb=(da.behaviors||{})[id]||{}, rb=behaviors[id]||{};
+        if(lb.s && !rb.s) behaviors[id]=Object.assign({}, rb, lb);
+      });
+      var bonusA=Number(da.bonus||0)||0, bonusB=Number(db.bonus||0)||0;
+      var bonus=Math.max(bonusA, bonusB);
       out[k]={tasks:tasks, notes:notes};
       if(weight!=null) out[k].weight=weight;
       if(Object.keys(behaviors).length) out[k].behaviors=behaviors;
+      if(bonus) out[k].bonus=bonus;
     });
     return out;
   }
@@ -162,15 +173,21 @@
         if(showMsg) toast('ابر خالی است');
         return false;
       }
+      remote = clone(remote);
+      remote.days = mergeDays(remote.days||{}, (S&&S.days)||{});
       if(dirty || inGrace()){
-        remote = clone(remote);
-        remote.days = mergeDays(remote.days||{}, (S&&S.days)||{});
         remote.tasks = S.tasks;
         remote.rewards = S.rewards;
         remote.healthItems = S.healthItems;
         remote.posBehaviors = S.posBehaviors;
         remote.negBehaviors = S.negBehaviors;
         remote.goal = S.goal;
+        remote.pendingChanges = S.pendingChanges;
+        remote.claims = S.claims;
+      }else{
+        if((!remote.tasks||!remote.tasks.length) && S.tasks) remote.tasks=S.tasks;
+        if((!remote.rewards||!remote.rewards.length) && S.rewards) remote.rewards=S.rewards;
+        if((!remote.healthItems||!remote.healthItems.length) && S.healthItems) remote.healthItems=S.healthItems;
       }
       var remoteAt = remote._updatedAt || 0;
       var changed = sigOf(remote) !== lastSig || remoteAt > lastRemoteAt;
@@ -183,7 +200,7 @@
       if(dirty) schedulePush();
       return true;
     }).catch(function(){
-      if(lastRemoteAt && (Date.now()-lastRemoteAt)<20000){ /* keep green */ }
+      if(lastRemoteAt && (Date.now()-lastRemoteAt)<20000){ }
       else setDot(false);
       if(showMsg) toast('خطا دریافت');
       return false;
@@ -239,7 +256,7 @@
       });
     }).catch(function(){
       writing=false;
-      if(lastRemoteAt && (Date.now()-lastRemoteAt)<20000){ /* keep */ }
+      if(lastRemoteAt && (Date.now()-lastRemoteAt)<20000){ }
       else setDot(false);
       dirty=true;
       setTimeout(function(){ if(dirty) push(); }, 2500);
@@ -362,5 +379,5 @@
     online:function(){return online},
     summary:function(){return lastSummary}
   };
-  console.log('sync-fix v23: health probe + soft offline');
+  console.log('sync-fix v24: unified merge+bonus+always-merge-days');
 })();
