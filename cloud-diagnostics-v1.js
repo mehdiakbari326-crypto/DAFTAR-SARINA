@@ -48,9 +48,9 @@
     var d=event&&event.detail||{};
     latestAuthMeta={
       role:d.role==='parent'||d.role==='child'?d.role:'unknown',
-      tokenPresent:d.tokenPresent===true,
+      tokenPresent:typeof d.tokenPresent==='boolean'?d.tokenPresent:null,
       tokenLength:typeof d.tokenLength==='number'?d.tokenLength:null,
-      authorizationAttached:d.authorizationAttached===true
+      authorizationAttached:typeof d.authorizationAttached==='boolean'?d.authorizationAttached:null
     };
   });
   window.addEventListener('sarina-cloud-auth-error',function(event){
