@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import merge from '../sync-v5-merge.js';
 
 test('merges independent IDs without dropping either side',()=>{
@@ -54,4 +56,23 @@ test('array merge keeps independent records but honors deletion markers',()=>{
 test('tombstone merge preserves deletions from both devices',()=>{
  const got=merge.mergeTombstones({tasks:{a:{_deleted:true,updatedAt:10}}},{tasks:{b:{_deleted:true,updatedAt:20}}});
  assert.deepEqual(Object.keys(got.tasks).sort(),['a','b']);
+});
+
+test('mutation adapter stamps task edits and note deletion tombstones',()=>{
+ const state={days:{d:{tasks:{t1:{s:'done',t:'Task'}},notes:[{id:'n1',t:'old',ts:1}]}}};
+ const context={
+  window:{SarinaV5Merge:merge},
+  S:state,
+  localStorage:{getItem:()=>null},
+  document:{addEventListener:()=>{}},
+  console:{log:()=>{},warn:()=>{}},
+  Date,Math,JSON,Object,Array,Promise,
+  mutDay:function(k,fn){const d=JSON.parse(JSON.stringify(state.days[k]));fn(d);state.days[k]=d;},
+  setTimeout
+ };
+ vm.runInNewContext(readFileSync(new URL('../sync-v5-adapter.js',import.meta.url),'utf8'),context);
+ context.mutDay('d',day=>{day.tasks.t1.s='missed';day.notes=[];});
+ assert.ok(state.days.d.tasks.t1.updatedAt>0);
+ assert.equal(state.days.d.noteTombstones.length,1);
+ assert.equal(state.days.d.noteTombstones[0].id,'n1');
 });
