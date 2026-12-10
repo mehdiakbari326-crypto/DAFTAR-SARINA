@@ -49,6 +49,10 @@
     if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeArray(remote||[],local||[],tombs||{},collection);
     return (local&&local.length?local:remote)||[];
   }
+  function mergePending(remote,local){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergePending(remote||[],local||[]);
+    return (remote||[]).concat(local||[]);
+  }
   function mergeTombstones(remote,local){
     if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeTombstones(remote||{},local||{});
     return Object.assign({},remote||{},local||{});
