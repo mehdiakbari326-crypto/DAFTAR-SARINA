@@ -146,6 +146,7 @@ export class SarinaFamily {
       }
       const role = request.headers.get('X-Sarina-Authorized-Role');
       if (role !== 'parent' && role !== 'child') return json({ error: 'unauthorized' }, 401);
+      if (role === 'child' && !Array.isArray(incoming.pendingChanges)) return json({ error: 'child devices may only submit pendingChanges' }, 403);
 
       let saved;
       this.ctx.storage.transactionSync(() => {
