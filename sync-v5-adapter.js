@@ -43,5 +43,21 @@
    }catch(e){console.warn('v5 metadata adapter',e);}
    return result;
  };
+ document.addEventListener('click',function(e){
+   var el=e.target&&e.target.closest&&e.target.closest('[data-act]');
+   if(!el)return;
+   var action=el.getAttribute('data-act'), id=el.getAttribute('data-id');
+   var map={'del-task-perm':'tasks','del-reward':'rewards','del-health':'healthItems','del-pos-beh':'posBehaviors','del-neg-beh':'negBehaviors'};
+   var collection=map[action];
+   if(!collection||!id)return;
+   setTimeout(function(){
+     try{
+       S._v5Tombstones=S._v5Tombstones||{};
+       S._v5Tombstones[collection]=S._v5Tombstones[collection]||{};
+       S._v5Tombstones[collection][String(id)]={_deleted:true,updatedAt:Date.now(),eventId:eventId()};
+       if(typeof saveProfile==='function')saveProfile();
+     }catch(err){}
+   },120);
+ },true);
  console.log('sarina-v5 adapter active');
 })();
