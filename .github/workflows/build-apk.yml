@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - master
+      - sync-audit/cloudflare-preserve
 
 jobs:
   build:
