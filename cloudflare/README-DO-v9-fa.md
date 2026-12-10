@@ -29,7 +29,7 @@
 - `FAMILY_PARENT_TOKEN`: توکن تصادفی ۶۴ نویسه‌ای والد.
 - `FAMILY_CHILD_TOKEN`: توکن تصادفی ۶۴ نویسه‌ای کودک.
 
-سپس از **Actions → Deploy Sarina Cloudflare Worker → Run workflow** شاخه `sync-audit/cloudflare-preserve` را انتخاب کنید. گردش‌کار ابتدا ورودی‌ها را اعتبارسنجی می‌کند، توکن‌ها را به‌صورت Cloudflare Secrets ثبت می‌کند، binding مربوط به KV قدیمی را به‌طور موقت در پیکربندی Wrangler قرار می‌دهد، Worker را منتشر می‌کند و در پایان health endpoint را بررسی می‌کند. هیچ توکن یا شناسه‌ای در سورس commit نمی‌شود.
+همچنین در **Settings → Secrets and variables → Actions → Variables** متغیر `SARINA_WORKER_DEPLOY` را با مقدار دقیق `enabled` بسازید. این قفل باعث می‌شود صرفاً اضافه‌کردن secrets یا تغییرات عادی شاخه Worker را منتشر نکند. پس از آماده‌شدن همه موارد، به من اطلاع دهید تا یک commit کوچک روی همین شاخه بفرستم و گردش‌کار Deploy اجرا شود؛ در صورت فعال بودن دکمه، می‌توانید از **Actions → Deploy Sarina Cloudflare Worker → Run workflow** نیز استفاده کنید. گردش‌کار ورودی‌ها را اعتبارسنجی می‌کند، توکن‌ها را به‌صورت Cloudflare Secrets ثبت می‌کند، binding مربوط به KV قدیمی را در پیکربندی Wrangler قرار می‌دهد، Worker را منتشر می‌کند و health endpoint را بررسی می‌کند. هیچ توکن یا شناسه‌ای در سورس commit نمی‌شود.
 
 **نکته:** قبل از اجرای این گردش‌کار، APK 5.1 را روی هر سه دستگاه نصب کنید و توکن نقش درست را در تنظیمات هر دستگاه ذخیره کنید. تا آن زمان Worker قبلی را فعال نگه دارید.
 
