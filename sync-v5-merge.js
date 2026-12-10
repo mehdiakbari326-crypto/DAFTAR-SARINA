@@ -45,6 +45,22 @@
     });
     return out;
   }
+  function mergePending(left,right){
+    var map=Object.create(null),order=[];
+    function terminal(x){return !!(x&&(x.status==='approved'||x.status==='rejected'));}
+    function put(x){
+      if(!x||x.id==null)return;
+      var id=String(x.id);
+      if(!Object.prototype.hasOwnProperty.call(map,id)){map[id]=clone(x);order.push(id);return;}
+      var old=map[id];
+      if(terminal(old)&&!terminal(x))return;
+      if(terminal(x)&&!terminal(old)){map[id]=clone(x);return;}
+      if(compare(x,old)>=0)map[id]=Object.assign({},clone(old),clone(x));
+    }
+    (Array.isArray(left)?left:[]).forEach(put);
+    (Array.isArray(right)?right:[]).forEach(put);
+    return order.map(function(id){return map[id];});
+  }
   function mergeTombstones(left,right){
     var out={},collections=Object.create(null);
     Object.keys(left||{}).forEach(function(k){collections[k]=1;});
@@ -104,7 +120,7 @@
     });
     return out;
   }
-  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergeDays:mergeDays};
+  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.SarinaV5Merge=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
