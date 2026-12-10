@@ -47,7 +47,7 @@ export function resolveRole(request, env) {
 
 export function isWorkerReady(state, env) {
   if (!state || !state.initialized) return false;
-  return !!state.legacyImported || env.ALLOW_EMPTY_INITIALIZE === 'true';
+  return env.REQUIRE_LEGACY_IMPORT !== 'true' || !!state.legacyImported;
 }
 
 export function mergeRolePayload(current, incoming, role) {
@@ -191,7 +191,7 @@ export default {
         authRequired: true,
         initialized: !!(state && state.initialized),
         legacyImported: !!(state && state.legacyImported),
-        testMode: env.ALLOW_EMPTY_INITIALIZE === 'true' && !state.legacyImported
+        testMode: env.REQUIRE_LEGACY_IMPORT !== 'true' && !state.legacyImported
       }, ready ? 200 : 503);
     }
 

@@ -30,7 +30,11 @@
     if(nativeApp()){
       var p=securePlugin();
       if(!p || typeof p.get!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
-      return p.get({key:key}).then(function(r){return r&&r.value?String(r.value):'';});
+      return p.get({key:key}).then(function(r){return r&&r.value?String(r.value):'';}).catch(function(e){
+        var message=String(e&&e.message||e||'');
+        if(/does not exist|not found|missing/i.test(message)) return '';
+        throw e;
+      });
     }
     try{return Promise.resolve(localStorage.getItem(key)||'');}
     catch(e){return Promise.reject(new Error('خواندن توکن ممکن نشد.'));}

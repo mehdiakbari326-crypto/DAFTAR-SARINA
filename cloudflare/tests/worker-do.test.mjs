@@ -15,9 +15,9 @@ test('worker requires a valid parent or child bearer token',()=>{
 
 test('empty test mode is ready only after first parent initialization',()=>{
  assert.equal(isWorkerReady({initialized:false,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'true'}),false);
- assert.equal(isWorkerReady({initialized:true,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'true'}),true);
- assert.equal(isWorkerReady({initialized:true,legacyImported:false},{ALLOW_EMPTY_INITIALIZE:'false'}),false);
- assert.equal(isWorkerReady({initialized:true,legacyImported:true},{ALLOW_EMPTY_INITIALIZE:'false'}),true);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:false},{REQUIRE_LEGACY_IMPORT:'false'}),true);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:false},{REQUIRE_LEGACY_IMPORT:'true'}),false);
+ assert.equal(isWorkerReady({initialized:true,legacyImported:true},{REQUIRE_LEGACY_IMPORT:'true'}),true);
 });
 
 test('child writes only pending requests and cannot change family data',()=>{
