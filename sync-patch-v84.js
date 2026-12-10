@@ -230,6 +230,7 @@
         window.__sarinaCoreSync.pull=function(){ return hardPull(false); };
       }
       try{ saveProfile=function(){ schedule(); }; }catch(e){}
+      try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
     }catch(e){}
   }
 
@@ -243,12 +244,10 @@
     }
   }, true);
 
-  setInterval(install, 2000);
-  setInterval(function(){
-    if(document.visibilityState!=='visible') return;
-    if(!writing && !dirty) hardPull(false);
-  }, 4000);
+  // v89: no parallel pull loop — only install hooks + export
+  try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
+  setInterval(install, 5000);
 
-  var n=0;(function boot(){ n++; install(); if(n===2) hardPull(false); if(n===5) hardPush(); if(n<20) setTimeout(boot,250); })();
-  console.log('sync-patch-v84: durable push/pull installed');
+  var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){} } if(n===5) hardPush(); if(n<12) setTimeout(boot,300); })();
+  console.log('sync-patch-v84: hooks only (pull owned by sync-engine-v89)');
 })();
