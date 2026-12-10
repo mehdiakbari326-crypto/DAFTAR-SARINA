@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeDays,mergeFamily,mergeArray,mergeTombstones} from '../merge-v5.mjs';
+import {mergeDays,mergeFamily,mergeArray,mergeTombstones,mergePending} from '../merge-v5.mjs';
 
 test('server merge keeps independent task edits and chooses newest status',()=>{
  const got=mergeDays(
@@ -44,4 +44,9 @@ test('family merge keeps tombstones across requests',()=>{
  );
  assert.deepEqual(got.tasks.map(x=>x.id),['b']);
  assert.ok(got._v5Tombstones.tasks.a);
+});
+
+test('server does not roll back parent approval from a stale child pending copy',()=>{
+ const got=mergePending([{id:'p1',status:'approved',ts:10}],[{id:'p1',status:'pending',ts:20}]);
+ assert.equal(got[0].status,'approved');
 });
