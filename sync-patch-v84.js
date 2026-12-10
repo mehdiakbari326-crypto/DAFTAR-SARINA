@@ -27,37 +27,20 @@
     return b!=null?b:a;
   }
   function mergeDays(a,b){
+    if(window.SarinaV5Merge && typeof window.SarinaV5Merge.mergeDays==='function'){
+      return window.SarinaV5Merge.mergeDays(a||{},b||{});
+    }
     var out={}, keys={};
     Object.keys(a||{}).forEach(function(k){keys[k]=1;});
     Object.keys(b||{}).forEach(function(k){keys[k]=1;});
     Object.keys(keys).forEach(function(k){
-      var da=(a&&a[k])||{}, db=(b&&b[k])||{};
-      var tids={};
-      Object.keys(da.tasks||{}).forEach(function(id){tids[id]=1;});
-      Object.keys(db.tasks||{}).forEach(function(id){tids[id]=1;});
-      var tasks={};
-      Object.keys(tids).forEach(function(id){
-        tasks[id]=mergeStatus((da.tasks||{})[id],(db.tasks||{})[id]);
-      });
-      var seen={}, notes=[];
-      ((da.notes)||[]).concat((db.notes)||[]).forEach(function(n){
-        var id=n&&n.id; if(id&&seen[id]) return; if(id) seen[id]=1; notes.push(n);
-      });
-      var weight=db.weight!=null?db.weight:da.weight;
-      var bids={};
-      Object.keys(da.behaviors||{}).forEach(function(id){bids[id]=1;});
-      Object.keys(db.behaviors||{}).forEach(function(id){bids[id]=1;});
-      var behaviors={};
-      Object.keys(bids).forEach(function(id){
-        behaviors[id]=mergeStatus((da.behaviors||{})[id],(db.behaviors||{})[id]);
-      });
-      var bonus=null;
-      if(db.bonus!=null&&db.bonus!=='') bonus=Number(db.bonus)||0;
-      else if(da.bonus!=null&&da.bonus!=='') bonus=Number(da.bonus)||0;
-      out[k]={tasks:tasks,notes:notes};
-      if(weight!=null) out[k].weight=weight;
-      if(Object.keys(behaviors).length) out[k].behaviors=behaviors;
-      if(bonus!=null) out[k].bonus=bonus;
+      var da=(a&&a[k])||{}, db=(b&&b[k])||{}, d={};
+      Object.keys(da).forEach(function(p){d[p]=clone(da[p]);});
+      Object.keys(db).forEach(function(p){if(d[p]==null)d[p]=clone(db[p]);});
+      d.tasks=Object.assign({},da.tasks||{},db.tasks||{});
+      d.behaviors=Object.assign({},da.behaviors||{},db.behaviors||{});
+      d.notes=(da.notes||[]).concat(db.notes||[]);
+      out[k]=d;
     });
     return out;
   }
