@@ -6,6 +6,11 @@
  window.__sarinaV5Adapter=true;
  var M=window.SarinaV5Merge;
  if(!M||typeof mutDay!=='function')return;
+ try{
+   var saved=JSON.parse(localStorage.getItem('daftar-sarina-v9')||'null');
+   if(saved&&saved._v5Tombstones)S._v5Tombstones=saved._v5Tombstones;
+   S._v5Tombstones=S._v5Tombstones||{};
+ }catch(e){S._v5Tombstones=S._v5Tombstones||{};}
  function clone(v){try{return JSON.parse(JSON.stringify(v||{}));}catch(e){return {};}}
  function eventId(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
  var original=mutDay;
