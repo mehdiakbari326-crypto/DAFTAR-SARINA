@@ -45,6 +45,21 @@ export function resolveRole(request, env) {
   return '';
 }
 
+export function authDiagnostic(request, env) {
+  const parentToken = env.FAMILY_PARENT_TOKEN || '';
+  const childToken = env.FAMILY_CHILD_TOKEN || '';
+  const configValid = parentToken.length >= 48 &&
+    childToken.length >= 48 &&
+    !constantTimeEqual(parentToken, childToken);
+  const role = resolveRole(request, env);
+  return {
+    ok: true,
+    check: !configValid ? 'CONFIG_INVALID' : role ? 'MATCH' : 'NO_MATCH',
+    matchedRole: role || null,
+    authorizationReceived: !!bearer(request)
+  };
+}
+
 export function isWorkerReady(state, env) {
   if (!state || !state.initialized) return false;
   return env.REQUIRE_LEGACY_IMPORT !== 'true' || !!state.legacyImported;
@@ -193,6 +208,11 @@ export default {
         legacyImported: !!(state && state.legacyImported),
         testMode: env.REQUIRE_LEGACY_IMPORT !== 'true' && !state.legacyImported
       }, ready ? 200 : 503);
+    }
+
+    if (path === '/_diagnostics/auth-check') {
+      if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+      return json(authDiagnostic(request, env));
     }
 
     if (path !== '/family/sarina') return json({ error: 'not found' }, 404);
