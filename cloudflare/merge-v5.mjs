@@ -38,6 +38,21 @@ export function mergeMap(left,right){
  }
  return out;
 }
+export function mergePending(left,right){
+ const map=new Map(),order=[];
+ const terminal=x=>!!(x&&(x.status==='approved'||x.status==='rejected'));
+ function put(x){
+  if(!x||x.id==null)return;
+  const id=String(x.id),old=map.get(id);
+  if(!old){map.set(id,clone(x));order.push(id);return;}
+  if(terminal(old)&&!terminal(x))return;
+  if(terminal(x)&&!terminal(old)){map.set(id,clone(x));return;}
+  if(compare(x,old)>=0)map.set(id,Object.assign({},clone(old),clone(x)));
+ }
+ (Array.isArray(left)?left:[]).forEach(put);
+ (Array.isArray(right)?right:[]).forEach(put);
+ return order.map(id=>map.get(id));
+}
 export function mergeTombstones(left,right){
  const out={},collections=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
  for(const c of collections)out[c]=mergeMap((left||{})[c]||{},(right||{})[c]||{});
@@ -126,7 +141,7 @@ export function mergeFamily(current,incoming){
   posBehaviors:mergeArray(current.posBehaviors,incoming.posBehaviors,tombs,'posBehaviors'),
   negBehaviors:mergeArray(current.negBehaviors,incoming.negBehaviors,tombs,'negBehaviors'),
   healthItems:mergeHealth(newer.healthItems||[],older.healthItems||[]),
-  pendingChanges:mergeById(current.pendingChanges,incoming.pendingChanges),
+  pendingChanges:mergePending(current.pendingChanges,incoming.pendingChanges),
   bonusLog:mergeById(current.bonusLog,incoming.bonusLog),
   bonusByDay:mergeMap(older.bonusByDay,newer.bonusByDay),
   bonusMeta:mergeMap(older.bonusMeta,newer.bonusMeta),
