@@ -181,6 +181,7 @@
   }
 
   function pull(showMsg){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     var url=cloudUrl();
     if(!url){ if(showMsg) toast('\u0622\u062f\u0631\u0633 \u0627\u0628\u0631 \u062e\u0627\u0644\u06cc'); setDot(false); return Promise.resolve(false); }
     if(!showMsg && (dirty || writing || inGrace())){
@@ -230,6 +231,7 @@
   }
 
   function push(){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     if(writing) return Promise.resolve(false);
     var url=cloudUrl();
     if(!url) return Promise.resolve(false);
