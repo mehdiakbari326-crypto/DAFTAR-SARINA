@@ -26,7 +26,7 @@
     if(!remote.tasks && !remote.days) return false;
     if(typeof S==='undefined') return false;
 
-    if(remote.days) S.days = remote.days;
+    if(remote.days) S.days = window.SarinaV5Merge ? window.SarinaV5Merge.mergeDays(remote.days,S.days||{}) : Object.assign({},remote.days,S.days||{});
     if(Array.isArray(remote.tasks)) S.tasks = remote.tasks;
     if(Array.isArray(remote.rewards)) S.rewards = remote.rewards;
     if(Array.isArray(remote.claims)) S.claims = remote.claims;
