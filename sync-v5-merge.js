@@ -19,8 +19,8 @@
   function mergeById(left,right){
     var map=Object.create(null), order=[];
     function put(x){
-      if(!x || x.id==null) return;
-      var id=String(x.id);
+      if(!x) return;
+      var id=x.id==null?'@json:'+JSON.stringify(x):String(x.id);
       if(!Object.prototype.hasOwnProperty.call(map,id)){ map[id]=clone(x); order.push(id); return; }
       if(compare(x,map[id])>0) map[id]=Object.assign({},map[id],clone(x));
       else if(compare(x,map[id])===0) map[id]=Object.assign({},clone(x),map[id]);
