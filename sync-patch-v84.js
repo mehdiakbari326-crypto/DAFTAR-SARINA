@@ -88,10 +88,12 @@
     if(Array.isArray(r.rewards)) S.rewards=mergeArray(r.rewards,S.rewards,S._v5Tombstones,'rewards');
     if(Array.isArray(r.claims)) S.claims=mergeArray(r.claims,S.claims,S._v5Tombstones,'claims');
     if(r.goal!=null) S.goal=r.goal;
+    if(Array.isArray(r.parentTasks)) S.parentTasks=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(r.parentTasks,S.parentTasks||[]):clone(r.parentTasks);
+    if(r.parentPin) S.parentPin=r.parentPin;
     if(Array.isArray(r.posBehaviors)) S.posBehaviors=mergeArray(r.posBehaviors,S.posBehaviors,S._v5Tombstones,'posBehaviors');
     if(Array.isArray(r.negBehaviors)) S.negBehaviors=mergeArray(r.negBehaviors,S.negBehaviors,S._v5Tombstones,'negBehaviors');
     if(Array.isArray(r.healthItems)) S.healthItems=mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
-    if(Array.isArray(r.pendingChanges)) S.pendingChanges=clone(r.pendingChanges);
+    if(Array.isArray(r.pendingChanges)) S.pendingChanges=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(r.pendingChanges,S.pendingChanges||[]):clone(r.pendingChanges);
     if(r.play&&typeof r.play==='object') S.play=clone(r.play);
     S.bonusMeta=S.bonusMeta||{};
     S.bonusByDay=S.bonusByDay||{};
