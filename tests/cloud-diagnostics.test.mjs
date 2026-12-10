@@ -56,10 +56,13 @@ test('records network errors without exposing error details',async()=>{
 });
 
 test('records safe role and token metadata without secret values',async()=>{
- const h=harness(async()=>new Response('{}',{status:401}));
- h.window.dispatchEvent(new CustomEvent('sarina-cloud-auth-diagnostic',{detail:{
-  role:'parent',tokenPresent:true,tokenLength:55,authorizationAttached:true
- }}));
+ let h;
+ h=harness(async()=>{
+  h.window.dispatchEvent(new CustomEvent('sarina-cloud-auth-diagnostic',{detail:{
+   role:'parent',tokenPresent:true,tokenLength:55,authorizationAttached:true
+  }}));
+  return new Response('{}',{status:401});
+ });
  await h.window.fetch('https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina');
  const d=h.window.__sarinaCloudDiagnostic.getLast();
  assert.equal(d.category,'HTTP_401');
