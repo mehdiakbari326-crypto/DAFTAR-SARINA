@@ -73,7 +73,7 @@
       (message.indexOf('ذخیره‌سازی امن')>=0||message.indexOf('secure')>=0||message.indexOf('plugin')>=0?'TOKEN_READ_ERROR':'TOKEN_READ_ERROR');
     var method='GET';
     try{method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();}catch(e){}
-    try{window.dispatchEvent(new CustomEvent('sarina-cloud-auth-diagnostic',{detail:{role:currentRole(),tokenPresent:false,tokenLength:0,authorizationAttached:false}}));}catch(e){}
+    try{window.dispatchEvent(new CustomEvent('sarina-cloud-auth-diagnostic',{detail:{role:currentRole(),tokenPresent:category==='NO_TOKEN'?false:null,tokenLength:category==='NO_TOKEN'?0:null,authorizationAttached:false}}));}catch(e){}
     try{window.dispatchEvent(new CustomEvent('sarina-cloud-auth-error',{detail:{category:category,method:method}}));}catch(e){}
   }
   function fetchWithToken(input,init,url){
