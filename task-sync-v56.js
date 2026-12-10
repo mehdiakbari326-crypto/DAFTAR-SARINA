@@ -86,6 +86,7 @@
 
   setInterval(function(){
     try{
+      if(window.__SARINA_V5_SYNC_OWNER) return;
       if(document.visibilityState!=='visible') return;
       var a=window.__sarinaSync;
       if(a && typeof a.pullSilent==='function') a.pullSilent();
