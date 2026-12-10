@@ -1,4 +1,4 @@
-/* stable-ui-v85 — Phase 1: content-gated render + single pull (softened click) */
+/* stable-ui-v85 — Phase 1 soft: content-gated render + single pull; sig includes view */
 (function(){
   if(window.__stableUi85) return;
   window.__stableUi85=true;
@@ -43,7 +43,10 @@
         S.goal,
         dayBits,
         JSON.stringify(S.bonusByDay||{}),
-        (S.theme||'')
+        (S.theme||''),
+        (typeof view!=='undefined'?view:''),
+        (typeof curKey!=='undefined'?curKey:''),
+        (typeof reportRange!=='undefined'?reportRange:'')
       ].join('::');
     }catch(e){ return String(Date.now()); }
   }
@@ -52,11 +55,7 @@
     try{ return window.scrollY||document.documentElement.scrollTop||0; }catch(e){ return 0; }
   }
   function setScrollY(y){
-    try{
-      requestAnimationFrame(function(){
-        try{ window.scrollTo(0, y); }catch(e){}
-      });
-    }catch(e){}
+    try{ requestAnimationFrame(function(){ try{ window.scrollTo(0, y); }catch(e){} }); }catch(e){}
   }
 
   function patchRender(){
@@ -66,23 +65,16 @@
     render=function(){
       var now=Date.now();
       var forced=false;
-      try{
-        forced=!!window.__sarinaForceRender;
-        window.__sarinaForceRender=false;
-      }catch(e){}
-
+      try{ forced=!!window.__sarinaForceRender; window.__sarinaForceRender=false; }catch(e){}
       if(isTyping() && !forced) return;
-
       var sig=contentSig();
       var userDriven=now<userUntil;
       var changed=sig!==lastSig;
-
       if(!userDriven && !forced){
         if(!changed) return;
         if(lastRenderAt && (now-lastRenderAt)<4000) return;
       }
       if(userDriven && !changed && lastRenderAt && (now-lastRenderAt)<300) return;
-
       var y=getScrollY();
       var out=_r.apply(this, arguments);
       lastSig=sig;
@@ -103,10 +95,8 @@
     pullBusy=true;
     var p=Promise.resolve(false);
     try{
-      if(window.__sarinaSync && window.__sarinaSync.pull)
-        p=window.__sarinaSync.pull();
-      else if(window.__sarinaCoreSync && window.__sarinaCoreSync.pull)
-        p=window.__sarinaCoreSync.pull({render:false});
+      if(window.__sarinaSync && window.__sarinaSync.pull) p=window.__sarinaSync.pull();
+      else if(window.__sarinaCoreSync && window.__sarinaCoreSync.pull) p=window.__sarinaCoreSync.pull({render:false});
     }catch(e){}
     Promise.resolve(p).then(function(){
       pullBusy=false;
@@ -117,20 +107,13 @@
     }).catch(function(){ pullBusy=false; });
   }
 
-  function disarmSpam(){
-    try{ window.__sarinaForceRender=false; }catch(e){}
-  }
+  function disarmSpam(){ try{ window.__sarinaForceRender=false; }catch(e){} }
 
-  setInterval(function(){
-    disarmSpam();
-    patchRender();
-    doPull();
-  }, 12000);
+  setInterval(function(){ disarmSpam(); patchRender(); doPull(); }, 12000);
 
   var n=0;
   (function boot(){
-    n++;
-    patchRender();
+    n++; patchRender();
     if(n===3) doPull();
     if(n<25) setTimeout(boot, 150);
   })();
@@ -143,5 +126,5 @@
     markUser();
   }, true);
 
-  console.log('stable-ui-v85: single pull + content-gated render (phase 1 soft click)');
+  console.log('stable-ui-v85: gated render; sig includes view');
 })();
