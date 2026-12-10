@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2356
-          NAME="3.60"
+          CODE=2357
+          NAME="3.61"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -63,7 +63,7 @@ jobs:
           fi
 
           test "$(wc -c < www/app.js)" -gt 40000
-          test -f www/score-guard-v77.js
+          grep -q 'bonusByDay' www/sync-fix.js
           grep -q 'score-guard-v77' www/index.html
 
           python3 - <<'PY'
@@ -88,12 +88,12 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.60';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.61';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
           node --check www/app.js
-          node --check www/score-guard-v77.js
+          node --check www/sync-fix.js
           printf "%s\n" "window.APP_VERSION='${APP_VERSION}';" "window.APP_VERSION_CODE=${APP_VERSION_CODE};" "(function(){function p(){try{var v=window.APP_VERSION||'?';var h1=document.querySelector('.hero h1,.fun-hero h1,.sh-hello');if(h1&&!document.getElementById('verBadge')){var b=document.createElement('span');b.id='verBadge';b.textContent='v'+v;b.style.cssText='margin-right:8px;font-size:11px;opacity:.9;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px;font-weight:800';h1.appendChild(b);}}catch(e){}}setTimeout(p,500);setTimeout(p,1500);})();" > www/version.js
           grep -q 'version.js' www/index.html || sed -i 's|</body>|<script src="version.js"></script>\n</body>|' www/index.html
 
