@@ -128,15 +128,14 @@
     var url=b+'/health?t='+Date.now();
     return fetch(url,{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'})
       .then(function(r){
-        if(!r.ok) throw new Error('status');
-        return r.json();
-      })
-      .then(function(j){
-        if(j && (j.ok===true || j.service)){
-          setOnline(true);
-          return true;
-        }
-        throw new Error('bad');
+        return r.json().then(function(j){
+          // HTTP 503 with a valid Worker health document means reachable but not initialized.
+          if(j && j.service==='sarina-daftar' && (r.ok || r.status===503)){
+            setOnline(true);
+            return true;
+          }
+          throw new Error('health '+r.status);
+        });
       })
       .catch(function(){
         fail++;
