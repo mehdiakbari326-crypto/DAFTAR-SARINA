@@ -62,10 +62,19 @@
     if(Array.isArray(remote.healthItems)) S.healthItems = remote.healthItems;
     if(Array.isArray(remote.pendingChanges)) S.pendingChanges = remote.pendingChanges;
     if(remote.play) S.play = remote.play;
-    if(remote.bonusByDay) S.bonusByDay = remote.bonusByDay;
-    else S.bonusByDay = S.bonusByDay || {};
-    if(remote.bonusMeta) S.bonusMeta = remote.bonusMeta;
+
+    // scores/bonus: cloud is authority (even if empty)
+    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? remote.bonusByDay : {};
+    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? remote.bonusMeta : {};
     if(Array.isArray(remote.bonusLog)) S.bonusLog = remote.bonusLog;
+    try{
+      Object.keys(S.bonusByDay||{}).forEach(function(k){
+        S.days=S.days||{};
+        S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+        S.days[k].bonus=Number(S.bonusByDay[k])||0;
+      });
+    }catch(e){}
+
     if(remote.streak!=null) S.streak = remote.streak;
     if(remote.lastActive) S.lastActive = remote.lastActive;
     if(remote.name) S.name = remote.name;
@@ -120,10 +129,10 @@
       }
       if(ok){
         var sec=Math.round((Date.now()-lastOk)/1000);
-        b.textContent = '\u2601 \u0628\u0647\u200c\u0631\u0648\u0632 '+(sec<3?'\u0627\u0644\u0627\u0646':sec+'\u062b \u067e\u06cc\u0634');
+        b.textContent = '\u2601 ok '+(sec<3?'now':sec+'s');
         b.style.color='#0a7';
       }else{
-        b.textContent='\u2601 \u0642\u0637\u0639';
+        b.textContent='\u2601 off';
         b.style.color='#c33';
       }
     }catch(e){}
