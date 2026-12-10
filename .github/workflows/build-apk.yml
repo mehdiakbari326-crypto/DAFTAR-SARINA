@@ -117,6 +117,9 @@ jobs:
           node --check www/sync-core-v81.js
           node --check www/sync-fix.js
           node --test tests/sync-v5.test.mjs
+          node --input-type=module --check < cloudflare/worker.js
+          node --check cloudflare/merge-v5.mjs
+          node --test cloudflare/tests/merge-v5.test.mjs
           printf "%s\n" "window.APP_VERSION='${APP_VERSION}';" "window.APP_VERSION_CODE=${APP_VERSION_CODE};" "(function(){function p(){try{var v=window.APP_VERSION||'?';var h1=document.querySelector('.hero h1,.fun-hero h1,.sh-hello');if(h1&&!document.getElementById('verBadge')){var b=document.createElement('span');b.id='verBadge';b.textContent='v'+v;b.style.cssText='margin-right:8px;font-size:11px;opacity:.9;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px;font-weight:800';h1.appendChild(b);}}catch(e){}}setTimeout(p,500);setTimeout(p,1500);})();" > www/version.js
           grep -q 'version.js' www/index.html || sed -i 's|</body>|<script src="version.js"></script>\n</body>|' www/index.html
 
