@@ -60,8 +60,13 @@
     catch(e){return Promise.reject(new Error('پاک‌کردن توکن ممکن نشد.'));}
   }
   function familyUrl(url){
-    try{return new URL(url,window.location.href).pathname.replace(/\/+$/,'')==='/family/sarina';}
-    catch(e){return String(url).indexOf('/family/sarina')>=0;}
+    try{
+      var path=new URL(url,window.location.href).pathname.replace(/\/+$/,'');
+      return path==='/family/sarina'||path==='/_diagnostics/auth-check';
+    }catch(e){
+      var value=String(url);
+      return value.indexOf('/family/sarina')>=0||value.indexOf('/_diagnostics/auth-check')>=0;
+    }
   }
   function isLegacy(url){
     try{return new URL(url,window.location.href).hostname===LEGACY_HOST;}
@@ -118,6 +123,7 @@
       +'<p style="font-weight:700;margin:8px 0 2px">'+title+'</p>'
       +'<p class="muted" id="familyTokenStatus">در حال بررسی وضعیت ذخیره‌سازی…</p>'
       +'<button type="button" class="btn" data-act="sarina-set-family-token">تنظیم یا تغییر توکن</button> '
+      +'<button type="button" class="btn" data-act="sarina-test-family-token">آزمون تطبیق با سرور</button> '
       +'<button type="button" class="btn" style="background:var(--neg)" data-act="sarina-clear-family-token">پاک‌کردن توکن</button>'
       +'</section>';
   }
@@ -163,6 +169,28 @@
           return typeof window.__sarinaSync.sync==='function' ? window.__sarinaSync.sync() : window.__sarinaSync.pull();
         }
       }).catch(function(e){toast(e&&e.message?e.message:'ذخیره توکن انجام نشد.');});
+      return;
+    }
+    if(action==='sarina-test-family-token'){
+      event.preventDefault();event.stopPropagation();
+      var base='';
+      try{base=localStorage.getItem('daftar-cloud-api')||window.CLOUD_API||'';}catch(e){}
+      if(!base){toast('نشانی سرور تنظیم نشده است.');return;}
+      toast('در حال آزمون امن تطبیق توکن…');
+      window.fetch(String(base).replace(/\/+$/,'')+'/_diagnostics/auth-check',{method:'GET',cache:'no-store'})
+        .then(function(response){return response.json();})
+        .then(function(result){
+          if(result.check==='MATCH'&&result.matchedRole===currentRole()){
+            toast('تطبیق موفق است؛ سرور نقش '+(result.matchedRole==='parent'?'والدین':'فرزند')+' را تأیید کرد.');
+          }else if(result.check==='CONFIG_INVALID'){
+            toast('تنظیم Secretهای Worker معتبر نیست؛ وجود، طول یا متفاوت‌بودن آن‌ها بررسی شود.');
+          }else if(result.check==='MATCH'){
+            toast('توکن معتبر است، اما برای نقش دیگری ثبت شده است.');
+          }else{
+            toast('توکن ارسال شد، اما با Secretهای Worker تطبیق ندارد.');
+          }
+        })
+        .catch(function(){toast('آزمون به سرور نرسید؛ اتصال شبکه یا نشانی Worker را بررسی کنید.');});
       return;
     }
     if(action==='sarina-clear-family-token'){
