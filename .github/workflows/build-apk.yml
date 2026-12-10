@@ -37,8 +37,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2362
-          NAME="3.66"
+          CODE=2363
+          NAME="3.67"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -88,7 +88,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'3.66';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'3.67';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -153,9 +153,13 @@ jobs:
           SRC=android/app/build/outputs/apk/debug/app-debug.apk
           OUT=android/app/build/outputs/apk/debug/daftar-sarina-v${APP_VERSION}.apk
           cp "$SRC" "$OUT"
+          ls -la "$OUT"
+          file "$OUT" || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: daftar-sarina-v${{ steps.ver.outputs.name }}
           path: android/app/build/outputs/apk/debug/daftar-sarina-v${{ steps.ver.outputs.name }}.apk
+          retention-days: 30
+          if-no-files-found: error
