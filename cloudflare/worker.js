@@ -182,11 +182,8 @@ export default {
     const stub = env.SARINA_FAMILY.get(id);
     const headers = new Headers(request.headers);
     headers.set('X-Sarina-Authorized-Role', role);
-    const internal = new Request(new URL('/family', url.origin), {
-      method: request.method,
-      headers,
-      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body
-    });
-    return stub.fetch(internal);
+    const internal = new Request(new URL('/family', url.origin), request);
+    const forwarded = new Request(internal, { headers });
+    return stub.fetch(forwarded);
   }
 };
