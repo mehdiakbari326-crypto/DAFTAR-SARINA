@@ -1,9 +1,4 @@
-/* score-guard-v78: durable bonus WITHOUT runaway accumulation
- * - single click handler only
- * - debounce 2.5s between adjusts
- * - only Math.max on restore/sync (never +=)
- * - bonusByDay top-level for worker survival
- */
+/* score-guard-v78.1 — absolute adjust, no double-count, sticky local */
 (function(){
   if(window.__scoreGuard78) return;
   window.__scoreGuard78=true;
@@ -11,6 +6,7 @@
   var lastAdjustAt=0;
   var editLockUntil=0;
   var adjusting=false;
+  var pipelineDone=false;
 
   function fa(n){
     try{
@@ -42,6 +38,8 @@
   function getBonus(k){
     k=normKey(k);
     try{
+      var sticky=window.__bonusSticky&&window.__bonusSticky[k];
+      if(sticky && sticky.until>Date.now()) return Number(sticky.val)||0;
       var a=Number(store()[k]||0)||0;
       var b=Number((((S.days||{})[k]||{}).bonus)||0)||0;
       return Math.max(a,b);
@@ -66,8 +64,17 @@
     try{
       if(!window.S) return;
       var st=store();
+      var sticky=window.__bonusSticky||{};
+      Object.keys(sticky).forEach(function(k){
+        if(sticky[k] && sticky[k].until>Date.now()){
+          st[k]=sticky[k].val;
+          S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+          S.days[k].bonus=sticky[k].val;
+        }
+      });
       Object.keys(S.days||{}).forEach(function(k){
         var nk=normKey(k);
+        if(sticky[nk] && sticky[nk].until>Date.now()) return;
         var b=Number(((S.days[k]||{}).bonus)||0)||0;
         if(b) st[nk]=Math.max(Number(st[nk]||0)||0, b);
       });
@@ -81,20 +88,28 @@
     }catch(e){}
   }
 
-  function dayScore(k){
+  function baseDayScore(k){
     k=normKey(k);
     try{
-      var base=0;
-      if(typeof score==='function' && typeof dayStats==='function'){
-        var rawDs=dayStats.__raw||dayStats;
-        var st=rawDs.call(null,k)||{};
-        var rawSc=score.__raw||score;
-        var injected=Number(st._bonus||0)||0;
-        base=rawSc.call(null, st)||0;
-        if(injected) base-=injected;
+      if(typeof dayStats!=='function') return 0;
+      var rawDs=dayStats.__raw||dayStats;
+      var st=rawDs.call(null,k)||{};
+      var clean={};
+      Object.keys(st).forEach(function(key){
+        if(key==='_bonus'||key==='bonus') return;
+        clean[key]=st[key];
+      });
+      var rawSc=(typeof score==='function' && score.__raw)?score.__raw:null;
+      if(rawSc) return Number(rawSc.call(null, clean))||0;
+      if(typeof score==='function'){
+        return Number(score.call(null, clean))||0;
       }
-      return base+getBonus(k);
-    }catch(e){ return getBonus(k); }
+    }catch(e){}
+    return 0;
+  }
+
+  function dayScore(k){
+    return baseDayScore(k)+getBonus(k);
   }
 
   function weekWithBonus(){
@@ -129,6 +144,7 @@
   }
 
   function patchScorePipeline(){
+    if(pipelineDone) return true;
     if(typeof dayStats!=='function') return false;
     var _ds=dayStats.__raw||dayStats;
     dayStats=function(k){
@@ -153,6 +169,7 @@
       window.safeTotalScore=totalWithBonus;
       dayTotal=function(k){ return dayScore(k||(typeof todayKey==='function'?todayKey():'')); };
     }catch(e){}
+    pipelineDone=true;
     return true;
   }
 
@@ -195,7 +212,7 @@
     var h='';
     h+='<section id="scoreAdjustCard" class="card" style="margin-top:12px;border:2px solid var(--accent-soft)">';
     h+='<div style="font-weight:900;font-size:16px;margin-bottom:6px">\u270f\ufe0f \u0627\u0635\u0644\u0627\u062d \u062f\u0633\u062a\u06cc \u0627\u0645\u062a\u06cc\u0627\u0632 (\u0648\u0627\u0644\u062f\u06cc\u0646)</div>';
-    h+='<div class="muted" style="font-size:12px;margin-bottom:8px">\u0641\u0642\u0637 \u0628\u0627 \u0641\u0634\u0627\u0631 \u062f\u06a9\u0645\u0647 \u06cc\u06a9\u200c\u0628\u0627\u0631 \u062b\u0628\u062a \u0645\u06cc\u200c\u0634\u0648\u062f.</div>';
+    h+='<div class="muted" style="font-size:12px;margin-bottom:8px">\u0647\u0631 \u0641\u0634\u0627\u0631 \u062f\u06a9\u0645\u0647 \u0641\u0642\u0637 \u06cc\u06a9\u200c\u0628\u0627\u0631 (\u062d\u062f\u0627\u06a9\u062b\u0631 \u06f1\u06f0\u06f0).</div>';
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
     h+='<label style="font-weight:700">\u0631\u0648\u0632 <input type="date" id="adjDate" value="'+today+'" style="border:1.5px solid var(--line);border-radius:12px;padding:8px;min-height:40px"></label>';
     h+='<label style="font-weight:700">\u0627\u0645\u062a\u06cc\u0627\u0632 <input type="number" id="adjPts" value="10" step="1" min="1" max="100" style="width:90px;border:1.5px solid var(--line);border-radius:12px;padding:8px;min-height:40px"></label>';
@@ -209,7 +226,9 @@
     if(log.length){
       h+='<div style="font-size:11px;color:var(--muted);margin-top:8px;max-height:80px;overflow:auto">';
       log.forEach(function(x){
-        h+='<div>'+(x.dir>0?'\uff0b':'\u2212')+' '+fa(Math.abs(x.pts))+' \u00b7 '+x.k+' \u00b7 '+(x.at?new Date(x.at).toLocaleString('fa-IR'):'')+'</div>';
+        var line=(x.dir>0?'\uff0b':'\u2212')+' '+fa(Math.abs(x.pts))+' \u00b7 '+x.k;
+        if(x.before!=null) line+=' ('+fa(x.before)+'\u2192'+fa(x.after)+')';
+        h+='<div>'+line+'</div>';
       });
       h+='</div>';
     }
@@ -261,7 +280,8 @@
       var dateEl=document.getElementById('adjDate');
       var ptsEl=document.getElementById('adjPts');
       var k=normKey((dateEl&&dateEl.value)||(typeof todayKey==='function'?todayKey():''));
-      var pts=Math.round(Number(ptsEl&&ptsEl.value)||0);
+      var rawPts=ptsEl&&ptsEl.value;
+      var pts=Math.round(Number(String(rawPts||'').replace(/[^\d.\-]/g,''))||0);
       if(pts>100) pts=100;
       if(pts<1) pts=0;
       if(!k||!pts){
@@ -273,15 +293,17 @@
       var before=getBonus(k);
       var after=before+delta;
       setBonusAbsolute(k, after);
+      window.__bonusSticky=window.__bonusSticky||{};
+      window.__bonusSticky[k]={val:after, until:Date.now()+15000};
 
       S.bonusLog=S.bonusLog||[];
-      S.bonusLog.unshift({k:k, pts:Math.abs(pts), dir:dir, at:Date.now()});
+      S.bonusLog.unshift({k:k, pts:Math.abs(pts), dir:dir, at:Date.now(), before:before, after:after});
       if(S.bonusLog.length>40) S.bonusLog=S.bonusLog.slice(0,40);
 
       forcePushOnce();
       refreshLive();
       if(typeof showToast==='function'){
-        showToast((delta>0?'+':'')+fa(delta)+' \u062b\u0628\u062a \u0634\u062f \u00b7 \u0647\u0641\u062a\u0647: '+fa(weekWithBonus())+' \u00b7 \u0642\u0627\u0628\u0644\u200c\u062e\u0631\u062c: '+fa(availWithBonus()));
+        showToast('\u0631\u0648\u0632 '+k+': '+fa(before)+' \u2192 '+fa(after)+' (\u0394'+(delta>0?'+':'')+fa(delta)+')');
       }
       setTimeout(function(){
         restoreBonusesOntoDays();
@@ -290,7 +312,7 @@
           try{ window.__sarinaForceRender=true; if(typeof render==='function') render(); }catch(e){}
         }
         adjusting=false;
-      }, 500);
+      }, 400);
     }catch(e){
       adjusting=false;
       console.log('adjust error', e);
@@ -330,6 +352,10 @@
             Object.keys(lb).forEach(function(k){
               merged[k]=Math.max(Number(merged[k]||0)||0, Number(lb[k]||0)||0);
             });
+            var sticky=window.__bonusSticky||{};
+            Object.keys(sticky).forEach(function(k){
+              if(sticky[k] && sticky[k].until>Date.now()) merged[k]=sticky[k].val;
+            });
             out.bonusByDay=merged;
             out.days=out.days||{};
             Object.keys(merged).forEach(function(k){
@@ -361,7 +387,7 @@
     try{
       if(!window.S) return;
       restoreBonusesOntoDays();
-      patchScorePipeline();
+      if(!pipelineDone) patchScorePipeline();
       patchCoreMerge();
     }catch(e){}
   }, 4000);
@@ -385,9 +411,10 @@
     getBonus:getBonus,
     setBonus:setBonusAbsolute,
     dayScore:dayScore,
+    baseDayScore:baseDayScore,
     week:weekWithBonus,
     total:totalWithBonus,
     avail:availWithBonus
   };
-  console.log('score-guard-v78: no-runaway bonus');
+  console.log('score-guard-v78.1: absolute adjust + sticky + no double-count');
 })();
