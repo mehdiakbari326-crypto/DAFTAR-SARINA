@@ -56,7 +56,7 @@
       });
       Object.keys(b).forEach(function(p){
         if(!['tasks','behaviors','notes','noteTombstones','taskTombstones'].includes(p)){
-          if(a[p]==null||compare(b[p],a[p])>=0)d[p]=clone(b[p]);
+          if(a[p]==null)d[p]=clone(b[p]);
         }
       });
       d.tasks=mergeMap(a.tasks,b.tasks);
