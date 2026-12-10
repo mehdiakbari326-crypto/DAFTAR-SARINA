@@ -2,12 +2,16 @@ name: Deploy Sarina Cloudflare Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - sync-audit/cloudflare-preserve
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: vars.SARINA_WORKER_DEPLOY == 'enabled'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
