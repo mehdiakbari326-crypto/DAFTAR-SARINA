@@ -34,11 +34,28 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-function resolveRole(request, env) {
+export function resolveRole(request, env) {
   const token = bearer(request);
   if (constantTimeEqual(token, env.FAMILY_PARENT_TOKEN)) return 'parent';
   if (constantTimeEqual(token, env.FAMILY_CHILD_TOKEN)) return 'child';
   return '';
+}
+
+export function mergeRolePayload(current, incoming, role) {
+  current = current || {};
+  incoming = incoming || {};
+  if (role === 'child') {
+    if (!Array.isArray(incoming.pendingChanges)) throw new Error('child devices may only submit pendingChanges');
+    return {
+      ...current,
+      pendingChanges: mergePending(current.pendingChanges || [], incoming.pendingChanges),
+      _updatedAt: Date.now()
+    };
+  }
+  if (role !== 'parent') throw new Error('unauthorized');
+  const merged = mergeFamilyV5(current, incoming);
+  merged._updatedAt = Date.now();
+  return merged;
 }
 
 function stripParentSecrets(value) {
@@ -133,19 +150,7 @@ export class SarinaFamily {
       let saved;
       this.ctx.storage.transactionSync(() => {
         const current = this.getPayload() || {};
-        if (role === 'child') {
-          if (!Array.isArray(incoming.pendingChanges)) {
-            throw new Error('child devices may only submit pendingChanges');
-          }
-          saved = {
-            ...current,
-            pendingChanges: mergePending(current.pendingChanges || [], incoming.pendingChanges),
-            _updatedAt: Date.now()
-          };
-        } else {
-          saved = mergeFamilyV5(current, incoming);
-          saved._updatedAt = Date.now();
-        }
+        saved = mergeRolePayload(current, incoming, role);
         this.savePayload(saved);
       });
       return json(role === 'child' ? { ok: true, pendingChanges: saved.pendingChanges, _updatedAt: saved._updatedAt } : saved);
