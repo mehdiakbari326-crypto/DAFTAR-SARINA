@@ -1,75 +1,157 @@
-/* v5.1 secure Cloudflare family-token transport */
+/* Role-separated family authentication for the v9 Worker.
+ * v7 remains unauthenticated during the migration window; tokens are never sent to it.
+ * Android stores credentials through Android Keystore-backed SecureStoragePlugin.
+ */
 (function(){
   'use strict';
-  if(window.__sarinaCloudAuthV5)return;
+  if(window.__sarinaCloudAuthV5) return;
   window.__sarinaCloudAuthV5=true;
-  var KEY='daftar-family-token-v1';
+
+  var KEYS={parent:'daftar-family-parent-token-v1',child:'daftar-family-child-token-v1'};
+  var LEGACY_HOST='sarina-kv.mehdiakbari326.workers.dev';
   var originalFetch=window.fetch.bind(window);
+
+  function nativeApp(){
+    try{return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform==='function' && window.Capacitor.isNativePlatform());}
+    catch(e){return false;}
+  }
+  function currentRole(){
+    try{
+      if(typeof deviceRole!=='undefined' && (deviceRole==='child'||deviceRole==='parent')) return deviceRole;
+      var r=localStorage.getItem('daftar-device-role-v2')||'parent';
+      return r==='child'?'child':'parent';
+    }catch(e){return 'parent';}
+  }
+  function tokenKey(){return KEYS[currentRole()];}
+  function securePlugin(){return window.SarinaSecureStorage||null;}
+
+  function getToken(){
+    var key=tokenKey();
+    if(nativeApp()){
+      var p=securePlugin();
+      if(!p || typeof p.get!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
+      return p.get({key:key}).then(function(r){return r&&r.value?String(r.value):'';});
+    }
+    try{return Promise.resolve(localStorage.getItem(key)||'');}
+    catch(e){return Promise.reject(new Error('خواندن توکن ممکن نشد.'));}
+  }
+  function setToken(value){
+    var key=tokenKey();
+    if(nativeApp()){
+      var p=securePlugin();
+      if(!p || typeof p.set!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
+      return p.set({key:key,value:value});
+    }
+    try{localStorage.setItem(key,value);return Promise.resolve();}
+    catch(e){return Promise.reject(new Error('ذخیره توکن ممکن نشد.'));}
+  }
+  function removeToken(){
+    var key=tokenKey();
+    if(nativeApp()){
+      var p=securePlugin();
+      if(!p || typeof p.remove!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
+      return p.remove({key:key});
+    }
+    try{localStorage.removeItem(key);return Promise.resolve();}
+    catch(e){return Promise.reject(new Error('پاک‌کردن توکن ممکن نشد.'));}
+  }
+  function familyUrl(url){
+    try{return new URL(url,window.location.href).pathname.replace(/\/+$/,'')==='/family/sarina';}
+    catch(e){return String(url).indexOf('/family/sarina')>=0;}
+  }
+  function isLegacy(url){
+    try{return new URL(url,window.location.href).hostname===LEGACY_HOST;}
+    catch(e){return String(url).indexOf(LEGACY_HOST)>=0;}
+  }
+  function fetchWithToken(input,init,url){
+    return getToken().then(function(token){
+      if(!token) throw new Error('توکن اختصاصی این دستگاه ثبت نشده است؛ از بخش تنظیمات آن را وارد کنید.');
+      var sourceHeaders=(init&&init.headers)||(input instanceof Request?input.headers:undefined);
+      var headers=new Headers(sourceHeaders);
+      headers.set('Authorization','Bearer '+token);
+      var next=Object.assign({},init||{},{headers:headers});
+      return originalFetch(input,next);
+    });
+  }
 
   window.fetch=function(input,init){
     var url='';
     try{url=typeof input==='string'?input:(input&&input.url)||'';}catch(e){}
-    if(url.indexOf('/family/sarina')>=0){
-      var token='';
-      try{token=localStorage.getItem(KEY)||'';}catch(e){}
-      if(token){
-        try{
-          var headers=new Headers(init&&init.headers ? init.headers : (input instanceof Request ? input.headers : undefined));
-          headers.set('Authorization','Bearer '+token);
-          init=Object.assign({},init||{},{headers:headers});
-        }catch(e){}
-      }
-    }
+    if(familyUrl(url) && !isLegacy(url)) return fetchWithToken(input,init,url);
     return originalFetch(input,init);
   };
 
   function toast(message){
-    try{if(typeof showToast==='function')showToast(message);else alert(message);}catch(e){alert(message);}
+    try{if(typeof showToast==='function')showToast(message);else alert(message);}
+    catch(e){try{alert(message);}catch(_){}}
+  }
+  function statusText(){
+    return nativeApp()?'ذخیره‌سازی رمزگذاری‌شده دستگاه':'ذخیره‌سازی مرورگر (صرفاً برای آزمایش)';
   }
   function renderSection(){
-    var token='';
-    try{token=localStorage.getItem(KEY)||'';}catch(e){}
-    return '<section class="card" style="margin-top:12px">'
+    var role=currentRole();
+    var title=role==='child'?'توکن اختصاصی تبلت سارینا':'توکن اختصاصی گوشی والدین';
+    return '<section class="card" id="familyTokenCard" style="margin-top:12px">'
       +'<div class="card-h"><h2>🔐 اتصال امن خانواده</h2></div>'
-      +'<p class="muted">برای همگام‌سازی امن، توکن مخصوص این دستگاه را وارد کنید. توکن والد و کودک با هم متفاوت‌اند.</p>'
-      +'<p class="muted" style="margin:6px 0 10px">'+(token?'وضعیت: توکن روی این دستگاه ذخیره شده است.':'وضعیت: هنوز توکنی ثبت نشده است.')+'</p>'
+      +'<p class="muted">برای این دستگاه توکن مستقل ثبت کنید. توکن والد و کودک جداگانه نگهداری می‌شوند.</p>'
+      +'<p style="font-weight:700;margin:8px 0 2px">'+title+'</p>'
+      +'<p class="muted" id="familyTokenStatus">در حال بررسی وضعیت ذخیره‌سازی…</p>'
       +'<button type="button" class="btn" data-act="sarina-set-family-token">تنظیم یا تغییر توکن</button> '
-      +(token?'<button type="button" class="btn" style="background:var(--neg)" data-act="sarina-clear-family-token">پاک‌کردن</button>':'')
+      +'<button type="button" class="btn" style="background:var(--neg)" data-act="sarina-clear-family-token">پاک‌کردن توکن</button>'
       +'</section>';
+  }
+  function refreshStatus(){
+    var el=document.getElementById('familyTokenStatus');
+    if(!el)return;
+    getToken().then(function(token){
+      if(!document.getElementById('familyTokenStatus'))return;
+      el.textContent=(token?'توکن ثبت شده است. ':'هنوز توکنی ثبت نشده است. ')+statusText();
+    }).catch(function(){
+      if(document.getElementById('familyTokenStatus')) el.textContent='ذخیره‌سازی امن در دسترس نیست؛ لطفاً نسخه برنامه را بررسی کنید.';
+    });
   }
   var oldSettings=typeof settingsView==='function'?settingsView:null;
   if(oldSettings){
     settingsView=function(){
-      return oldSettings.apply(this,arguments)+renderSection();
+      var html=oldSettings.apply(this,arguments);
+      if(currentRole()==='child'||currentRole()==='parent'){
+        setTimeout(refreshStatus,0);
+        return html+renderSection();
+      }
+      return html;
     };
   }
+
   document.addEventListener('click',function(event){
     var el=event.target&&event.target.closest&&event.target.closest('[data-act]');
     if(!el)return;
     var action=el.getAttribute('data-act');
     if(action==='sarina-set-family-token'){
       event.preventDefault();event.stopPropagation();
-      var role='parent';
-      try{role=localStorage.getItem('daftar-device-role-v2')||'parent';}catch(e){}
-      var value=prompt(role==='child'?'توکن دستگاه کودک را وارد کنید:':'توکن دستگاه والد را وارد کنید:');
+      var promptTitle=currentRole()==='child'?'توکن اختصاصی تبلت سارینا را وارد کنید:':'توکن اختصاصی گوشی والدین را وارد کنید:';
+      var value=prompt(promptTitle);
       if(value===null)return;
       value=value.trim();
       if(value.length<48){toast('توکن معتبر نیست؛ حداقل ۴۸ نویسه لازم است.');return;}
-      try{localStorage.setItem(KEY,value);}catch(e){toast('ذخیره توکن ممکن نشد.');return;}
-      toast('توکن روی این دستگاه ذخیره شد. در حال بررسی اتصال…');
-      if(window.__sarinaSync&&typeof window.__sarinaSync.pull==='function'){
-        window.__sarinaSync.pull().then(function(ok){toast(ok?'اتصال امن برقرار شد ✓':'توکن ثبت شد؛ اتصال سرور هنوز تأیید نشد.');});
-      }else toast('توکن ذخیره شد؛ پس از راه‌اندازی همگام‌سازی بررسی می‌شود.');
-      if(typeof render==='function')render();
+      setToken(value).then(function(){
+        toast(nativeApp()?'توکن به‌صورت رمزگذاری‌شده ذخیره شد.':'توکن برای آزمایش در مرورگر ذخیره شد.');
+        refreshStatus();
+        var configured='';
+        try{configured=localStorage.getItem('daftar-cloud-api')||window.CLOUD_API||'';}catch(e){}
+        if(String(configured).indexOf('sarina-daftar-v9')>=0 && window.__sarinaSync && typeof window.__sarinaSync.pull==='function'){
+          return window.__sarinaSync.pull();
+        }
+      }).catch(function(e){toast(e&&e.message?e.message:'ذخیره توکن انجام نشد.');});
       return;
     }
     if(action==='sarina-clear-family-token'){
       event.preventDefault();event.stopPropagation();
-      if(!confirm('توکن این دستگاه پاک شود؟ همگام‌سازی تا ثبت توکن جدید متوقف می‌شود.'))return;
-      try{localStorage.removeItem(KEY);}catch(e){}
-      toast('توکن پاک شد.');
-      if(typeof render==='function')render();
+      if(!confirm('توکن اختصاصی این دستگاه پاک شود؟'))return;
+      removeToken().then(function(){toast('توکن این دستگاه پاک شد.');refreshStatus();})
+        .catch(function(e){toast(e&&e.message?e.message:'پاک‌کردن توکن انجام نشد.');});
     }
   },true);
-  console.log('sarina cloud auth v5 active');
+
+  window.__sarinaCloudAuth={getToken:getToken,role:currentRole};
+  console.log('sarina role-separated cloud auth active');
 })();
