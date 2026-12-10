@@ -11,6 +11,7 @@
       if(typeof a.pullSilent!=='function') return false;
       var origS=a.pullSilent.bind(a);
       a.pullSilent=function(){
+        if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
         try{
           var url=null;
           try{
