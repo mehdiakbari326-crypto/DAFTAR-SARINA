@@ -1,6 +1,7 @@
 /* v5 mutation metadata adapter: stamps task edits and records deletion tombstones. */
 (function(){
  'use strict';
+ window.__SARINA_V5_SYNC_OWNER=true;
  if(window.__sarinaV5Adapter)return;
  window.__sarinaV5Adapter=true;
  var M=window.SarinaV5Merge;
