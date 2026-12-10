@@ -41,7 +41,10 @@
   function sigOf(d){
     try{
       return String(d._updatedAt||0)+'|'+JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
-        +JSON.stringify(d.days||{})+'|'+(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
+        +JSON.stringify(d.days||{})+'|'+JSON.stringify(d.tasks||[])+'|'+JSON.stringify(d.rewards||[])+'|'
+        +JSON.stringify(d.posBehaviors||[])+'|'+JSON.stringify(d.negBehaviors||[])+'|'+JSON.stringify(d.healthItems||[])+'|'
+        +JSON.stringify(d.parentTasks||[])+'|'+JSON.stringify(d._v5Tombstones||{})+'|'
+        +(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
     }catch(e){ return String(Date.now()); }
   }
 
