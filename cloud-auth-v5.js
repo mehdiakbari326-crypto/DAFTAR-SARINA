@@ -143,7 +143,7 @@
         var configured='';
         try{configured=localStorage.getItem('daftar-cloud-api')||window.CLOUD_API||'';}catch(e){}
         if(String(configured).indexOf('sarina-daftar-v9')>=0 && window.__sarinaSync && typeof window.__sarinaSync.pull==='function'){
-          return window.__sarinaSync.pull();
+          return typeof window.__sarinaSync.sync==='function' ? window.__sarinaSync.sync() : window.__sarinaSync.pull();
         }
       }).catch(function(e){toast(e&&e.message?e.message:'ذخیره توکن انجام نشد.');});
       return;
