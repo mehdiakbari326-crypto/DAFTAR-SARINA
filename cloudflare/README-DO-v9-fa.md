@@ -21,7 +21,19 @@
    - `npx wrangler secret put FAMILY_CHILD_TOKEN`
 6. پیش از Deploy، با `npx wrangler whoami` مطمئن شوید حساب درست انتخاب شده است.
 
-## استقرار
+## استقرار از GitHub Actions (بدون قراردادن رمزها در کد)
+در تنظیمات مخزن GitHub و بخش **Settings → Secrets and variables → Actions** این Secretها را اضافه کنید:
+- `CLOUDFLARE_API_TOKEN`: توکن API کلادفلر با دسترسی ویرایش Worker، Durable Objects و خواندن KV.
+- `CLOUDFLARE_ACCOUNT_ID`: شناسه حساب Cloudflare.
+- `SARINA_KV_NAMESPACE_ID`: شناسه ۳۲ نویسه‌ای KV قدیمی.
+- `FAMILY_PARENT_TOKEN`: توکن تصادفی ۶۴ نویسه‌ای والد.
+- `FAMILY_CHILD_TOKEN`: توکن تصادفی ۶۴ نویسه‌ای کودک.
+
+سپس از **Actions → Deploy Sarina Cloudflare Worker → Run workflow** شاخه `sync-audit/cloudflare-preserve` را انتخاب کنید. گردش‌کار ابتدا ورودی‌ها را اعتبارسنجی می‌کند، توکن‌ها را به‌صورت Cloudflare Secrets ثبت می‌کند، binding مربوط به KV قدیمی را به‌طور موقت در پیکربندی Wrangler قرار می‌دهد، Worker را منتشر می‌کند و در پایان health endpoint را بررسی می‌کند. هیچ توکن یا شناسه‌ای در سورس commit نمی‌شود.
+
+**نکته:** قبل از اجرای این گردش‌کار، APK 5.1 را روی هر سه دستگاه نصب کنید و توکن نقش درست را در تنظیمات هر دستگاه ذخیره کنید. تا آن زمان Worker قبلی را فعال نگه دارید.
+
+## استقرار دستی
 از پوشه `cloudflare` اجرا کنید:
 ```bash
 npx wrangler deploy
