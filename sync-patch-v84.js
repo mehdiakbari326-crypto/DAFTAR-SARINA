@@ -3,7 +3,7 @@
   if(window.__syncPatch84) return;
   window.__syncPatch84=true;
 
-  var DEFAULT_CLOUD='https://sarina-kv.mehdiakbari326.workers.dev';
+  var DEFAULT_CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev';
   var CFG_KEY='daftar-cloud-api';
   var writing=false, dirty=false, pushTimer=null;
 

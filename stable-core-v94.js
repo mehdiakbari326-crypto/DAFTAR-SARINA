@@ -9,7 +9,7 @@
   var lastSig='';
   var lastPullAt=0;
   var userUntil=0;
-  var CLOUD='https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+  var CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina';
 
   function markUser(){ userUntil=Date.now()+1200; }
   try{

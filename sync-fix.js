@@ -7,7 +7,7 @@
 (function(){
   var THEME_KEY='daftar-theme-local';
   var CFG_KEY='daftar-cloud-api';
-  var DEFAULT_CLOUD='https://sarina-kv.mehdiakbari326.workers.dev';
+  var DEFAULT_CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev';
   var writing=false, pushTimer=null, pullTimer=null;
   var lastSig='', lastRemoteAt=0, online=false, lastSummary='';
   var bootId=String(Date.now()), busy=false, dirty=false;

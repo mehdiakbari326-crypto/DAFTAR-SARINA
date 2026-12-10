@@ -3,7 +3,7 @@
   if(window.__tabletSync92) return;
   window.__tabletSync92=true;
 
-  var CLOUD='https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+  var CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina';
 
   function role(){
     try{

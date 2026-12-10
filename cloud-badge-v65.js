@@ -1,7 +1,7 @@
 /* cloud-badge-v65: always-visible real cloud status for parent + Sarina */
 (function(){
   var CFG_KEY='daftar-cloud-api';
-  var DEFAULT_CLOUD='https://sarina-kv.mehdiakbari326.workers.dev';
+  var DEFAULT_CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev';
   var lastOk=0, fail=0, online=false, timer=null;
 
   function base(){
