@@ -76,3 +76,12 @@ test('mutation adapter stamps task edits and note deletion tombstones',()=>{
  assert.equal(state.days.d.noteTombstones.length,1);
  assert.equal(state.days.d.noteTombstones[0].id,'n1');
 });
+
+test('child pending copy cannot undo a parent approval',()=>{
+ const got=merge.mergePending([{id:'p1',status:'approved',ts:10}],[{id:'p1',status:'pending',ts:20}]);
+ assert.equal(got[0].status,'approved');
+});
+test('new terminal rejection supersedes a pending request',()=>{
+ const got=merge.mergePending([{id:'p1',status:'pending',ts:10}],[{id:'p1',status:'rejected',ts:20}]);
+ assert.equal(got[0].status,'rejected');
+});
