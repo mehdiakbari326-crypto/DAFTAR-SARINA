@@ -291,6 +291,7 @@
   var writing=false;
 
   function corePull(opts){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     opts=opts||{};
     if(isTyping() && !opts.force) return Promise.resolve(false);
     var t=now();
