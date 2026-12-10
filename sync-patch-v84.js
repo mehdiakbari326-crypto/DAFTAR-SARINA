@@ -115,7 +115,7 @@
       name:S.name, tasks:clone(S.tasks||[]), days:clone(S.days||{}),
       rewards:clone(S.rewards||[]), claims:clone(S.claims||[]),
       goal:S.goal!=null?S.goal:15,
-      parentTasks:clone(S.parentTasks||[]), parentPin:S.parentPin||'1234',
+      parentTasks:clone(S.parentTasks||[]), parentPin:S.parentPin||'1234', _v5Tombstones:clone(S._v5Tombstones||{}),
       posBehaviors:clone(S.posBehaviors||[]), negBehaviors:clone(S.negBehaviors||[]),
       streak:S.streak||0, lastActive:S.lastActive||'',
       pendingChanges:clone(S.pendingChanges||[]),
