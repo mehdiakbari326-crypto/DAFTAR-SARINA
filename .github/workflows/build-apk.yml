@@ -42,8 +42,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2412
-          NAME="5.4"
+          CODE=2413
+          NAME="5.5"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
