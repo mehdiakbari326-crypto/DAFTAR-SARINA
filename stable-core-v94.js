@@ -1,0 +1,134 @@
+/* stable-core-v94 — PHASE A single pull owner + quiet UI */
+(function(){
+  if(window.__stableCore94) return;
+  window.__stableCore94=true;
+  window.__PHASE_A_STABLE=true;
+
+  var PULL_MS=15000;
+  var busy=false;
+  var lastSig='';
+  var lastPullAt=0;
+  var userUntil=0;
+  var CLOUD='https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+
+  function markUser(){ userUntil=Date.now()+1200; }
+  try{
+    document.addEventListener('click', markUser, true);
+    document.addEventListener('touchstart', markUser, true);
+    document.addEventListener('keydown', markUser, true);
+    document.addEventListener('scroll', function(){ userUntil=Date.now()+800; }, true);
+  }catch(e){}
+
+  function isTyping(){
+    try{
+      var ae=document.activeElement;
+      if(!ae) return false;
+      var t=ae.tagName;
+      if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT') return true;
+      if(ae.isContentEditable) return true;
+    }catch(e){}
+    return false;
+  }
+
+  function cloudUrl(){
+    try{
+      var s=localStorage.getItem('daftar-cloud-api');
+      if(s && s.indexOf('https://')===0) return s.replace(/\/+$/,'')+'/family/sarina';
+    }catch(e){}
+    return CLOUD;
+  }
+
+  function sigOf(d){
+    try{
+      return String(d._updatedAt||0)+'|'+JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
+        +JSON.stringify(d.days||{})+'|'+(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
+    }catch(e){ return String(Date.now()); }
+  }
+
+  function softRefresh(){
+    if(Date.now()<userUntil) return;
+    if(isTyping()) return;
+    try{
+      window.__forceNavRender=true;
+      window.__sarinaForceRender=true;
+      if(typeof render==='function') render();
+    }catch(e){}
+  }
+
+  function applyRemote(remote){
+    if(window.__tabletApplyCloud) return window.__tabletApplyCloud(remote);
+    if(typeof S==='undefined'||!remote) return false;
+    if(remote.days) S.days=remote.days;
+    if(Array.isArray(remote.tasks)) S.tasks=remote.tasks;
+    if(remote.bonusByDay) S.bonusByDay=remote.bonusByDay;
+    if(remote.bonusMeta) S.bonusMeta=remote.bonusMeta;
+    try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
+    return true;
+  }
+
+  function pull(force){
+    if(busy) return Promise.resolve({ok:false,reason:'busy'});
+    if(!force && document.visibilityState==='hidden') return Promise.resolve({ok:false,reason:'hidden'});
+    if(!force && lastPullAt && (Date.now()-lastPullAt)<12000) return Promise.resolve({ok:false,reason:'rate'});
+    if(typeof S==='undefined') return Promise.resolve({ok:false,reason:'noS'});
+    busy=true;
+    lastPullAt=Date.now();
+    var url=cloudUrl();
+    return fetch(url+(url.indexOf('?')>=0?'&':'?')+'t='+Date.now(),{
+      method:'GET', headers:{'Accept':'application/json'}, cache:'no-store'
+    }).then(function(res){
+      if(!res.ok) throw new Error('GET '+res.status);
+      return res.json();
+    }).then(function(remote){
+      busy=false;
+      if(!remote) return {ok:false};
+      var s=sigOf(remote);
+      var changed=(s!==lastSig);
+      if(changed){
+        lastSig=s;
+        applyRemote(remote);
+        softRefresh();
+      }
+      try{
+        document.querySelectorAll('.sync-dot,#syncDot').forEach(function(d){
+          d.classList.add('on'); d.classList.remove('off');
+          try{ d.style.background='#3ddc97'; }catch(e){}
+        });
+      }catch(e){}
+      return {ok:true, changed:changed};
+    }).catch(function(){
+      busy=false;
+      return {ok:false};
+    });
+  }
+
+  function killForeign(){
+    ['__sarinaCorePullTimer','__sarinaUnifiedPullTimer','__sarinaFixPullTimer'].forEach(function(k){
+      try{ if(window[k]){ clearInterval(window[k]); window[k]=null; } }catch(e){}
+    });
+    try{ if(window.__sarinaEngine && window.__sarinaEngine.stop) window.__sarinaEngine.stop(); }catch(e){}
+  }
+
+  killForeign();
+  setInterval(killForeign, 20000);
+  setInterval(function(){ pull(false); }, PULL_MS);
+
+  try{
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState==='visible') setTimeout(function(){ pull(true); }, 400);
+    });
+    window.addEventListener('online', function(){ setTimeout(function(){ pull(true); }, 500); });
+  }catch(e){}
+
+  setTimeout(function(){ pull(true); }, 800);
+  setTimeout(function(){ pull(true); }, 3000);
+
+  window.__stablePull = pull;
+  window.__sarinaEngine = {
+    pull: function(){ return pull(true); },
+    stop: function(){},
+    start: function(){}
+  };
+
+  console.log('stable-core-v94: PHASE A single pull @'+PULL_MS+'ms');
+})();
