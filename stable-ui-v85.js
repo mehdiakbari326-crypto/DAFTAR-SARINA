@@ -1,14 +1,4 @@
-/* stable-ui-v85 — Phase 1: stop jump storm (parent + Sarina tablet)
- *
- * Root cause: 4+ independent pull loops each call render() every 2–8s,
- * full DOM rebuild → scroll jump in all modes.
- *
- * This file MUST load LAST. It:
- *  1) Single pull cadence (12s, only when visible, not while typing)
- *  2) render() only when content signature changes OR user action
- *  3) Scroll restore after any allowed render
- *  4) Neutralizes competing force-render from older overlays
- */
+/* stable-ui-v85 — Phase 1: content-gated render + single pull (softened click) */
 (function(){
   if(window.__stableUi85) return;
   window.__stableUi85=true;
@@ -151,13 +141,7 @@
     var a=t.getAttribute('data-act');
     if(!a) return;
     markUser();
-    setTimeout(function(){
-      try{
-        lastSig='';
-        if(typeof render==='function') render();
-      }catch(err){}
-    }, 400);
   }, true);
 
-  console.log('stable-ui-v85: single pull + content-gated render (phase 1)');
+  console.log('stable-ui-v85: single pull + content-gated render (phase 1 soft click)');
 })();
