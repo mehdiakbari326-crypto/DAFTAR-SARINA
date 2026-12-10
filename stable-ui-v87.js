@@ -1,15 +1,10 @@
-/* stable-ui-v87
- * - Fix tabs: always allow navigation renders (view/day/range)
- * - Task/behavior clicks: NO full page rebuild — in-place only
- * - Outermost render wrapper
- */
+/* stable-ui-v87b: tabs leave full rebuild to nav-inplace-v88; marks stay in-place */
 (function(){
   if(window.__stableUi87) return;
   window.__stableUi87=true;
 
   var skipUntil=0;
   var forceNav=false;
-  var lastNavAt=0;
 
   function isTyping(){
     try{
@@ -57,12 +52,9 @@
     render=function(){
       if(forceNav){
         forceNav=false;
-        lastNavAt=Date.now();
         return _r.apply(this, arguments);
       }
-      if(Date.now()<skipUntil){
-        return;
-      }
+      if(Date.now()<skipUntil) return;
       if(isTyping()) return;
       return _r.apply(this, arguments);
     };
@@ -82,12 +74,6 @@
     if(a==='view'||a==='day'||a==='range'||a==='type'){
       forceNav=true;
       skipUntil=0;
-      setTimeout(function(){
-        try{ forceNav=true; if(typeof render==='function') render(); }catch(err){}
-      }, 0);
-      setTimeout(function(){
-        try{ forceNav=true; if(typeof render==='function') render(); }catch(err){}
-      }, 30);
       return;
     }
 
@@ -110,10 +96,7 @@
     st.id='stable-ui-v87-css';
     st.textContent=[
       'html,body,#app{overflow-anchor:none!important}',
-      '#mainTabs button, body.sh-child .fun-tabs button{',
-      '  transform:none!important;',
-      '  transition:background .12s ease,color .12s ease,opacity .12s ease!important;',
-      '}',
+      '#mainTabs button, body.sh-child .fun-tabs button{ transform:none!important; transition:background .12s ease,color .12s ease!important; }',
       '[data-act="mark"],[data-act="mark-beh"]{ transform:none!important; }',
       '.card.s-done,.card.done{outline:2px solid rgba(46,158,106,.35)}',
       '.card.s-missed,.card.missed{outline:2px solid rgba(232,106,74,.35)}'
@@ -128,5 +111,5 @@
     if(n<50) setTimeout(boot, 80);
   })();
 
-  console.log('stable-ui-v87: tabs fixed + in-place mark (no rebuild)');
+  console.log('stable-ui-v87b: marks in-place; nav deferred to v88');
 })();
