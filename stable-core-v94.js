@@ -52,7 +52,9 @@
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      window.__forceNavRender=true;
+      // Background cloud refresh must use the canonical full render.
+      // __forceNavRender routes through nav-inplace-v88 and can leave stale
+      // home markup behind when a delayed sync refreshes the child dashboard.
       window.__sarinaForceRender=true;
       if(typeof render==='function') render();
     }catch(e){}
