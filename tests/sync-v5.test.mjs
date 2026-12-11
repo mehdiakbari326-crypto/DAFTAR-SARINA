@@ -85,3 +85,75 @@ test('new terminal rejection supersedes a pending request',()=>{
  const got=merge.mergePending([{id:'p1',status:'pending',ts:10}],[{id:'p1',status:'rejected',ts:20}]);
  assert.equal(got[0].status,'rejected');
 });
+
+test('task status transitions preserve the signed score across every direction',()=>{
+ const state={days:{d:{tasks:{homework:{t:'انجام تکالیف',s:'done'}},notes:[]}}};
+ const ctx={
+  window:{SarinaV5Merge:merge}, S:state,
+  localStorage:{getItem:()=>null}, document:{addEventListener:()=>{}},
+  Date,Math,JSON,Object,Array,Promise,console:{log:()=>{},warn:()=>{}},
+  getDay:k=>state.days[k]||{tasks:{},notes:[]},
+  updateStreak(){},saveProfile(){},render(){},
+  mutDay(k,fn){const d=JSON.parse(JSON.stringify(state.days[k]||{tasks:{},notes:[]}));fn(d);state.days[k]=d;}
+ };
+ vm.runInNewContext(readFileSync(new URL('../sync-v5-adapter.js',import.meta.url),'utf8'),ctx);
+ function score(){
+  const r=state.days.d.tasks.homework||{};
+  return (r.s==='done'?1:0)-(r.s==='missed'?1:0);
+ }
+ function choose(status){
+  ctx.mutDay('d',day=>{
+   if(!day.tasks.homework)day.tasks.homework={t:'انجام تکالیف'};
+   if(day.tasks.homework.s===status)delete day.tasks.homework.s;
+   else day.tasks.homework.s=status;
+  });
+ }
+ let remote=JSON.parse(JSON.stringify(state.days));
+ assert.equal(score(),1);
+ choose('missed');
+ assert.equal(score(),-1);
+ let merged=merge.mergeDays(remote,state.days);
+ assert.equal(merged.d.tasks.homework.s,'missed');
+ remote=JSON.parse(JSON.stringify(merged));
+ choose('done');
+ assert.equal(score(),1);
+ merged=merge.mergeDays(remote,state.days);
+ assert.equal(merged.d.tasks.homework.s,'done');
+ remote=JSON.parse(JSON.stringify(merged));
+ choose('done');
+ assert.equal(score(),0);
+ merged=merge.mergeDays(remote,state.days);
+ assert.equal(merged.d.tasks.homework.s,undefined);
+ remote=JSON.parse(JSON.stringify(merged));
+ choose('missed');
+ assert.equal(score(),-1);
+ merged=merge.mergeDays(remote,state.days);
+ assert.equal(merged.d.tasks.homework.s,'missed');
+ remote=JSON.parse(JSON.stringify(merged));
+ choose('missed');
+ assert.equal(score(),0);
+ merged=merge.mergeDays(remote,state.days);
+ assert.equal(merged.d.tasks.homework.s,undefined);
+});
+
+test('a task edit is stamped before save and render are called',()=>{
+ const state={days:{d:{tasks:{t1:{t:'Task',s:'done',updatedAt:100}},notes:[]}}};
+ const order=[];
+ const ctx={
+  window:{SarinaV5Merge:merge},S:state,localStorage:{getItem:()=>null},
+  document:{addEventListener:()=>{}},Date,Math,JSON,Object,Array,Promise,
+  getDay:k=>state.days[k],updateStreak(){order.push('streak');},
+  saveProfile(){order.push('save');assert.ok(state.days.d.tasks.t1.updatedAt>100);},
+  render(){order.push('render');assert.ok(state.days.d.tasks.t1.updatedAt>100);},
+  mutDay(k,fn){const d=JSON.parse(JSON.stringify(state.days[k]));fn(d);state.days[k]=d;}
+ };
+ vm.runInNewContext(readFileSync(new URL('../sync-v5-adapter.js',import.meta.url),'utf8'),ctx);
+ ctx.mutDay('d',d=>{d.tasks.t1.s='missed';});
+ assert.deepEqual(order,['streak','save','render']);
+});
+
+test('a local task edit can be rebased above a remote device clock',()=>{
+ const source=readFileSync(new URL('../sync-patch-v84.js',import.meta.url),'utf8');
+ assert.match(source,/rebaseDirtyTaskEdits\(remote\.days\|\|\{\}, payload\.days\|\|\{\}\)/);
+ assert.match(source,/remoteClock\+1/);
+});
