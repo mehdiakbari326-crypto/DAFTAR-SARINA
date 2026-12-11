@@ -2,7 +2,6 @@
 (function(){
   if(window.__taskIntegrity98Installed) return;
   window.__taskIntegrity98Installed=true;
-  var pushTimer=null, pushing=false, dirty=false, retryTimer=null;
 
   function newId(){
     try{ if(typeof uid==='function') return String(uid()); }catch(e){}
@@ -68,46 +67,14 @@
     }catch(e){}
   }
 
-  function getPush(){
-    if(typeof window.__sarinaHardPush==='function') return window.__sarinaHardPush;
-    if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function') return window.__sarinaCoreSync.push.bind(window.__sarinaCoreSync);
-    if(window.__sarinaSync && typeof window.__sarinaSync.push==='function') return window.__sarinaSync.push.bind(window.__sarinaSync);
-    return null;
-  }
-  function flushPush(){
-    pushTimer=null;
-    if(pushing){ dirty=true; return; }
-    var fn=getPush();
-    if(!fn) return;
-    pushing=true; dirty=false;
-    var result;
-    try{ result=fn(); }catch(e){ result=Promise.reject(e); }
-    Promise.resolve(result).then(function(){
-      pushing=false;
-      if(window.__taskIdRepairPending) window.__taskIdRepairPending=false;
-      if(dirty){ dirty=false; requestPush(); }
-    }).catch(function(){
-      pushing=false;
-      dirty=true;
-      if(retryTimer!==null) clearTimeout(retryTimer);
-      retryTimer=setTimeout(function(){ retryTimer=null; if(dirty){dirty=false;requestPush();} },1500);
-    });
-  }
-  function requestPush(){
-    dirty=true;
-    if(pushTimer!==null) clearTimeout(pushTimer);
-    pushTimer=setTimeout(flushPush,180);
-  }
 
-  // Task and behavior mutations persist through the canonical saveProfile hook.
 
   patchMerge();
   var tries=0;
   (function retry(){ patchMerge(); normalizeCurrent(); if(++tries<40) setTimeout(retry,250); })();
   window.__taskIntegrity98={
     normalizeTasks:normalizeCurrent,
-    normalizeList:normalizeList,
-    requestPush:requestPush
+    normalizeList:normalizeList
   };
   console.log('task-integrity-v98 active');
 })();
