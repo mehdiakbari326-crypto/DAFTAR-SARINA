@@ -48,15 +48,23 @@ export function resolveRole(request, env) {
 export function authDiagnostic(request, env) {
   const parentToken = env.FAMILY_PARENT_TOKEN || '';
   const childToken = env.FAMILY_CHILD_TOKEN || '';
+  const parentPresent = parentToken.length > 0;
+  const childPresent = childToken.length > 0;
+  const tokensEqual = constantTimeEqual(parentToken, childToken);
   const configValid = parentToken.length >= 48 &&
     childToken.length >= 48 &&
-    !constantTimeEqual(parentToken, childToken);
+    !tokensEqual;
   const role = resolveRole(request, env);
   return {
     ok: true,
     check: !configValid ? 'CONFIG_INVALID' : role ? 'MATCH' : 'NO_MATCH',
     matchedRole: role || null,
-    authorizationReceived: !!bearer(request)
+    authorizationReceived: !!bearer(request),
+    parentPresent,
+    childPresent,
+    parentLength: parentToken.length,
+    childLength: childToken.length,
+    tokensEqual
   };
 }
 
