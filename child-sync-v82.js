@@ -1,4 +1,4 @@
-/* child-sync-v82: one-shot pull on visibility — loop owned by sync-engine-v89 */
+/* child-sync-v82-fix — one initial pull; stable-core owns recurring pulls */
 (function(){
   if(window.__childSync82) return;
   window.__childSync82=true;
@@ -6,8 +6,7 @@
   function isChild(){
     try{
       if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
-      var r=localStorage.getItem('daftar-device-role-v2')||'';
-      return r==='child';
+      return (localStorage.getItem('daftar-device-role-v2')||'')==='child';
     }catch(e){ return false; }
   }
 
@@ -15,6 +14,9 @@
     try{
       if(window.__sarinaEngine && window.__sarinaEngine.pull)
         return window.__sarinaEngine.pull();
+    }catch(e){}
+    try{
+      if(window.__stablePull) return window.__stablePull(!!force);
     }catch(e){}
     try{
       if(window.__sarinaHardPull) return window.__sarinaHardPull(!!force);
@@ -37,12 +39,10 @@
     });
   }catch(e){}
 
-  var n=0;
-  (function boot(){
-    n++;
+  // Wait until stable-core-v94 has been loaded; do not issue repeated startup pulls.
+  setTimeout(function(){
     if(isChild()) doPull(true);
-    if(n<4) setTimeout(boot, 1000);
-  })();
+  }, 1800);
 
-  console.log('child-sync-v82: no interval (engine owns pull)');
+  console.log('child-sync-v82-fix: one startup pull; recurring pull delegated');
 })();

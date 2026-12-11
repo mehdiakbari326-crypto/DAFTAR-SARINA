@@ -1,8 +1,21 @@
-name = "sarina-daftar"
+name = "sarina-daftar-v9"
 main = "worker.js"
-compatibility_date = "2024-11-01"
+compatibility_date = "2026-12-10"
 
-# After creating KV namespace in dashboard, put the id here:
+[[durable_objects.bindings]]
+name = "SARINA_FAMILY"
+class_name = "SarinaFamily"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SarinaFamily"]
+
+# Required for one-time import of the existing family/sarina record.
+# Get the existing namespace ID with: npx wrangler kv namespace list
+# Then uncomment and fill the real ID before deploying.
 # [[kv_namespaces]]
 # binding = "SARINA_KV"
-# id = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+# id = "REPLACE_WITH_EXISTING_KV_NAMESPACE_ID"
+
+[vars]
+REQUIRE_LEGACY_IMPORT = "false"

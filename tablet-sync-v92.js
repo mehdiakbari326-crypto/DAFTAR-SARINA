@@ -3,7 +3,7 @@
   if(window.__tabletSync92) return;
   window.__tabletSync92=true;
 
-  var CLOUD='https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+  var CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina';
 
   function role(){
     try{
@@ -21,25 +21,33 @@
     return CLOUD;
   }
 
+  function mergeArray(local,remote,collection){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeArray(remote||[],local||[],S._v5Tombstones||{},collection);
+    var all=(remote||[]).concat(local||[]), seen=Object.create(null), out=[];
+    all.forEach(function(x){var k=x&&x.id!=null?String(x.id):JSON.stringify(x);if(!seen[k]){seen[k]=1;out.push(x);}});
+    return out;
+  }
   function applyCloud(remote){
     if(!remote || typeof remote!=='object') return false;
     if(!remote.tasks && !remote.days) return false;
     if(typeof S==='undefined') return false;
 
-    if(remote.days) S.days = remote.days;
-    if(Array.isArray(remote.tasks)) S.tasks = remote.tasks;
-    if(Array.isArray(remote.rewards)) S.rewards = remote.rewards;
-    if(Array.isArray(remote.claims)) S.claims = remote.claims;
+    S._v5Tombstones = window.SarinaV5Merge ? window.SarinaV5Merge.mergeTombstones(remote._v5Tombstones||{},S._v5Tombstones||{}) : Object.assign({},remote._v5Tombstones||{},S._v5Tombstones||{});
+    if(remote.days) S.days = window.SarinaV5Merge ? window.SarinaV5Merge.mergeDays(remote.days,S.days||{}) : Object.assign({},remote.days,S.days||{});
+    if(Array.isArray(remote.tasks)) S.tasks = mergeArray(S.tasks,remote.tasks,'tasks');
+    if(Array.isArray(remote.rewards)) S.rewards = mergeArray(S.rewards,remote.rewards,'rewards');
+    if(Array.isArray(remote.claims)) S.claims = mergeArray(S.claims,remote.claims,'claims');
     if(remote.goal!=null) S.goal = remote.goal;
-    if(Array.isArray(remote.posBehaviors)) S.posBehaviors = remote.posBehaviors;
-    if(Array.isArray(remote.negBehaviors)) S.negBehaviors = remote.negBehaviors;
-    if(Array.isArray(remote.healthItems)) S.healthItems = remote.healthItems;
-    if(Array.isArray(remote.pendingChanges)) S.pendingChanges = remote.pendingChanges;
-    if(remote.play) S.play = remote.play;
+    if(Array.isArray(remote.posBehaviors)) S.posBehaviors = mergeArray(S.posBehaviors,remote.posBehaviors,'posBehaviors');
+    if(Array.isArray(remote.negBehaviors)) S.negBehaviors = mergeArray(S.negBehaviors,remote.negBehaviors,'negBehaviors');
+    if(Array.isArray(remote.healthItems)) S.healthItems = mergeArray(S.healthItems,remote.healthItems,'healthItems');
+    if(Array.isArray(remote.pendingChanges)) S.pendingChanges = (window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges,S.pendingChanges||[]) : mergeArray(S.pendingChanges,remote.pendingChanges));
+    if(remote.play) S.play = Object.assign({},remote.play,S.play||{});
+    if(Array.isArray(remote.parentTasks)) S.parentTasks = window.SarinaV5Merge ? window.SarinaV5Merge.mergeById(remote.parentTasks,S.parentTasks||[]) : mergeArray(S.parentTasks,remote.parentTasks);
 
-    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? remote.bonusByDay : (S.bonusByDay||{});
-    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? remote.bonusMeta : (S.bonusMeta||{});
-    if(Array.isArray(remote.bonusLog)) S.bonusLog = remote.bonusLog;
+    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusByDay,S.bonusByDay||{}) : Object.assign({},remote.bonusByDay,S.bonusByDay||{})) : (S.bonusByDay||{});
+    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusMeta,S.bonusMeta||{}) : Object.assign({},remote.bonusMeta,S.bonusMeta||{})) : (S.bonusMeta||{});
+    if(Array.isArray(remote.bonusLog)) S.bonusLog = mergeArray(S.bonusLog,remote.bonusLog);
     try{
       Object.keys(S.bonusByDay||{}).forEach(function(k){
         S.days=S.days||{};
@@ -70,12 +78,9 @@
       .then(function(r){ return r.json(); })
       .then(function(remote){
         remote=remote||{};
-        var map={};
-        (remote.pendingChanges||[]).concat(list).forEach(function(p){
-          if(p&&p.id) map[p.id]=p;
-        });
+        var pending=window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[],list) : (remote.pendingChanges||[]).concat(list);
         var payload=Object.assign({}, remote, {
-          pendingChanges: Object.keys(map).map(function(k){ return map[k]; }),
+          pendingChanges: pending,
           _updatedAt: Date.now()
         });
         return fetch(url,{

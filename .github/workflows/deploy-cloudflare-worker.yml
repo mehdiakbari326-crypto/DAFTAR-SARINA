@@ -1,0 +1,70 @@
+name: Deploy Sarina Cloudflare Worker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: vars.SARINA_WORKER_DEPLOY == 'enabled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync-audit/cloudflare-preserve
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FAMILY_PARENT_TOKEN: ${{ secrets.FAMILY_PARENT_TOKEN }}
+          FAMILY_CHILD_TOKEN: ${{ secrets.FAMILY_CHILD_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          [[ ${#FAMILY_PARENT_TOKEN} -ge 48 ]] || { echo "FAMILY_PARENT_TOKEN must contain at least 48 characters"; exit 1; }
+          [[ ${#FAMILY_CHILD_TOKEN} -ge 48 ]] || { echo "FAMILY_CHILD_TOKEN must contain at least 48 characters"; exit 1; }
+          [[ "$FAMILY_PARENT_TOKEN" != "$FAMILY_CHILD_TOKEN" ]] || { echo "Parent and child tokens must be different"; exit 1; }
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Store family tokens as Worker secrets
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FAMILY_PARENT_TOKEN: ${{ secrets.FAMILY_PARENT_TOKEN }}
+          FAMILY_CHILD_TOKEN: ${{ secrets.FAMILY_CHILD_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FAMILY_PARENT_TOKEN" | wrangler secret put FAMILY_PARENT_TOKEN --config wrangler.toml
+          printf '%s' "$FAMILY_CHILD_TOKEN" | wrangler secret put FAMILY_CHILD_TOKEN --config wrangler.toml
+
+      - name: Deploy Worker
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy --config wrangler.toml
+
+      - name: Verify health endpoint
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://sarina-daftar-v9.mehdiakbari326.workers.dev/health | tee /tmp/health.json
+          grep -q '"storage":"durable-object-sqlite"' /tmp/health.json
+          grep -q '"authRequired":true' /tmp/health.json
+
+      - name: Verify family token configuration without exposing tokens
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error https://sarina-daftar-v9.mehdiakbari326.workers.dev/_diagnostics/auth-check | tee /tmp/auth-check.json
+          grep -q '"check":"NO_MATCH"' /tmp/auth-check.json
+          echo "Worker secrets are present, long enough, and distinct. No token values were printed."

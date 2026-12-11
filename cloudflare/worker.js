@@ -1,244 +1,240 @@
-/* Sarina Daftar Worker v7 — per-day reset + health lastDate merge */
-const KEY = 'family/sarina';
+import { mergeFamily as mergeFamilyV5, mergePending } from './merge-v5.mjs';
+
+const LEGACY_KEY = 'family/sarina';
+const FAMILY_ID = 'family/sarina';
+const JSON_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store'
+};
 
 function corsHeaders() {
   return {
+    ...JSON_HEADERS,
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,PUT,PATCH,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Accept',
-    'Access-Control-Max-Age': '86400',
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Methods': 'GET,PUT,PATCH,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Accept,Authorization',
+    'Access-Control-Max-Age': '86400'
   };
 }
 
-function jsonResponse(data, status = 200) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: corsHeaders() });
 }
 
-function mergeDays(a, b) {
-  const out = {};
-  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
-  for (const k of keys) {
-    const da = (a && a[k]) || {};
-    const db = (b && b[k]) || {};
-    const tasks = Object.assign({}, da.tasks || {}, db.tasks || {});
-    const seen = new Set();
-    const notes = [];
-    for (const n of [...(da.notes || []), ...(db.notes || [])]) {
-      if (n && n.id) {
-        if (seen.has(n.id)) continue;
-        seen.add(n.id);
-      }
-      notes.push(n);
-    }
-    const weight = db.weight != null ? db.weight : da.weight;
-    const behaviors = Object.assign({}, da.behaviors || {}, db.behaviors || {});
-    out[k] = { tasks, notes };
-    if (weight != null) out[k].weight = weight;
-    if (Object.keys(behaviors).length) out[k].behaviors = behaviors;
-    if (db._reset != null) out[k]._reset = db._reset;
-    else if (da._reset != null) out[k]._reset = da._reset;
-  }
-  return out;
+function bearer(request) {
+  const value = request.headers.get('Authorization') || '';
+  const match = value.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : '';
 }
 
-function preferList(nArr, oArr, allowEmpty) {
-  const n = Array.isArray(nArr) ? nArr : [];
-  const o = Array.isArray(oArr) ? oArr : [];
-  if (allowEmpty) return n;
-  if (n.length === 0 && o.length > 0) return o;
-  return n.length || !o.length ? n : o;
+function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
-function mergeHealthItems(newerList, olderList) {
-  const map = {};
-  for (const it of (olderList || [])) {
-    if (it && it.id) map[it.id] = Object.assign({}, it);
-  }
-  for (const it of (newerList || [])) {
-    if (!it || !it.id) continue;
-    const prev = map[it.id];
-    if (!prev) {
-      map[it.id] = Object.assign({}, it);
-      continue;
-    }
-    const merged = Object.assign({}, prev, it);
-    const aAt = prev.lastDateAt || 0;
-    const bAt = it.lastDateAt || 0;
-    if (bAt > aAt) {
-      merged.lastDate = it.lastDate != null ? it.lastDate : '';
-      merged.lastDateAt = bAt;
-    } else if (aAt > bAt) {
-      merged.lastDate = prev.lastDate != null ? prev.lastDate : '';
-      merged.lastDateAt = aAt;
-    } else {
-      const ad = prev.lastDate || '';
-      const bd = it.lastDate || '';
-      if (bd && ad) merged.lastDate = bd >= ad ? bd : ad;
-      else merged.lastDate = bd || ad || '';
-    }
-    if (it.title != null) merged.title = it.title;
-    if (it.emoji != null) merged.emoji = it.emoji;
-    if (it.cooldownDays != null) merged.cooldownDays = it.cooldownDays;
-    map[it.id] = merged;
-  }
-  const out = [];
-  const seen = new Set();
-  for (const it of (newerList || [])) {
-    if (it && it.id && map[it.id] && !seen.has(it.id)) {
-      out.push(map[it.id]);
-      seen.add(it.id);
-    }
-  }
-  for (const it of (olderList || [])) {
-    if (it && it.id && map[it.id] && !seen.has(it.id)) {
-      out.push(map[it.id]);
-      seen.add(it.id);
-    }
-  }
-  return out;
+export function resolveRole(request, env) {
+  const token = bearer(request);
+  const parentToken = env.FAMILY_PARENT_TOKEN || '';
+  const childToken = env.FAMILY_CHILD_TOKEN || '';
+  // Fail closed if credentials are missing, weak, or accidentally identical.
+  if (parentToken.length < 48 || childToken.length < 48 || constantTimeEqual(parentToken, childToken)) return '';
+  if (constantTimeEqual(token, parentToken)) return 'parent';
+  if (constantTimeEqual(token, childToken)) return 'child';
+  return '';
 }
 
-function mergeFamily(current, incoming) {
+export function authDiagnostic(request, env) {
+  const parentToken = env.FAMILY_PARENT_TOKEN || '';
+  const childToken = env.FAMILY_CHILD_TOKEN || '';
+  const parentPresent = parentToken.length > 0;
+  const childPresent = childToken.length > 0;
+  const tokensEqual = constantTimeEqual(parentToken, childToken);
+  const configValid = parentToken.length >= 48 &&
+    childToken.length >= 48 &&
+    !tokensEqual;
+  const role = resolveRole(request, env);
+  return {
+    ok: true,
+    check: !configValid ? 'CONFIG_INVALID' : role ? 'MATCH' : 'NO_MATCH',
+    matchedRole: role || null,
+    authorizationReceived: !!bearer(request),
+    parentPresent,
+    childPresent,
+    parentLength: parentToken.length,
+    childLength: childToken.length,
+    tokensEqual
+  };
+}
+
+export function isWorkerReady(state, env) {
+  if (!state || !state.initialized) return false;
+  return env.REQUIRE_LEGACY_IMPORT !== 'true' || !!state.legacyImported;
+}
+
+export function mergeRolePayload(current, incoming, role) {
   current = current || {};
   incoming = incoming || {};
-  const curAt = current._updatedAt || 0;
-  const incAt = incoming._updatedAt || Date.now();
-  const newer = incAt >= curAt ? incoming : current;
-  const older = incAt >= curAt ? current : incoming;
-  const incomingIsNewer = incAt >= curAt;
-
-  const incReset = (incoming._daysResetAt && incoming._daysResetAt._all) || 0;
-  const curReset = (current._daysResetAt && current._daysResetAt._all) || 0;
-  let daysMerged;
-  if (incReset > curReset) {
-    daysMerged = incoming.days && typeof incoming.days === 'object' ? incoming.days : {};
-  } else if (curReset > incReset) {
-    daysMerged = current.days && typeof current.days === 'object' ? current.days : {};
-  } else {
-    daysMerged = mergeDays(current.days || {}, incoming.days || {});
-    const iSt = incoming._daysResetAt || {};
-    const cSt = current._daysResetAt || {};
-    const allKeys = new Set([
-      ...Object.keys(daysMerged || {}),
-      ...Object.keys(incoming.days || {}),
-      ...Object.keys(current.days || {}),
-      ...Object.keys(iSt),
-      ...Object.keys(cSt),
-    ]);
-    for (const dk of allKeys) {
-      if (dk === '_all') continue;
-      const iAt = iSt[dk] || 0;
-      const cAt = cSt[dk] || 0;
-      if (iAt > cAt) {
-        daysMerged[dk] = (incoming.days && incoming.days[dk])
-          ? incoming.days[dk]
-          : { tasks: {}, notes: [], behaviors: {} };
-      } else if (cAt > iAt) {
-        daysMerged[dk] = (current.days && current.days[dk])
-          ? current.days[dk]
-          : { tasks: {}, notes: [], behaviors: {} };
-      }
-    }
+  if (role === 'child') {
+    if (!Array.isArray(incoming.pendingChanges)) throw new Error('child devices may only submit pendingChanges');
+    return {
+      ...current,
+      pendingChanges: mergePending(current.pendingChanges || [], incoming.pendingChanges),
+      _updatedAt: Date.now()
+    };
   }
-
-  let claimsMerged;
-  const incClaimReset = incoming._claimsResetAt || 0;
-  const curClaimReset = current._claimsResetAt || 0;
-  if (incClaimReset > curClaimReset) {
-    claimsMerged = Array.isArray(incoming.claims) ? incoming.claims : [];
-  } else if (curClaimReset > incClaimReset) {
-    claimsMerged = Array.isArray(current.claims) ? current.claims : [];
-  } else {
-    claimsMerged = Array.isArray(newer.claims) ? newer.claims : (Array.isArray(older.claims) ? older.claims : []);
-  }
-
-  const healthMerged = mergeHealthItems(
-    Array.isArray(newer.healthItems) ? newer.healthItems : [],
-    Array.isArray(older.healthItems) ? older.healthItems : []
-  );
-
-  const merged = {
-    name: newer.name || older.name || 'سارینا',
-    tasks: preferList(newer.tasks, older.tasks, false),
-    days: daysMerged,
-    rewards: preferList(newer.rewards, older.rewards, false),
-    claims: claimsMerged,
-    goal: newer.goal != null ? newer.goal : older.goal,
-    parentTasks: preferList(newer.parentTasks, older.parentTasks, false),
-    parentPin: newer.parentPin || older.parentPin || '1234',
-    posBehaviors: preferList(newer.posBehaviors, older.posBehaviors, false),
-    negBehaviors: preferList(newer.negBehaviors, older.negBehaviors, false),
-    streak: newer.streak != null ? newer.streak : (older.streak || 0),
-    lastActive: newer.lastActive || older.lastActive || '',
-    pendingChanges: preferList(newer.pendingChanges, older.pendingChanges, incomingIsNewer),
-    healthItems: healthMerged,
-    play: newer.play || older.play || {},
-    theme: newer.theme || older.theme || 'unicorn',
-    _daysResetAt: Object.assign({}, current._daysResetAt || {}, incoming._daysResetAt || {}),
-    _claimsResetAt: Math.max(curClaimReset, incClaimReset, 0) || undefined,
-    _updatedAt: Math.max(curAt, incAt, Date.now()),
-    _device: incoming._device || current._device || '',
-  };
-
-  try {
-    const map = {};
-    for (const p of [...(older.pendingChanges || []), ...(newer.pendingChanges || [])]) {
-      if (p && p.id) map[p.id] = p;
-    }
-    if (incomingIsNewer && Array.isArray(incoming.pendingChanges) && incoming.pendingChanges.length === 0) {
-      merged.pendingChanges = [];
-    } else {
-      merged.pendingChanges = Object.values(map);
-    }
-  } catch (e) {}
-
+  if (role !== 'parent') throw new Error('unauthorized');
+  const merged = mergeFamilyV5(current, incoming);
+  merged._updatedAt = Date.now();
   return merged;
+}
+
+function stripParentSecrets(value) {
+  if (!value || typeof value !== 'object') return value;
+  const safe = { ...value };
+  delete safe.parentPin;
+  delete safe._admin;
+  return safe;
+}
+
+export class SarinaFamily {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS family_state (id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS family_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    this.ready = ctx.blockConcurrencyWhile(async () => {
+      await this.importLegacyOnce();
+    });
+  }
+
+  getMeta(key) {
+    const row = this.sql.exec('SELECT value FROM family_meta WHERE key = ?', key).toArray()[0];
+    return row ? row.value : null;
+  }
+
+  getPayload() {
+    const row = this.sql.exec('SELECT payload FROM family_state WHERE id = ?', FAMILY_ID).toArray()[0];
+    if (!row) return null;
+    try { return JSON.parse(row.payload); } catch (_) { throw new Error('Stored family data is not valid JSON'); }
+  }
+
+  savePayload(payload) {
+    const serialized = JSON.stringify(payload);
+    const updatedAt = Number(payload && payload._updatedAt) || Date.now();
+    this.sql.exec(
+      'INSERT INTO family_state (id, payload, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at',
+      FAMILY_ID, serialized, updatedAt
+    );
+  }
+
+  async importLegacyOnce() {
+    if (!this.env.SARINA_KV || this.getMeta('legacy_import_done') === '1') return;
+    const raw = await this.env.SARINA_KV.get(LEGACY_KEY);
+    this.ctx.storage.transactionSync(() => {
+      if (this.getMeta('legacy_import_done') === '1') return;
+      if (!this.getPayload() && raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') this.savePayload(parsed);
+        } catch (_) {
+          throw new Error('Legacy KV family/sarina is not valid JSON; import stopped without modifying it');
+        }
+      }
+      this.sql.exec(
+        'INSERT INTO family_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        'legacy_import_done', '1'
+      );
+    });
+  }
+
+  async fetch(request) {
+    await this.ready;
+    const url = new URL(request.url);
+    if (url.pathname === '/_internal/status') {
+      const state = this.getPayload();
+      return json({ ok: true, initialized: !!state, storage: 'durable-object-sqlite', legacyImported: this.getMeta('legacy_import_done') === '1' });
+    }
+
+    if (request.method === 'GET') {
+      const current = this.getPayload();
+      if (!current) {
+        if (!this.env.SARINA_KV && this.env.REQUIRE_LEGACY_IMPORT === 'true') {
+          return json({ error: 'legacy KV binding is required before first use; no family data has been imported' }, 503);
+        }
+        return json(null);
+      }
+      const role = request.headers.get('X-Sarina-Authorized-Role');
+      return json(role === 'child' ? stripParentSecrets(current) : current);
+    }
+
+    if (request.method === 'PUT' || request.method === 'PATCH') {
+      let incoming;
+      try { incoming = await request.json(); } catch (_) { return json({ error: 'invalid JSON body' }, 400); }
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+        return json({ error: 'family payload must be a JSON object' }, 400);
+      }
+      const role = request.headers.get('X-Sarina-Authorized-Role');
+      if (role !== 'parent' && role !== 'child') return json({ error: 'unauthorized' }, 401);
+      if (role === 'child' && !Array.isArray(incoming.pendingChanges)) return json({ error: 'child devices may only submit pendingChanges' }, 403);
+
+      let saved;
+      this.ctx.storage.transactionSync(() => {
+        const current = this.getPayload() || {};
+        saved = mergeRolePayload(current, incoming, role);
+        this.savePayload(saved);
+      });
+      return json(role === 'child' ? { ok: true, pendingChanges: saved.pendingChanges, _updatedAt: saved._updatedAt } : saved);
+    }
+
+    return json({ error: 'method not allowed' }, 405);
+  }
 }
 
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders() });
-    }
-
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/' || path === '/health') {
-      return jsonResponse({ ok: true, service: 'sarina-daftar', v: 7 });
+      if (!env.SARINA_FAMILY) return json({ ok: false, error: 'Durable Object binding SARINA_FAMILY is missing' }, 500);
+      const healthId = env.SARINA_FAMILY.idFromName(FAMILY_ID);
+      const healthStub = env.SARINA_FAMILY.get(healthId);
+      const healthResponse = await healthStub.fetch(new Request(new URL('/_internal/status', url.origin)));
+      const state = await healthResponse.json();
+      const ready = isWorkerReady(state, env);
+      return json({
+        ok: ready,
+        service: 'sarina-daftar',
+        version: 9,
+        storage: 'durable-object-sqlite',
+        authRequired: true,
+        initialized: !!(state && state.initialized),
+        legacyImported: !!(state && state.legacyImported),
+        testMode: env.REQUIRE_LEGACY_IMPORT !== 'true' && !state.legacyImported
+      }, ready ? 200 : 503);
     }
 
-    if (path !== '/family/sarina') {
-      return jsonResponse({ error: 'not found' }, 404);
+    if (path === '/_diagnostics/auth-check') {
+      if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+      return json(authDiagnostic(request, env));
     }
 
-    if (!env.SARINA_KV) {
-      return jsonResponse({ error: 'KV not bound' }, 500);
-    }
+    if (path !== '/family/sarina') return json({ error: 'not found' }, 404);
+    if (!['GET', 'PUT', 'PATCH'].includes(request.method)) return json({ error: 'method not allowed' }, 405);
 
-    try {
-      if (request.method === 'GET') {
-        const raw = await env.SARINA_KV.get(KEY);
-        if (!raw) return jsonResponse(null);
-        return new Response(raw, { status: 200, headers: corsHeaders() });
-      }
+    const role = resolveRole(request, env);
+    if (!role) return json({ error: 'unauthorized: valid family token required' }, 401);
+    if (!env.SARINA_FAMILY) return json({ error: 'Durable Object binding SARINA_FAMILY is missing' }, 500);
 
-      if (request.method === 'PUT' || request.method === 'PATCH') {
-        const incoming = await request.json();
-        const raw = await env.SARINA_KV.get(KEY);
-        let current = {};
-        try { current = raw ? JSON.parse(raw) : {}; } catch (e) { current = {}; }
-        const merged = mergeFamily(current, incoming);
-        merged._updatedAt = Date.now();
-        await env.SARINA_KV.put(KEY, JSON.stringify(merged));
-        return jsonResponse(merged);
-      }
-
-      return jsonResponse({ error: 'method not allowed' }, 405);
-    } catch (err) {
-      return jsonResponse({ error: String(err && err.message || err) }, 500);
-    }
-  },
+    const id = env.SARINA_FAMILY.idFromName(FAMILY_ID);
+    const stub = env.SARINA_FAMILY.get(id);
+    const headers = new Headers(request.headers);
+    headers.set('X-Sarina-Authorized-Role', role);
+    const forwarded = new Request(request, { headers });
+    return stub.fetch(forwarded);
+  }
 };

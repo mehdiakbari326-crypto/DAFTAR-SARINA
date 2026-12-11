@@ -95,21 +95,7 @@
     }catch(e){}
   }
 
-  document.addEventListener('click', function(e){
-    var t=e.target&&e.target.closest&&e.target.closest('[data-act]');
-    if(!t) return;
-    var a=t.getAttribute('data-act');
-    if(a==='mark'||a==='mark-beh'||a==='adj-score'||a==='approve-pending'||a==='claim'){
-      setTimeout(function(){
-        try{
-          if(typeof lsSave==='function') lsSave();
-          if(window.__sarinaCoreSync&&window.__sarinaCoreSync.push) window.__sarinaCoreSync.push();
-          else if(window.__sarinaSync&&window.__sarinaSync.push) window.__sarinaSync.push();
-        }catch(err){}
-        afterSync();
-      }, 300);
-    }
-  }, true);
+  
 
   setInterval(function(){ wire(); patchGlobals(); }, 3000);
   var n=0;(function boot(){ n++; wire(); patchGlobals(); if(n<30) setTimeout(boot,200); })();
