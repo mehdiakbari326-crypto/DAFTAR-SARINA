@@ -42,6 +42,7 @@
   }
 
   function doPush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     var a=api();
     if(!a||typeof a.push!=='function') return Promise.resolve(false);
     var now=Date.now();
@@ -52,6 +53,7 @@
   }
 
   function schedulePush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return;
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer=setTimeout(function(){
       doPush().then(function(){
