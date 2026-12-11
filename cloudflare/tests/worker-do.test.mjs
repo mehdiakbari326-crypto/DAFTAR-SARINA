@@ -17,10 +17,10 @@ test('auth diagnostic reports only match state and never returns credential valu
  const env={FAMILY_PARENT_TOKEN:'p'.repeat(55),FAMILY_CHILD_TOKEN:'c'.repeat(55)};
  const req=(token)=>new Request('https://example.test/_diagnostics/auth-check',{headers:token?{Authorization:'Bearer '+token}:{}});
  const good=authDiagnostic(req('p'.repeat(55)),env);
- assert.deepEqual(good,{ok:true,check:'MATCH',matchedRole:'parent',authorizationReceived:true});
+ assert.deepEqual(good,{ok:true,check:'MATCH',matchedRole:'parent',authorizationReceived:true,parentPresent:true,childPresent:true,parentLength:55,childLength:55,tokensEqual:false});
  assert.equal(JSON.stringify(good).includes('p'.repeat(55)),false);
  const bad=authDiagnostic(req('x'.repeat(55)),env);
- assert.deepEqual(bad,{ok:true,check:'NO_MATCH',matchedRole:null,authorizationReceived:true});
+ assert.deepEqual(bad,{ok:true,check:'NO_MATCH',matchedRole:null,authorizationReceived:true,parentPresent:true,childPresent:true,parentLength:55,childLength:55,tokensEqual:false});
  const invalid=authDiagnostic(req('p'.repeat(55)),{...env,FAMILY_CHILD_TOKEN:'p'.repeat(55)});
  assert.equal(invalid.check,'CONFIG_INVALID');
 });
