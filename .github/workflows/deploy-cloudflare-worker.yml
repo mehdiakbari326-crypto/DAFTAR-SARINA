@@ -72,3 +72,22 @@ jobs:
           curl --fail --silent --show-error https://sarina-daftar-v9.mehdiakbari326.workers.dev/_diagnostics/auth-check | tee /tmp/auth-check.json
           grep -q '"check":"NO_MATCH"' /tmp/auth-check.json
           echo "Worker secrets are present, long enough, and distinct. No token values were printed."
+
+      - name: Verify parent and child authentication without exposing tokens
+        env:
+          FAMILY_PARENT_TOKEN: ${{ secrets.FAMILY_PARENT_TOKEN }}
+          FAMILY_CHILD_TOKEN: ${{ secrets.FAMILY_CHILD_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="https://sarina-daftar-v9.mehdiakbari326.workers.dev"
+          curl --fail --silent --show-error -H "Authorization: Bearer $FAMILY_PARENT_TOKEN" "$BASE/_diagnostics/auth-check" -o /tmp/parent-auth.json
+          grep -q '"check":"MATCH"' /tmp/parent-auth.json
+          grep -q '"matchedRole":"parent"' /tmp/parent-auth.json
+          PARENT_STATUS=$(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $FAMILY_PARENT_TOKEN" "$BASE/family/sarina")
+          test "$PARENT_STATUS" = "200"
+          curl --fail --silent --show-error -H "Authorization: Bearer $FAMILY_CHILD_TOKEN" "$BASE/_diagnostics/auth-check" -o /tmp/child-auth.json
+          grep -q '"check":"MATCH"' /tmp/child-auth.json
+          grep -q '"matchedRole":"child"' /tmp/child-auth.json
+          CHILD_STATUS=$(curl --silent --show-error -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $FAMILY_CHILD_TOKEN" "$BASE/family/sarina")
+          test "$CHILD_STATUS" = "200"
+          echo "Parent and child tokens both authenticated; family GET returned HTTP 200 for both. Token values and family data were not printed."
