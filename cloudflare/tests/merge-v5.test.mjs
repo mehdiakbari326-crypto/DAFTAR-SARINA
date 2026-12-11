@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeDays,mergeFamily,mergeArray,mergeTombstones,mergePending} from '../merge-v5.mjs';
+import {mergeDays,mergeFamily,mergeArray,mergeTombstones,mergePending,mergeHealthItems} from '../merge-v5.mjs';
 
 test('server merge keeps independent task edits and chooses newest status',()=>{
  const got=mergeDays(
@@ -58,4 +58,38 @@ test('server merge treats a newer task record as a replacement, including status
  );
  assert.equal(got.d.tasks.homework.s,undefined);
  assert.equal(got.d.tasks.homework.updatedAt,20);
+});
+
+
+test('server health merge keeps newest consumption date against stale parent payload',()=>{
+ const got=mergeFamily(
+  {healthItems:[{id:'icecream',title:'بستنی',lastDate:'2026-12-12',lastDateAt:200,updatedAt:200}]},
+  {healthItems:[{id:'icecream',title:'بستنی',lastDate:'',lastDateAt:0,updatedAt:0}]}
+ );
+ assert.equal(got.healthItems[0].lastDate,'2026-12-12');
+});
+
+test('server health merge propagates a newer cleared consumption date',()=>{
+ const got=mergeFamily(
+  {healthItems:[{id:'icecream',lastDate:'2026-12-10',lastDateAt:100,updatedAt:100}]},
+  {healthItems:[{id:'icecream',lastDate:'',lastDateAt:200,updatedAt:200}]}
+ );
+ assert.equal(got.healthItems[0].lastDate,'');
+ assert.equal(got.healthItems[0].lastDateAt,200);
+});
+
+test('server health merge applies health item deletion tombstones',()=>{
+ const got=mergeFamily(
+  {_v5Tombstones:{healthItems:{icecream:{_deleted:true,updatedAt:300}}},healthItems:[]},
+  {healthItems:[{id:'icecream',title:'بستنی',updatedAt:100}]}
+ );
+ assert.deepEqual(got.healthItems,[]);
+});
+
+test('server weight merge prefers newest timestamp, not last writer',()=>{
+ const got=mergeDays(
+  {d:{weight:25,weightAt:300,weightEventId:'new'}},
+  {d:{weight:24,weightAt:200,weightEventId:'old'}}
+ );
+ assert.equal(got.d.weight,25);
 });
