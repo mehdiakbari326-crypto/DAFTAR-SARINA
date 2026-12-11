@@ -158,6 +158,9 @@ jobs:
           p.write_text(t, encoding='utf-8')
           PY
 
+          ! grep -Fq "document.addEventListener('click',function(e){" www/app.js
+          ! grep -Fq "app.addEventListener('submit',function(e){" www/app.js
+          ! grep -Fq "app.addEventListener('change',function(e){" www/app.js
           node --check www/app.js
           node --check www/stable-core-v94.js
           node --check www/sync-simple-v96.js
