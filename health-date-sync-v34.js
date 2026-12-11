@@ -108,11 +108,13 @@
     if(typeof logHealth==='function'){
       var _lh=logHealth;
       logHealth=function(id){
+        var parentDevice=false;
+        try{ parentDevice=(typeof isParent!=='undefined'&&isParent)||(typeof deviceRole!=='undefined'&&deviceRole==='parent'); }catch(e){}
         var ret=_lh.apply(this, arguments);
         try{
           var list=(S&&S.healthItems)||[];
           var it=list.find(function(x){return x&&x.id===id});
-          if(it && it.lastDate){
+          if(parentDevice && it && it.lastDate){
             var stamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
             it.lastDateAt=stamp;
             it.updatedAt=stamp;
