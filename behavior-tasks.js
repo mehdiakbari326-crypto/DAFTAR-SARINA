@@ -34,7 +34,7 @@
     mutDay(k, function(day){
       day.behaviors = day.behaviors || {};
       var key=behKey(kind,title);
-      if(day.behaviors[key]===s) delete day.behaviors[key];
+      if(s===null || s===undefined) delete day.behaviors[key];
       else day.behaviors[key]=s;
     });
   }
@@ -160,14 +160,7 @@
       return;
     }
 
-    setBehStatus(k, kind, title, nextS===null?prev:nextS);
-    // toggle off if same
-    if(nextS===null){
-      mutDay(k, function(day){
-        day.behaviors=day.behaviors||{};
-        delete day.behaviors[behKey(kind,title)];
-      });
-    }
+    setBehStatus(k, kind, title, nextS);
 
     if(nextS==='done' && kind==='pos'){
       if(typeof deviceRole!=='undefined'&&deviceRole==='child'){
