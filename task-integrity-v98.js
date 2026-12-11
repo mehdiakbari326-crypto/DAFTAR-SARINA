@@ -30,7 +30,7 @@
       if(!window.S || !Array.isArray(S.tasks)) return false;
       var changed=normalizeList(S.tasks);
       if(changed){
-        try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
+        try{ if(typeof saveProfile==='function') saveProfile(); else if(typeof lsSave==='function') lsSave(); }catch(e){}
         try{ window.__taskIdRepairPending=true; }catch(e){}
       }
       return changed;
@@ -84,6 +84,7 @@
     try{ result=fn(); }catch(e){ result=Promise.reject(e); }
     Promise.resolve(result).then(function(){
       pushing=false;
+      if(window.__taskIdRepairPending) window.__taskIdRepairPending=false;
       if(dirty){ dirty=false; requestPush(); }
     }).catch(function(){
       pushing=false;
@@ -98,18 +99,7 @@
     pushTimer=setTimeout(flushPush,180);
   }
 
-  // app2.js and behavior-tasks.js have already applied the one local mutation
-  // by the time this final capture listener runs. Queue one serialized push.
-  document.addEventListener('click',function(e){
-    try{
-      var t=e.target && e.target.closest && e.target.closest('[data-act]');
-      if(!t) return;
-      var action=t.getAttribute('data-act');
-      if(action==='mark' || action==='mark-beh' || action==='approve-pending' || action==='reject-pending' || action==='approve-all'){
-        requestPush();
-      }
-    }catch(err){}
-  },true);
+  // Task and behavior mutations persist through the canonical saveProfile hook.
 
   patchMerge();
   var tries=0;
