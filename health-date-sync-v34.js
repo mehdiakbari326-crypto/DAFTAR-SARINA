@@ -25,13 +25,11 @@
       }catch(e){}
     }
     if(!it) return false;
-    if(dateOrEmpty){
-      it.lastDate = dateOrEmpty;
-    }else{
-      it.lastDate = '';
-      try{ delete it.lastDate; }catch(e){ it.lastDate=''; }
-    }
-    it.lastDateAt = Date.now();
+    var stamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
+    it.lastDate = dateOrEmpty ? dateOrEmpty : '';
+    it.lastDateAt = stamp;
+    it.updatedAt = stamp;
+    it.eventId = 'health-'+stamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
     S.healthItems = list;
     return true;
   }
@@ -115,7 +113,10 @@
           var list=(S&&S.healthItems)||[];
           var it=list.find(function(x){return x&&x.id===id});
           if(it && it.lastDate){
-            it.lastDateAt=Date.now();
+            var stamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
+            it.lastDateAt=stamp;
+            it.updatedAt=stamp;
+            it.eventId='health-'+stamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
             S.healthItems=list;
             forceCloud();
           }
