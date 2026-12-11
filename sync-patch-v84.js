@@ -255,6 +255,6 @@
   try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
   setInterval(install, 5000);
 
-  var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){} } if(n===5) hardPush(); if(n<12) setTimeout(boot,300); })();
+  var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
   console.log('sync-patch-v84: hooks only (pull owned by sync-engine-v89)');
 })();
