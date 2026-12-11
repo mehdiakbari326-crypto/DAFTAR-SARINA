@@ -43,8 +43,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2416
-          NAME="5.8"
+          CODE=2417
+          NAME="5.9"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -165,6 +165,7 @@ jobs:
           node --check www/stable-core-v94.js
           node --check www/sync-simple-v96.js
           node --check www/score-ledger-v97.js
+          node --check www/sync-core-v81.js
           node --check www/task-integrity-v98.js
           node --test tests/task-integrity-v98.test.mjs
           node --test tests/score-ledger-v97.test.mjs
