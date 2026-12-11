@@ -201,6 +201,6 @@
     }
   },true);
 
-  window.__sarinaCloudAuth={getToken:getToken,role:currentRole};
+  window.__sarinaCloudAuth={getToken:getToken,role:currentRole,renderSection:renderSection,refreshStatus:refreshStatus};
   console.log('sarina role-separated cloud auth active');
 })();
