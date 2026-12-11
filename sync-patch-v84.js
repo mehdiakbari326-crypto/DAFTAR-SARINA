@@ -245,7 +245,7 @@
     var t=e.target&&e.target.closest&&e.target.closest('[data-act]');
     if(!t) return;
     var a=t.getAttribute('data-act');
-    if(a==='mark'||a==='mark-beh'||a==='adj-score'||a==='approve-pending'||a==='claim'||
+    if(a==='adj-score'||
        a==='del-task-perm'||a==='del-reward'||a==='del-health'||a==='del-pos-beh'||a==='del-neg-beh'){
       setTimeout(function(){ schedule(); }, 150);
     }
