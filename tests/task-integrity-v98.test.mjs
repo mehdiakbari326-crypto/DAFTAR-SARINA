@@ -69,10 +69,11 @@ test('merge output is normalized before it can be applied', () => {
   // Re-run the installed merger hook by loading the script against this core.
   const handlers = app.handlers;
   const sourceAgain = source.replace('if(window.__taskIntegrity99Installed) return;','window.__taskIntegrity98Installed=false;');
+  let mergeId = 0;
   const context = {
     window: app.window,
     document: {addEventListener(name,fn,capture){handlers.push({name,fn,capture});}},
-    S: app.S, uid(){return 'merge-fixed';}, lsSave(){}, saveProfile(){},
+    S: app.S, uid(){return 'merge-fixed-' + (++mergeId);}, lsSave(){}, saveProfile(){},
     setTimeout(){return 1;}, clearTimeout(){}, setInterval(){}, Promise, console,
   };
   vm.runInNewContext(sourceAgain, context);
