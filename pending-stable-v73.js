@@ -118,7 +118,7 @@
       var k4=p.k||todayKey();
       var d4=JSON.parse(JSON.stringify(typeof getDay==='function'?getDay(k4):((S.days||{})[k4]||{})));
       var w=parseFloat(p.w);
-      if(!isNaN(w)&&w>0){ d4.weight=Math.round(w*10)/10; S.days[k4]=d4; }
+      if(!isNaN(w)&&w>0){ d4.weight=Math.round(w*10)/10; d4.weightAt=Math.max(Date.now(),(Number(d4.weightAt)||0)+1); d4.weightEventId='weight-'+d4.weightAt.toString(36)+'-'+Math.random().toString(36).slice(2,8); S.days[k4]=d4; }
     }else if(item.type==='health-log' || item.type==='log-health'){
       try{
         var items=S.healthItems||[];
