@@ -120,13 +120,17 @@
     Object.keys(keys).forEach(function(k){
       var a=(left&&left[k])||{},b=(right&&right[k])||{},d={};
       Object.keys(a).forEach(function(p){
-        if(!['tasks','behaviors','notes','noteTombstones','taskTombstones'].includes(p))d[p]=clone(a[p]);
+        if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p))d[p]=clone(a[p]);
       });
       Object.keys(b).forEach(function(p){
-        if(!['tasks','behaviors','notes','noteTombstones','taskTombstones'].includes(p)){
+        if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p)){
           if(a[p]==null)d[p]=clone(b[p]);
         }
       });
+      var wa=Number(a.weightAt)||0, wb=Number(b.weightAt)||0;
+      var bWeightWins=b.weight!=null&&(a.weight==null||wb>wa||(wb===wa&&String(b.weightEventId||'')>String(a.weightEventId||'')));
+      if(bWeightWins){d.weight=b.weight;d.weightAt=wb;d.weightEventId=b.weightEventId||'';}
+      else if(a.weight!=null){d.weight=a.weight;d.weightAt=wa;d.weightEventId=a.weightEventId||'';}
       d.tasks=mergeMap(a.tasks,b.tasks);
       d.behaviors=mergeMap(a.behaviors,b.behaviors);
       d.notes=mergeById(a.notes,b.notes);
