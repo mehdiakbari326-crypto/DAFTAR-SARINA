@@ -34,7 +34,7 @@ export function mergeMap(left,right){
   if(a==null)out[k]=clone(b);
   else if(b==null)out[k]=clone(a);
   else if(typeof a!=='object'||typeof b!=='object')out[k]=clone(b);
-  else out[k]=compare(b,a)>=0?Object.assign({},clone(a),clone(b)):Object.assign({},clone(b),clone(a));
+  else out[k]=clone(compare(b,a)>=0?b:a);
  }
  return out;
 }
