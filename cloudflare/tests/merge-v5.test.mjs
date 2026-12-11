@@ -50,3 +50,12 @@ test('server does not roll back parent approval from a stale child pending copy'
  const got=mergePending([{id:'p1',status:'approved',ts:10}],[{id:'p1',status:'pending',ts:20}]);
  assert.equal(got[0].status,'approved');
 });
+
+test('server merge treats a newer task record as a replacement, including status removal',()=>{
+ const got=mergeDays(
+  {d:{tasks:{homework:{t:'انجام تکالیف',s:'done',updatedAt:10,eventId:'old'}}}},
+  {d:{tasks:{homework:{t:'انجام تکالیف',updatedAt:20,eventId:'clear'}}}}
+ );
+ assert.equal(got.d.tasks.homework.s,undefined);
+ assert.equal(got.d.tasks.homework.updatedAt,20);
+});
