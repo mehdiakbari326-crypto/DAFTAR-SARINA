@@ -70,8 +70,11 @@ export function mergeDays(left,right){
  for(const k of keys){
   const a=(left&&left[k])||{},b=(right&&right[k])||{},d={...clone(a||{})};
   Object.keys(b).forEach(p=>{
-   if(!['tasks','behaviors','notes','noteTombstones','taskTombstones'].includes(p))d[p]=clone(b[p]);
+   if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p))d[p]=clone(b[p]);
   });
+  const wa=Number(a.weightAt)||0,wb=Number(b.weightAt)||0;
+  const bWeightWins=b.weight!=null&&(a.weight==null||wb>wa||(wb===wa&&(wb===0||String(b.weightEventId||'')>String(a.weightEventId||''))));
+  if(bWeightWins){d.weight=b.weight;d.weightAt=wb;d.weightEventId=b.weightEventId||'';}
   d.tasks=mergeMap(a.tasks||{},b.tasks||{});
   d.behaviors=mergeMap(a.behaviors||{},b.behaviors||{});
   d.notes=mergeById(a.notes||[],b.notes||[]);
