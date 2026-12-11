@@ -319,6 +319,7 @@
   }
 
   function corePush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     if(writing) return Promise.resolve(false);
     if(!window.S) return Promise.resolve(false);
     var t=now();
@@ -353,6 +354,7 @@
   }
 
   function schedulePush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return;
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer=setTimeout(function(){ corePush(); }, PUSH_DEBOUNCE);
@@ -368,6 +370,7 @@
   }
 
   function patchLegacy(){
+    if(window.__SARINA_V5_SYNC_OWNER) return false;
     var a=window.__sarinaSync;
     if(!a) return false;
     if(a.__core81) return true;
