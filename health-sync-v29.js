@@ -113,9 +113,7 @@
     var t=e.target.closest('[data-act]');
     if(!t) return;
     var a=t.getAttribute('data-act');
-    if(a==='edit-health' || a==='del-health' || a==='chip-health' ||
-       a==='edit-health-date' || a==='clear-health-date' || a==='log-health' ||
-       a==='pick-emoji'){
+    if(a==='edit-health' || a==='del-health' || a==='chip-health' || a==='pick-emoji'){
       setTimeout(function(){
         try{
           var list=items(), id=t.getAttribute('data-id'), changed=null;
