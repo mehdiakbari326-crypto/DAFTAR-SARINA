@@ -164,3 +164,12 @@ test('legacy v81 writer is disabled whenever v5 sync owns writes',()=>{
  assert.match(source,/function schedulePush\(\)\s*\{\s*if\(window\.__SARINA_V5_SYNC_OWNER\) return/);
  assert.match(source,/function patchLegacy\(\)\s*\{\s*if\(window\.__SARINA_V5_SYNC_OWNER\) return false/);
 });
+
+test('newer task record can intentionally clear a previous status',()=>{
+ const got=merge.mergeDays(
+  {d:{tasks:{homework:{t:'انجام تکالیف',s:'done',updatedAt:10,eventId:'old'}}}},
+  {d:{tasks:{homework:{t:'انجام تکالیف',updatedAt:20,eventId:'clear'}}}}
+ );
+ assert.equal(got.d.tasks.homework.s,undefined);
+ assert.equal(got.d.tasks.homework.updatedAt,20);
+});
