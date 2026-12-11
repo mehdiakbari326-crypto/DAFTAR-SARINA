@@ -38,13 +38,13 @@ function setup(){
 test('signed daily, weekly and lifetime totals include bonus exactly once',()=>{
   const c=setup();
   assert.equal(c.dayTotal('2026-12-11'),4); // 2 + 1 - 1 + 2
-  assert.equal(c.weekScore(),3); // day 11:4, day 10:-1, day 9:-1
+  assert.equal(c.weekScore(),2); // day 11:4, day 10:-1, day 9:-1
   assert.equal(c.safeTotalScore(),2); // 4 - 1 - 1
 });
 
 test('spendable score subtracts claims and never becomes negative',()=>{
   const c=setup();
-  assert.equal(c.availablePoints(),-1+0); // lifetime 2 less claim cost 3 is clamped below
+  assert.equal(c.availablePoints(),0); // lifetime 2 less claim cost 3 is clamped at zero
   c.S.claims=[{id:'a',c:99}];
   assert.equal(c.availablePoints(),0);
 });
