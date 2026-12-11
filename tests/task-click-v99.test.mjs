@@ -23,6 +23,7 @@ function makeApp(){
     document:{addEventListener(name,fn,capture){handlers.push({name,fn,capture});}},
     localStorage:{getItem(){return null;}},
     getDay(k){return state.days[k]||{tasks:{},notes:[]};},
+    mutDay(k,fn){const d=JSON.parse(JSON.stringify(state.days[k]||{tasks:{},notes:[]}));fn(d);state.days[k]=d;},
     updateStreak(){}, saveProfile(){}, render(){}, showToast(){},
     uid(){return 'generated-'+Date.now();},
     Date,Math,JSON,Object,Array,Promise,console:{log(){},warn(){}}
