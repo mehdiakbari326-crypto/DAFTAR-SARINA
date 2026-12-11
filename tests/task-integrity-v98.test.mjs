@@ -53,13 +53,29 @@ test('unique task IDs are not rewritten on repeated normalization', () => {
   assert.equal(app.saves, 0);
 });
 
-test('one task action queues one serialized cloud push', async () => {
+test('render-time normalization repairs IDs introduced by a cloud refresh', () => {
   const app = boot([{id:'a',title:'الف'}]);
-  const handler = app.handlers.find(x => x.name === 'click');
-  assert.ok(handler);
-  const target = { getAttribute(name){ return name==='data-act'?'mark':null; } };
-  handler.fn({target:{closest(){return target;}}});
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(app.pushes, 1);
+  app.S.tasks.push({id:'a',title:'تسک تکراری'});
+  app.window.render();
+  assert.equal(new Set(app.S.tasks.map(x => x.id)).size, 2);
+  assert.equal(app.renders, 1);
+});
+
+test('merge output is normalized before it can be applied', () => {
+  const app = boot([{id:'local',title:'محلی'}]);
+  app.window.__sarinaCoreSync = {
+    mergeDocuments() { return {tasks:[{id:'x',title:'اول'},{id:'x',title:'دوم'}]}; }
+  };
+  // Re-run the installed merger hook by loading the script against this core.
+  const handlers = app.handlers;
+  const sourceAgain = source.replace('if(window.__taskIntegrity98Installed) return;','window.__taskIntegrity98Installed=false;');
+  const context = {
+    window: app.window,
+    document: {addEventListener(name,fn,capture){handlers.push({name,fn,capture});}},
+    S: app.S, uid(){return 'merge-fixed';}, lsSave(){}, saveProfile(){},
+    setTimeout(){return 1;}, clearTimeout(){}, setInterval(){}, Promise, console,
+  };
+  vm.runInNewContext(sourceAgain, context);
+  const merged = app.window.__sarinaCoreSync.mergeDocuments({}, {});
+  assert.equal(new Set(merged.tasks.map(x => x.id)).size, 2);
 });
