@@ -5,13 +5,13 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../task-integrity-v98.js', import.meta.url), 'utf8');
 
-function boot(tasks) {
+function boot(tasks, days = {}) {
   const handlers = [];
   let saves = 0;
   let pushes = 0;
   let renders = 0;
   let id = 0;
-  const S = { tasks, days: {} };
+  const S = { tasks, days };
   const window = {
     S,
     __sarinaSync: { push() { pushes++; return Promise.resolve(true); } },
@@ -81,8 +81,7 @@ test('merge output is normalized before it can be applied', () => {
 });
 
 test('duplicate task IDs split their existing daily state into independent records', () => {
-  const app = boot([{id:'same',title:'اول'},{id:'same',title:'دوم'}]);
-  app.S.days['2026-12-11'] = {tasks:{same:{t:'انجام تکالیف',s:'done',updatedAt:10}},notes:[]};
+  const app = boot([{id:'same',title:'اول'},{id:'same',title:'دوم'}], {'2026-12-11':{tasks:{same:{t:'انجام تکالیف',s:'done',updatedAt:10}},notes:[]}});
   app.window.__taskIntegrity99.normalizeTasks();
   const [first,second] = app.S.tasks;
   assert.notEqual(first.id, second.id);
