@@ -173,3 +173,61 @@ test('newer task record can intentionally clear a previous status',()=>{
  assert.equal(got.d.tasks.homework.s,undefined);
  assert.equal(got.d.tasks.homework.updatedAt,20);
 });
+
+
+test('health consumption date from cloud wins over stale device copy in either merge direction',()=>{
+ const cloud=[{id:'icecream',title:'بستنی',lastDate:'2026-12-12',lastDateAt:200,updatedAt:200,eventId:'new'}];
+ const stale=[{id:'icecream',title:'بستنی',lastDate:'',lastDateAt:0,updatedAt:0}];
+ assert.equal(merge.mergeHealthItems(cloud,stale)[0].lastDate,'2026-12-12');
+ assert.equal(merge.mergeHealthItems(stale,cloud)[0].lastDate,'2026-12-12');
+});
+
+test('newer health date clear propagates instead of resurrecting an older date',()=>{
+ const old=[{id:'icecream',lastDate:'2026-12-10',lastDateAt:100,updatedAt:100}];
+ const cleared=[{id:'icecream',lastDate:'',lastDateAt:200,updatedAt:200}];
+ const got=merge.mergeHealthItems(old,cleared);
+ assert.equal(got[0].lastDate,'');
+ assert.equal(got[0].lastDateAt,200);
+});
+
+test('health metadata edit and consumption date merge independently',()=>{
+ const metadata=[{id:'icecream',title:'بستنی ویژه',cooldownDays:14,updatedAt:300,lastDate:'2026-12-10',lastDateAt:100}];
+ const consumption=[{id:'icecream',title:'بستنی',cooldownDays:7,updatedAt:200,lastDate:'2026-12-12',lastDateAt:250}];
+ const got=merge.mergeHealthItems(metadata,consumption)[0];
+ assert.equal(got.title,'بستنی ویژه');
+ assert.equal(got.cooldownDays,14);
+ assert.equal(got.lastDate,'2026-12-12');
+ assert.equal(got.lastDateAt,250);
+});
+
+test('health deletion tombstone prevents deleted item resurrection',()=>{
+ const tombs={healthItems:{icecream:{_deleted:true,updatedAt:300,eventId:'delete'}}};
+ const got=merge.mergeHealthItems([{id:'icecream',title:'بستنی',updatedAt:100}],[],tombs);
+ assert.deepEqual(got,[]);
+});
+
+test('daily weight uses the newer edit timestamp across devices',()=>{
+ const cloud={d:{weight:25,weightAt:300,weightEventId:'cloud'}};
+ const stale={d:{weight:24,weightAt:200,weightEventId:'old'}};
+ assert.equal(merge.mergeDays(cloud,stale).d.weight,25);
+ assert.equal(merge.mergeDays(stale,cloud).d.weight,25);
+});
+
+test('approved health request stamps the item and leaves a terminal approval marker',()=>{
+ const state={healthItems:[{id:'icecream',title:'بستنی'}],pendingChanges:[{
+  id:'p1',type:'health-log',payload:{id:'icecream',date:'2026-12-12'},status:'pending',ts:10
+ }]};
+ const ctx={
+  window:{S:state,__sarinaSync:{push(){return Promise.resolve(true);}}},
+  S:state,document:{addEventListener(){}},localStorage:{getItem(){return null;}},
+  Date,Math,JSON,Object,Array,Promise,console:{log(){},warn(){}},
+  setInterval(){return 1;},setTimeout(fn){fn();return 1;},
+  lsSave(){},saveProfile(){},render(){},showToast(){}
+ };
+ vm.runInNewContext(readFileSync(new URL('../pending-stable-v73.js',import.meta.url),'utf8'),ctx);
+ ctx.window.approvePending('p1');
+ assert.equal(state.healthItems[0].lastDate,'2026-12-12');
+ assert.ok(state.healthItems[0].lastDateAt>0);
+ assert.ok(state.healthItems[0].updatedAt>0);
+ assert.equal(state.pendingChanges.some(p=>p.status==='approved'&&p.tombstone===1),true);
+});
