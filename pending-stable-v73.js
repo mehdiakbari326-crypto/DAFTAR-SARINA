@@ -201,10 +201,7 @@
         });
       }catch(e){}
       var ret=_ap.apply(this, arguments);
-      try{
-        S.pendingChanges=normalizePending(S.pendingChanges||[]);
-        forcePush();
-      }catch(e){}
+      try{ S.pendingChanges=normalizePending(S.pendingChanges||[]); }catch(e){}
       return ret;
     };
     addPending.__pend73=true;
