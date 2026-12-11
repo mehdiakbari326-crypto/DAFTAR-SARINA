@@ -36,7 +36,7 @@
     }catch(e){ return false; }
   }
 
-  normalizeCurrent();
+  var repairedAtBoot=normalizeCurrent();
 
   if(typeof window.render==='function' && !window.render.__taskIntegrity98){
     var originalRender=window.render;
@@ -47,6 +47,10 @@
     wrappedRender.__taskIntegrity98=true;
     wrappedRender.__raw=originalRender;
     window.render=wrappedRender;
+  }
+
+  if(repairedAtBoot && typeof window.render==='function'){
+    try{ window.__sarinaForceRender=true; window.render(); }catch(e){}
   }
 
   function patchMerge(){
