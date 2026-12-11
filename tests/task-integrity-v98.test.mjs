@@ -68,7 +68,7 @@ test('merge output is normalized before it can be applied', () => {
   };
   // Re-run the installed merger hook by loading the script against this core.
   const handlers = app.handlers;
-  const sourceAgain = source.replace('if(window.__taskIntegrity98Installed) return;','window.__taskIntegrity98Installed=false;');
+  const sourceAgain = source.replace('if(window.__taskIntegrity99Installed) return;','window.__taskIntegrity98Installed=false;');
   const context = {
     window: app.window,
     document: {addEventListener(name,fn,capture){handlers.push({name,fn,capture});}},
