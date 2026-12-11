@@ -56,7 +56,7 @@
   function spent(){
     return (S.claims||[]).reduce(function(sum,c){ return sum+val(c&&c.c); },0);
   }
-  function available(){ return lifetime()-spent(); }
+  function available(){ return Math.max(0, lifetime()-spent()); }
 
   function patchStats(){
     if(typeof dayStats!=='function'||dayStats.__ledger97) return;
