@@ -1,7 +1,7 @@
 function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
 function clock(x){
  if(!x||typeof x!=='object')return 0;
- return Number(x.updatedAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
+ return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
 }
 function compare(a,b){
  const aa=clock(a),bb=clock(b);
@@ -89,20 +89,29 @@ export function mergeDays(left,right){
  }
  return out;
 }
-function mergeHealth(newer,older){
- const arr=mergeById(older||[],newer||[]);
- const byId=new Map(arr.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
- for(const it of [...(older||[]),...(newer||[])]){
-  if(!it||it.id==null)continue;
-  const prev=byId.get(String(it.id))||{};
-  const merged=Object.assign({},prev,it);
-  const pa=Number(prev.lastDateAt||0),ia=Number(it.lastDateAt||0);
-  if(ia>pa){merged.lastDate=it.lastDate||'';merged.lastDateAt=ia;}
-  else if(pa>ia){merged.lastDate=prev.lastDate||'';merged.lastDateAt=pa;}
-  byId.set(String(it.id),merged);
+export function mergeHealthItems(left,right,tombstones={}){
+ left=Array.isArray(left)?left:[];
+ right=Array.isArray(right)?right:[];
+ const ids=new Set([...left,...right].filter(x=>x&&x.id!=null).map(x=>String(x.id)));
+ const out=[];
+ for(const id of ids){
+  const a=left.find(x=>x&&String(x.id)===id);
+  const b=right.find(x=>x&&String(x.id)===id);
+  const winner=!a?b:(!b?a:(compare(b,a)>=0?b:a));
+  const merged=Object.assign({},clone(winner||{}));
+  const ta=Number(a&&a.lastDateAt)||0,tb=Number(b&&b.lastDateAt)||0;
+  const dateSource=!a?b:(!b?a:(tb>ta?b:(ta>tb?a:(compare(b,a)>=0?b:a))));
+  if(dateSource&&(dateSource.lastDateAt!=null||Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))){
+   merged.lastDate=dateSource.lastDate||'';
+   if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
+  }
+  merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
+  const tomb=(tombstones.healthItems||{})[id];
+  if(!tomb||compare(tomb,merged)<0)out.push(merged);
  }
- return Array.from(byId.values());
+ return out;
 }
+
 export function mergeFamily(current,incoming){
  current=current||{};incoming=incoming||{};
  const ca=Number(current._updatedAt||0),ia=Number(incoming._updatedAt||Date.now());
@@ -140,7 +149,7 @@ export function mergeFamily(current,incoming){
   parentPin:newer.parentPin||older.parentPin||'1234',
   posBehaviors:mergeArray(current.posBehaviors,incoming.posBehaviors,tombs,'posBehaviors'),
   negBehaviors:mergeArray(current.negBehaviors,incoming.negBehaviors,tombs,'negBehaviors'),
-  healthItems:mergeHealth(newer.healthItems||[],older.healthItems||[]),
+  healthItems:mergeHealthItems(current.healthItems||[],incoming.healthItems||[],tombs),
   pendingChanges:mergePending(current.pendingChanges,incoming.pendingChanges),
   bonusLog:mergeById(current.bonusLog,incoming.bonusLog),
   bonusByDay:mergeMap(older.bonusByDay,newer.bonusByDay),
