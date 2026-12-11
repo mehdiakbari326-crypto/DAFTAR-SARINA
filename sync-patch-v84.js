@@ -150,6 +150,23 @@
     }catch(e){}
   }
 
+  function rebaseDirtyTaskEdits(remoteDays, localDays){
+    Object.keys(localDays||{}).forEach(function(dayKey){
+      var localDay=localDays[dayKey]||{}, remoteDay=(remoteDays||{})[dayKey]||{};
+      var localTasks=localDay.tasks||{}, remoteTasks=remoteDay.tasks||{};
+      Object.keys(localTasks).forEach(function(id){
+        var item=localTasks[id];
+        if(!item||typeof item!=='object'||!item._localDirty) return;
+        var remote=remoteTasks[id]||{};
+        var remoteClock=Number(remote.updatedAt)||0;
+        var localClock=Number(item.updatedAt)||0;
+        item.updatedAt=Math.max(Date.now(),remoteClock+1,localClock+1);
+        item.eventId='srv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+        item._localDirty=false;
+      });
+    });
+  }
+
   function hardPush(){
     if(writing||typeof S==='undefined') return Promise.resolve(false);
     var url=cloudUrl();
@@ -173,6 +190,7 @@
         payload.bonusByDay=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusByDay||{},payload.bonusByDay||{}):Object.assign({},remote.bonusByDay||{},payload.bonusByDay||{});
         payload.bonusMeta=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusMeta||{},payload.bonusMeta||{}):Object.assign({},remote.bonusMeta||{},payload.bonusMeta||{});
         payload.play=Object.assign({},remote.play||{},payload.play||{});
+        rebaseDirtyTaskEdits(remote.days||{}, payload.days||{});
         payload.days=mergeDays(remote.days||{}, payload.days||{});
         var bp=buildBonusPayload(remote);
         payload.bonusByDay=bp.bb;
