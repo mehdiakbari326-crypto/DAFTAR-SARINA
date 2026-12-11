@@ -105,7 +105,7 @@ jobs:
                   n = src[p+1] if p+1 < len(src) else ''
                   if state == 'string':
                       if escaped: escaped = False
-                      elif c == '\\\\': escaped = True
+                      elif c == '\\': escaped = True
                       elif c == quote: state = 'code'
                       p += 1
                       continue
