@@ -37,6 +37,8 @@
     if(isNaN(w)||w<=0||w>200)return false;
     var d=JSON.parse(JSON.stringify(getDay(k)));
     d.weight=w;
+    d.weightAt=Math.max(Date.now(),(Number(d.weightAt)||0)+1);
+    d.weightEventId='weight-'+d.weightAt.toString(36)+'-'+Math.random().toString(36).slice(2,8);
     S.days[k]=d;
     saveProfile();
     return true;
