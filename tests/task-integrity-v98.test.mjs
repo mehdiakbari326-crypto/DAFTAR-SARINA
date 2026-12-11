@@ -79,3 +79,15 @@ test('merge output is normalized before it can be applied', () => {
   const merged = app.window.__sarinaCoreSync.mergeDocuments({}, {});
   assert.equal(new Set(merged.tasks.map(x => x.id)).size, 2);
 });
+
+test('duplicate task IDs split their existing daily state into independent records', () => {
+  const app = boot([{id:'same',title:'اول'},{id:'same',title:'دوم'}]);
+  app.S.days['2026-12-11'] = {tasks:{same:{t:'انجام تکالیف',s:'done',updatedAt:10}},notes:[]};
+  app.window.__taskIntegrity99.normalizeTasks();
+  const [first,second] = app.S.tasks;
+  assert.notEqual(first.id, second.id);
+  assert.equal(app.S.days['2026-12-11'].tasks[first.id].s, 'done');
+  assert.equal(app.S.days['2026-12-11'].tasks[second.id].s, 'done');
+  app.S.days['2026-12-11'].tasks[second.id].s = 'missed';
+  assert.equal(app.S.days['2026-12-11'].tasks[first.id].s, 'done');
+});
