@@ -4,7 +4,7 @@
   function clone(v){return v==null?v:JSON.parse(JSON.stringify(v));}
   function clock(x){
     if(!x||typeof x!=='object')return 0;
-    return Number(x.updatedAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
+    return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
   }
   function compare(a,b){
     var ca=clock(a),cb=clock(b);
@@ -86,6 +86,33 @@
       return !tomb||compare(tomb,x)<0;
     });
   }
+  function mergeHealthItems(left,right,tombstones){
+    left=Array.isArray(left)?left:[];
+    right=Array.isArray(right)?right:[];
+    var ids=Object.create(null),order=[];
+    left.concat(right).forEach(function(x){
+      if(!x||x.id==null)return;
+      var id=String(x.id);
+      if(!ids[id]){ids[id]=1;order.push(id);}
+    });
+    var out=[];
+    order.forEach(function(id){
+      var a=left.find(function(x){return x&&String(x.id)===id;});
+      var b=right.find(function(x){return x&&String(x.id)===id;});
+      var winner=!a?b:(!b?a:(compare(b,a)>=0?b:a));
+      var merged=Object.assign({},clone(winner||{}));
+      var ta=Number(a&&a.lastDateAt)||0,tb=Number(b&&b.lastDateAt)||0;
+      var dateSource=!a?b:(!b?a:(tb>ta?b:(ta>tb?a:(compare(b,a)>=0?b:a))));
+      if(dateSource && (dateSource.lastDateAt!=null || Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))){
+        merged.lastDate=dateSource.lastDate||'';
+        if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
+      }
+      merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
+      var tomb=((tombstones||{}).healthItems||{})[id];
+      if(!tomb||compare(tomb,merged)<0)out.push(merged);
+    });
+    return out;
+  }
   function mergeDays(left,right){
     var out={},keys=Object.create(null);
     Object.keys(left||{}).forEach(function(k){keys[k]=1;});
@@ -120,7 +147,7 @@
     });
     return out;
   }
-  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays};
+  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.SarinaV5Merge=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
