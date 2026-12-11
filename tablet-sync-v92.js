@@ -40,7 +40,7 @@
     if(remote.goal!=null) S.goal = remote.goal;
     if(Array.isArray(remote.posBehaviors)) S.posBehaviors = mergeArray(S.posBehaviors,remote.posBehaviors,'posBehaviors');
     if(Array.isArray(remote.negBehaviors)) S.negBehaviors = mergeArray(S.negBehaviors,remote.negBehaviors,'negBehaviors');
-    if(Array.isArray(remote.healthItems)) S.healthItems = mergeArray(S.healthItems,remote.healthItems,'healthItems');
+    if(Array.isArray(remote.healthItems)) S.healthItems = window.SarinaV5Merge&&window.SarinaV5Merge.mergeHealthItems ? window.SarinaV5Merge.mergeHealthItems(remote.healthItems,S.healthItems,S._v5Tombstones) : mergeArray(S.healthItems,remote.healthItems,'healthItems');
     if(Array.isArray(remote.pendingChanges)) S.pendingChanges = (window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges,S.pendingChanges||[]) : mergeArray(S.pendingChanges,remote.pendingChanges));
     if(remote.play) S.play = Object.assign({},remote.play,S.play||{});
     if(Array.isArray(remote.parentTasks)) S.parentTasks = window.SarinaV5Merge ? window.SarinaV5Merge.mergeById(remote.parentTasks,S.parentTasks||[]) : mergeArray(S.parentTasks,remote.parentTasks);
