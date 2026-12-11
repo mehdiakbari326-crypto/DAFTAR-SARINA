@@ -39,37 +39,7 @@
     });
   }
 
-  // Override dayStats so score() includes behavior task outcomes
-  var _dayStats = typeof dayStats==='function' ? dayStats : null;
-  dayStats = function(k){
-    var base = _dayStats ? _dayStats(k) : {done:0,missed:0,pos:0,neg:0};
-    try{
-      var d=getDay(k);
-      var beh=d.behaviors||{};
-      var posDone=0, posMiss=0, negDone=0, negMiss=0;
-      (typeof getPosBehaviors==='function'?getPosBehaviors():[]).forEach(function(title){
-        var s=beh[behKey('pos',title)];
-        if(s==='done') posDone++;
-        if(s==='missed') posMiss++;
-      });
-      (typeof getNegBehaviors==='function'?getNegBehaviors():[]).forEach(function(title){
-        var s=beh[behKey('neg',title)];
-        if(s==='done') negDone++;
-        if(s==='missed') negMiss++;
-      });
-      // freeform notes still count
-      var notePos=(d.notes||[]).filter(function(n){return n.type==='pos'}).length;
-      var noteNeg=(d.notes||[]).filter(function(n){return n.type==='neg'}).length;
-      // Map into pos/neg used by score():
-      // pos contributes + : posDone + negMiss + notes
-      // neg contributes - : posMiss + negDone + notes
-      base.pos = posDone + negMiss + notePos;
-      base.neg = posMiss + negDone + noteNeg;
-      base.behPosDone=posDone; base.behPosMiss=posMiss;
-      base.behNegDone=negDone; base.behNegMiss=negMiss;
-    }catch(e){}
-    return base;
-  };
+    // Scoring is centralized in fix-v28.js; do not count behaviors and notes twice.
 
   function behCard(kind, title, status){
     var isPos = kind==='pos';
