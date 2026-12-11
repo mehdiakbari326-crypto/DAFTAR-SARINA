@@ -96,7 +96,7 @@
     if(r.parentPin) S.parentPin=r.parentPin;
     if(Array.isArray(r.posBehaviors)) S.posBehaviors=mergeArray(r.posBehaviors,S.posBehaviors,S._v5Tombstones,'posBehaviors');
     if(Array.isArray(r.negBehaviors)) S.negBehaviors=mergeArray(r.negBehaviors,S.negBehaviors,S._v5Tombstones,'negBehaviors');
-    if(Array.isArray(r.healthItems)) S.healthItems=mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
+    if(Array.isArray(r.healthItems)) S.healthItems=window.SarinaV5Merge&&window.SarinaV5Merge.mergeHealthItems?window.SarinaV5Merge.mergeHealthItems(r.healthItems,S.healthItems,S._v5Tombstones):mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
     if(Array.isArray(r.pendingChanges)) S.pendingChanges=mergePending(r.pendingChanges,S.pendingChanges||[]);
     if(r.play&&typeof r.play==='object') S.play=clone(r.play);
     S.bonusMeta=S.bonusMeta||{};
@@ -183,7 +183,7 @@
         payload.claims=mergeArray(remote.claims,payload.claims,payload._v5Tombstones,'claims');
         payload.posBehaviors=mergeArray(remote.posBehaviors,payload.posBehaviors,payload._v5Tombstones,'posBehaviors');
         payload.negBehaviors=mergeArray(remote.negBehaviors,payload.negBehaviors,payload._v5Tombstones,'negBehaviors');
-        payload.healthItems=mergeArray(remote.healthItems,payload.healthItems,payload._v5Tombstones,'healthItems');
+        payload.healthItems=window.SarinaV5Merge&&window.SarinaV5Merge.mergeHealthItems?window.SarinaV5Merge.mergeHealthItems(remote.healthItems,payload.healthItems,payload._v5Tombstones):mergeArray(remote.healthItems,payload.healthItems,payload._v5Tombstones,'healthItems');
         payload.parentTasks=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.parentTasks||[],payload.parentTasks||[]):payload.parentTasks;
         payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
         payload.bonusLog=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.bonusLog||[],payload.bonusLog||[]):payload.bonusLog;
