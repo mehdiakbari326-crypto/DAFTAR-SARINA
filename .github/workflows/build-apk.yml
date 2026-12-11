@@ -12,6 +12,7 @@ on:
       - master
       - sync-audit/cloudflare-preserve
       - fix/delayed-render-weather-sync
+      - fix/health-sync-complete-5-14
 
 jobs:
   build:
@@ -43,8 +44,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2418
-          NAME="5.10"
+          CODE=2422
+          NAME="5.14"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
