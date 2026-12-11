@@ -143,12 +143,22 @@
     var item=S.pendingChanges.find(function(p){return p && p.id===id;});
     if(!item) return;
     applyItem(item);
+    var approvedStones=[];
+    S.pendingChanges.forEach(function(p){
+      if(!p)return;
+      if(p.id===id || logicalKey(p)===logicalKey(item)){
+        approvedStones.push({
+          id:p.id,type:p.type,payload:p.payload||{},
+          status:'approved',ts:Date.now(),tombstone:1
+        });
+      }
+    });
     S.pendingChanges=S.pendingChanges.filter(function(p){
       if(!p) return false;
       if(p.id===id) return false;
       if(logicalKey(p)===logicalKey(item)) return false;
       return true;
-    });
+    }).concat(approvedStones);
     S.pendingChanges=normalizePending(S.pendingChanges);
     forcePush();
     try{ if(typeof showToast==='function') showToast('\u062a\u0623\u06cc\u06cc\u062f \u0634\u062f \u2705'); }catch(e){}
