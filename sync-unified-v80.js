@@ -27,6 +27,7 @@
   }
 
   function silentPull(){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     if(isTyping()) return Promise.resolve(false);
     var a=api();
     if(!a) return Promise.resolve(false);

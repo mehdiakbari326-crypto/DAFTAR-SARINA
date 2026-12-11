@@ -11,10 +11,11 @@
       if(typeof a.pullSilent!=='function') return false;
       var origS=a.pullSilent.bind(a);
       a.pullSilent=function(){
+        if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
         try{
           var url=null;
           try{
-            url=(localStorage.getItem('daftar-cloud-api')||'https://sarina-kv.mehdiakbari326.workers.dev').replace(/\/$/,'')+'/family/sarina';
+            url=(localStorage.getItem('daftar-cloud-api')||'https://sarina-daftar-v9.mehdiakbari326.workers.dev').replace(/\/$/,'')+'/family/sarina';
           }catch(e){}
           if(!url) return origS();
           var y=yNow();

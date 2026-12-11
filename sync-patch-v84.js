@@ -3,7 +3,7 @@
   if(window.__syncPatch84) return;
   window.__syncPatch84=true;
 
-  var DEFAULT_CLOUD='https://sarina-kv.mehdiakbari326.workers.dev';
+  var DEFAULT_CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev';
   var CFG_KEY='daftar-cloud-api';
   var writing=false, dirty=false, pushTimer=null;
 
@@ -27,41 +27,36 @@
     return b!=null?b:a;
   }
   function mergeDays(a,b){
+    if(window.SarinaV5Merge && typeof window.SarinaV5Merge.mergeDays==='function'){
+      return window.SarinaV5Merge.mergeDays(a||{},b||{});
+    }
     var out={}, keys={};
     Object.keys(a||{}).forEach(function(k){keys[k]=1;});
     Object.keys(b||{}).forEach(function(k){keys[k]=1;});
     Object.keys(keys).forEach(function(k){
-      var da=(a&&a[k])||{}, db=(b&&b[k])||{};
-      var tids={};
-      Object.keys(da.tasks||{}).forEach(function(id){tids[id]=1;});
-      Object.keys(db.tasks||{}).forEach(function(id){tids[id]=1;});
-      var tasks={};
-      Object.keys(tids).forEach(function(id){
-        tasks[id]=mergeStatus((da.tasks||{})[id],(db.tasks||{})[id]);
-      });
-      var seen={}, notes=[];
-      ((da.notes)||[]).concat((db.notes)||[]).forEach(function(n){
-        var id=n&&n.id; if(id&&seen[id]) return; if(id) seen[id]=1; notes.push(n);
-      });
-      var weight=db.weight!=null?db.weight:da.weight;
-      var bids={};
-      Object.keys(da.behaviors||{}).forEach(function(id){bids[id]=1;});
-      Object.keys(db.behaviors||{}).forEach(function(id){bids[id]=1;});
-      var behaviors={};
-      Object.keys(bids).forEach(function(id){
-        behaviors[id]=mergeStatus((da.behaviors||{})[id],(db.behaviors||{})[id]);
-      });
-      var bonus=null;
-      if(db.bonus!=null&&db.bonus!=='') bonus=Number(db.bonus)||0;
-      else if(da.bonus!=null&&da.bonus!=='') bonus=Number(da.bonus)||0;
-      out[k]={tasks:tasks,notes:notes};
-      if(weight!=null) out[k].weight=weight;
-      if(Object.keys(behaviors).length) out[k].behaviors=behaviors;
-      if(bonus!=null) out[k].bonus=bonus;
+      var da=(a&&a[k])||{}, db=(b&&b[k])||{}, d={};
+      Object.keys(da).forEach(function(p){d[p]=clone(da[p]);});
+      Object.keys(db).forEach(function(p){if(d[p]==null)d[p]=clone(db[p]);});
+      d.tasks=Object.assign({},da.tasks||{},db.tasks||{});
+      d.behaviors=Object.assign({},da.behaviors||{},db.behaviors||{});
+      d.notes=(da.notes||[]).concat(db.notes||[]);
+      out[k]=d;
     });
     return out;
   }
 
+  function mergeArray(remote,local,tombs,collection){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeArray(remote||[],local||[],tombs||{},collection);
+    return (local&&local.length?local:remote)||[];
+  }
+  function mergePending(remote,local){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergePending(remote||[],local||[]);
+    return (remote||[]).concat(local||[]);
+  }
+  function mergeTombstones(remote,local){
+    if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeTombstones(remote||{},local||{});
+    return Object.assign({},remote||{},local||{});
+  }
   function buildBonusPayload(remote){
     var bb={}, meta={};
     var rm=(remote&&remote.bonusMeta)||{}, lm=(S&&S.bonusMeta)||{};
@@ -92,14 +87,17 @@
     if(!r.tasks&&!r.days) return false;
     var mergedDays=mergeDays(r.days||{}, (S&&S.days)||{});
     S.days=mergedDays;
-    if(Array.isArray(r.tasks)) S.tasks=clone(r.tasks);
-    if(Array.isArray(r.rewards)) S.rewards=clone(r.rewards);
-    if(Array.isArray(r.claims)) S.claims=clone(r.claims);
+    S._v5Tombstones=mergeTombstones(r._v5Tombstones,S._v5Tombstones||{});
+    if(Array.isArray(r.tasks)) S.tasks=mergeArray(r.tasks,S.tasks,S._v5Tombstones,'tasks');
+    if(Array.isArray(r.rewards)) S.rewards=mergeArray(r.rewards,S.rewards,S._v5Tombstones,'rewards');
+    if(Array.isArray(r.claims)) S.claims=mergeArray(r.claims,S.claims,S._v5Tombstones,'claims');
     if(r.goal!=null) S.goal=r.goal;
-    if(Array.isArray(r.posBehaviors)) S.posBehaviors=clone(r.posBehaviors);
-    if(Array.isArray(r.negBehaviors)) S.negBehaviors=clone(r.negBehaviors);
-    if(Array.isArray(r.healthItems)) S.healthItems=clone(r.healthItems);
-    if(Array.isArray(r.pendingChanges)) S.pendingChanges=clone(r.pendingChanges);
+    if(Array.isArray(r.parentTasks)) S.parentTasks=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(r.parentTasks,S.parentTasks||[]):clone(r.parentTasks);
+    if(r.parentPin) S.parentPin=r.parentPin;
+    if(Array.isArray(r.posBehaviors)) S.posBehaviors=mergeArray(r.posBehaviors,S.posBehaviors,S._v5Tombstones,'posBehaviors');
+    if(Array.isArray(r.negBehaviors)) S.negBehaviors=mergeArray(r.negBehaviors,S.negBehaviors,S._v5Tombstones,'negBehaviors');
+    if(Array.isArray(r.healthItems)) S.healthItems=mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
+    if(Array.isArray(r.pendingChanges)) S.pendingChanges=mergePending(r.pendingChanges,S.pendingChanges||[]);
     if(r.play&&typeof r.play==='object') S.play=clone(r.play);
     S.bonusMeta=S.bonusMeta||{};
     S.bonusByDay=S.bonusByDay||{};
@@ -132,7 +130,7 @@
       name:S.name, tasks:clone(S.tasks||[]), days:clone(S.days||{}),
       rewards:clone(S.rewards||[]), claims:clone(S.claims||[]),
       goal:S.goal!=null?S.goal:15,
-      parentTasks:clone(S.parentTasks||[]), parentPin:S.parentPin||'1234',
+      parentTasks:clone(S.parentTasks||[]), parentPin:S.parentPin||'1234', _v5Tombstones:clone(S._v5Tombstones||{}),
       posBehaviors:clone(S.posBehaviors||[]), negBehaviors:clone(S.negBehaviors||[]),
       streak:S.streak||0, lastActive:S.lastActive||'',
       pendingChanges:clone(S.pendingChanges||[]),
@@ -162,15 +160,24 @@
         setDot(true);
         remote=remote||{};
         var payload=sharedPayload();
+        payload._v5Tombstones=mergeTombstones(remote._v5Tombstones,payload._v5Tombstones);
+        payload.tasks=mergeArray(remote.tasks,payload.tasks,payload._v5Tombstones,'tasks');
+        payload.rewards=mergeArray(remote.rewards,payload.rewards,payload._v5Tombstones,'rewards');
+        payload.claims=mergeArray(remote.claims,payload.claims,payload._v5Tombstones,'claims');
+        payload.posBehaviors=mergeArray(remote.posBehaviors,payload.posBehaviors,payload._v5Tombstones,'posBehaviors');
+        payload.negBehaviors=mergeArray(remote.negBehaviors,payload.negBehaviors,payload._v5Tombstones,'negBehaviors');
+        payload.healthItems=mergeArray(remote.healthItems,payload.healthItems,payload._v5Tombstones,'healthItems');
+        payload.parentTasks=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.parentTasks||[],payload.parentTasks||[]):payload.parentTasks;
+        payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
+        payload.bonusLog=window.SarinaV5Merge?window.SarinaV5Merge.mergeById(remote.bonusLog||[],payload.bonusLog||[]):payload.bonusLog;
+        payload.bonusByDay=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusByDay||{},payload.bonusByDay||{}):Object.assign({},remote.bonusByDay||{},payload.bonusByDay||{});
+        payload.bonusMeta=window.SarinaV5Merge?window.SarinaV5Merge.mergeMap(remote.bonusMeta||{},payload.bonusMeta||{}):Object.assign({},remote.bonusMeta||{},payload.bonusMeta||{});
+        payload.play=Object.assign({},remote.play||{},payload.play||{});
         payload.days=mergeDays(remote.days||{}, payload.days||{});
         var bp=buildBonusPayload(remote);
         payload.bonusByDay=bp.bb;
         payload.bonusMeta=bp.meta;
-        try{
-          var map={};
-          (remote.pendingChanges||[]).concat(payload.pendingChanges||[]).forEach(function(p){ if(p&&p.id) map[p.id]=p; });
-          payload.pendingChanges=Object.keys(map).map(function(k){return map[k];});
-        }catch(e){}
+        payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
         payload._updatedAt=Date.now();
         return fetch(url,{
           method:'PUT',
