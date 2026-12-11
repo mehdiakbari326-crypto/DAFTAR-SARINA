@@ -123,7 +123,13 @@
       try{
         var items=S.healthItems||[];
         var it=items.find(function(x){return x.id===p.id || x.title===p.title;});
-        if(it){ it.lastDate=p.date||(typeof todayKey==='function'?todayKey():''); }
+        if(it){
+          var healthStamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
+          it.lastDate=p.date||(typeof todayKey==='function'?todayKey():'');
+          it.lastDateAt=healthStamp;
+          it.updatedAt=healthStamp;
+          it.eventId='health-'+healthStamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
+        }
       }catch(e){}
     }else if(item.type==='suggest-reward'){
       S.rewards=S.rewards||[];
