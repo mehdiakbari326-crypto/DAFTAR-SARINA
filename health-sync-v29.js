@@ -10,6 +10,13 @@
       return (S&&S.healthItems)||[];
     }catch(e){ return []; }
   }
+  function stampHealthItem(it){
+    if(!it)return;
+    var stamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
+    it.updatedAt=stamp;
+    it.eventId='health-'+stamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
+  }
+
   function forceSave(){
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     try{
@@ -110,6 +117,12 @@
        a==='edit-health-date' || a==='clear-health-date' || a==='log-health' ||
        a==='pick-emoji'){
       setTimeout(function(){
+        try{
+          var list=items(), id=t.getAttribute('data-id'), changed=null;
+          if(a==='edit-health' && id) changed=list.find(function(x){return x&&x.id===id;});
+          if(a==='chip-health' && list.length) changed=list[list.length-1];
+          if(changed) stampHealthItem(changed);
+        }catch(err){}
         forceSave();
         try{ if(typeof render==='function') render(); }catch(err){}
       }, 120);
@@ -135,6 +148,7 @@
           if(last && last.title && /شکلات|chocolate/i.test(last.title) && (!last.emoji||last.emoji==='🍔'||last.emoji==='🍱')){
             last.emoji='🍫';
           }
+          if(last) stampHealthItem(last);
         }
       }catch(err){}
       forceSave();
