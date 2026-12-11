@@ -316,7 +316,7 @@
       var avail=typeof availablePoints==='function'?availablePoints():0;
       if(avail<rew.c){ try{showToast('ستاره کافی نیست');}catch(err){} return; }
       S.claims=S.claims||[];
-      S.claims.push({id:rew.id,t:rew.t,c:rew.c,k:typeof todayKey==='function'?todayKey():''});
+      S.claims.push({id:uid(),rewardId:rew.id,t:rew.t,c:rew.c,k:typeof todayKey==='function'?todayKey():''});
       try{ if(typeof saveProfile==='function') saveProfile(); }catch(err){}
       try{ if(typeof lsSave==='function') lsSave(); }catch(err){}
       rewardParty(rew.t);
