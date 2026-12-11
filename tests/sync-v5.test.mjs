@@ -231,3 +231,36 @@ test('approved health request stamps the item and leaves a terminal approval mar
  assert.ok(state.healthItems[0].updatedAt>0);
  assert.equal(state.pendingChanges.some(p=>p.status==='approved'&&p.tombstone===1),true);
 });
+
+
+test('parent direct health log stamps the consumption date for synchronization',()=>{
+ const item={id:'icecream',lastDate:'2026-12-10',lastDateAt:10,updatedAt:10};
+ const state={healthItems:[item]};
+ const ctx={
+  window:{__sarinaSync:{push(){return Promise.resolve(true);}}},
+  S:state,isParent:true,deviceRole:'parent',
+  document:{addEventListener(){}},Date,Math,JSON,Object,Array,Promise,
+  logHealth(id){state.healthItems[0].lastDate='2026-12-12';},
+  lsSave(){},console:{log(){}}
+ };
+ vm.runInNewContext(readFileSync(new URL('../health-date-sync-v34.js',import.meta.url),'utf8'),ctx);
+ ctx.logHealth('icecream');
+ assert.equal(item.lastDate,'2026-12-12');
+ assert.ok(item.lastDateAt>10);
+ assert.ok(item.updatedAt>10);
+});
+
+test('child health request does not falsely timestamp its stale local consumption date',()=>{
+ const item={id:'icecream',lastDate:'2026-12-10',lastDateAt:10,updatedAt:10};
+ const state={healthItems:[item]};
+ const ctx={
+  window:{},S:state,isParent:false,deviceRole:'child',
+  document:{addEventListener(){}},Date,Math,JSON,Object,Array,Promise,
+  logHealth(){},console:{log(){}}
+ };
+ vm.runInNewContext(readFileSync(new URL('../health-date-sync-v34.js',import.meta.url),'utf8'),ctx);
+ ctx.logHealth('icecream');
+ assert.equal(item.lastDate,'2026-12-10');
+ assert.equal(item.lastDateAt,10);
+ assert.equal(item.updatedAt,10);
+});
