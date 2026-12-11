@@ -168,6 +168,7 @@ jobs:
           node --check www/sync-core-v81.js
           node --check www/task-integrity-v98.js
           node --test tests/task-integrity-v98.test.mjs
+          node --test tests/task-click-v99.test.mjs
           node --test tests/score-ledger-v97.test.mjs
           node --check www/sync-v5-merge.js
           node --check www/sync-v5-adapter.js
