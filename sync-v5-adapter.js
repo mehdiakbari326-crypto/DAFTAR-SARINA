@@ -14,39 +14,55 @@
  function clone(v){try{return JSON.parse(JSON.stringify(v||{}));}catch(e){return {};}}
  function eventId(){return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
  var original=mutDay;
+ function cloneDay(v){try{return JSON.parse(JSON.stringify(v||{}));}catch(e){return {};}}
  mutDay=function(key,fn){
-   var before=clone((S.days||{})[key]||{});
-   var result=original.apply(this,arguments);
-   try{
-     var day=(S.days||{})[key];
-     if(!day)return result;
-     var now=Date.now(),eid=eventId();
-     day.tasks=day.tasks||{};
-     day.taskTombstones=Array.isArray(day.taskTombstones)?day.taskTombstones:[];
-     var oldTasks=before.tasks||{},newTasks=day.tasks||{};
-     Object.keys(newTasks).forEach(function(id){
-       if(JSON.stringify(oldTasks[id])!==JSON.stringify(newTasks[id])&&newTasks[id]&&typeof newTasks[id]==='object'){
-         newTasks[id].updatedAt=now;newTasks[id].eventId=eid;
-       }
-     });
-     Object.keys(oldTasks).forEach(function(id){
-       if(!Object.prototype.hasOwnProperty.call(newTasks,id)){
-         day.taskTombstones.push({id:id,_deleted:true,updatedAt:now,eventId:eid});
-       }
-     });
-     var oldNotes=Array.isArray(before.notes)?before.notes:[];
-     var newNotes=Array.isArray(day.notes)?day.notes:[];
-     var newKeys=Object.create(null);
-     newNotes.forEach(function(n){newKeys[M.keyOf(n)]=1;});
-     day.noteTombstones=Array.isArray(day.noteTombstones)?day.noteTombstones:[];
-     oldNotes.forEach(function(n){
-       var k=M.keyOf(n);
-       if(!newKeys[k])day.noteTombstones.push({id:n&&n.id!=null?String(n.id):undefined,_key:k,_deleted:true,updatedAt:now,eventId:eid});
-     });
-     day.taskTombstones=M.mergeById(before.taskTombstones,day.taskTombstones);
-     day.noteTombstones=M.mergeById(before.noteTombstones,day.noteTombstones);
-   }catch(e){console.warn('v5 metadata adapter',e);}
-   return result;
+   key=String(key||'');
+   var before=cloneDay((S.days||{})[key]||{});
+   var day=cloneDay(typeof getDay==='function'?getDay(key):((S.days||{})[key]||{tasks:{},notes:[]}));
+   day.tasks=day.tasks||{};
+   day.notes=day.notes||[];
+   if(typeof fn==='function') fn(day);
+
+   // A single monotonic edit stamp is attached before saveProfile can queue a push.
+   var now=Date.now(), maxClock=0;
+   Object.keys(before.tasks||{}).forEach(function(id){
+     var x=before.tasks[id]; if(x&&typeof x==='object') maxClock=Math.max(maxClock,Number(x.updatedAt)||0);
+   });
+   Object.keys(day.tasks||{}).forEach(function(id){
+     var old=before.tasks&&before.tasks[id], cur=day.tasks[id];
+     if(JSON.stringify(old)!==JSON.stringify(cur) && cur&&typeof cur==='object'){
+       cur.updatedAt=Math.max(now,maxClock+1);
+       cur.eventId=eventId();
+       cur._localDirty=true;
+       maxClock=cur.updatedAt;
+     }
+   });
+
+   day.taskTombstones=Array.isArray(day.taskTombstones)?day.taskTombstones:[];
+   Object.keys(before.tasks||{}).forEach(function(id){
+     if(!Object.prototype.hasOwnProperty.call(day.tasks,id)){
+       day.taskTombstones.push({id:id,_deleted:true,updatedAt:Math.max(now,maxClock+1),eventId:eventId()});
+     }
+   });
+   day.taskTombstones=M.mergeById(before.taskTombstones,day.taskTombstones);
+
+   var oldNotes=Array.isArray(before.notes)?before.notes:[];
+   var newNotes=Array.isArray(day.notes)?day.notes:[];
+   var newKeys=Object.create(null);
+   newNotes.forEach(function(n){newKeys[M.keyOf(n)]=1;});
+   day.noteTombstones=Array.isArray(day.noteTombstones)?day.noteTombstones:[];
+   oldNotes.forEach(function(n){
+     var k=M.keyOf(n);
+     if(!newKeys[k]) day.noteTombstones.push({id:n&&n.id!=null?String(n.id):undefined,_key:k,_deleted:true,updatedAt:Math.max(now,maxClock+1),eventId:eventId()});
+   });
+   day.noteTombstones=M.mergeById(before.noteTombstones,day.noteTombstones);
+
+   S.days=S.days||{};
+   S.days[key]=day;
+   try{ if(typeof updateStreak==='function') updateStreak(); }catch(e){}
+   try{ if(typeof saveProfile==='function') saveProfile(); else if(typeof lsSave==='function') lsSave(); }catch(e){}
+   try{ if(typeof render==='function') render(); }catch(e){}
+   return day;
  };
  document.addEventListener('click',function(e){
    var el=e.target&&e.target.closest&&e.target.closest('[data-act]');
