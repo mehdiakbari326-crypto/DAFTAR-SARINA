@@ -11,6 +11,7 @@ on:
       - main
       - master
       - sync-audit/cloudflare-preserve
+      - fix/delayed-render-weather-sync
 
 jobs:
   build:
