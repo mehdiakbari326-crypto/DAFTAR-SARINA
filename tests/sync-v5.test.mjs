@@ -157,3 +157,10 @@ test('a local task edit can be rebased above a remote device clock',()=>{
  assert.match(source,/rebaseDirtyTaskEdits\(remote\.days\|\|\{\}, payload\.days\|\|\{\}\)/);
  assert.match(source,/remoteClock\+1/);
 });
+
+test('legacy v81 writer is disabled whenever v5 sync owns writes',()=>{
+ const source=readFileSync(new URL('../sync-core-v81.js',import.meta.url),'utf8');
+ assert.match(source,/function corePush\(\)\s*\{\s*if\(window\.__SARINA_V5_SYNC_OWNER\) return Promise\.resolve\(false\)/);
+ assert.match(source,/function schedulePush\(\)\s*\{\s*if\(window\.__SARINA_V5_SYNC_OWNER\) return/);
+ assert.match(source,/function patchLegacy\(\)\s*\{\s*if\(window\.__SARINA_V5_SYNC_OWNER\) return false/);
+});
