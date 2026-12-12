@@ -273,6 +273,30 @@ jobs:
           cp "$OUT" "dist/daftar-sarina-v${APP_VERSION}.apk"
           ls -la dist/
 
+      - name: Android emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="android/app/build/outputs/apk/debug/daftar-sarina-v5.15.apk"
+            test -s "$APK"
+            adb install -r "$APK"
+            adb shell am force-stop com.daftar.roozane || true
+            adb shell monkey -p com.daftar.roozane -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell pidof com.daftar.roozane
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.daftar.roozane"
+            if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane" | grep -q .; then
+              echo "Fatal Android runtime error detected"
+              adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"
+              exit 1
+            fi
+            echo "Android emulator install/launch smoke test passed"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
