@@ -250,10 +250,12 @@ jobs:
 
       - name: App icon
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install pillow
-          python3 -c "from PIL import Image, ImageDraw; print('Pillow import OK')"
-          python3 make_icons.py android/app/src/main/res
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install pillow
+          python -c "from PIL import Image, ImageDraw; print('Pillow import OK')"
+          python make_icons.py android/app/src/main/res
 
       - name: Sync web files
         run: npx cap sync android
