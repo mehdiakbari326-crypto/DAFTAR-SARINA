@@ -14,8 +14,8 @@
   function valid(id){return ids.indexOf(id)>=0?id:'unicorn';}
   function childMode(){
     try{
-      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
       if(typeof isParent!=='undefined' && isParent) return false;
+      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
       return localStorage.getItem('daftar-device-role-v2')==='child';
     }catch(e){return false;}
   }
