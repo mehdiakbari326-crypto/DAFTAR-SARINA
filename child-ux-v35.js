@@ -11,8 +11,8 @@
 
   function isChild(){
     try{
-      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
       if(typeof isParent!=='undefined' && isParent) return false;
+      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
       var r=localStorage.getItem('daftar-device-role-v2')||'';
       return r==='child';
     }catch(e){ return false; }
