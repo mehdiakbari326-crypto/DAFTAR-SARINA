@@ -284,7 +284,9 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="android/app/build/outputs/apk/debug/daftar-sarina-v5.15.apk"
+            APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/daftar-sarina-v5.15.apk"
+            echo "Checking APK at: $APK"
+            ls -la "$(dirname "$APK")"
             test -s "$APK"
             adb install -r "$APK"
             adb shell am force-stop com.daftar.roozane || true
