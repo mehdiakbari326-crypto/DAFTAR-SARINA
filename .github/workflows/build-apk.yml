@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - master
+      - fix/health-sync-complete-5-14
   push:
     branches:
       - main
