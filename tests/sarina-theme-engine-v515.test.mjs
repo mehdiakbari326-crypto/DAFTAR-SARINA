@@ -38,7 +38,7 @@ test('invalid IDs normalize to the safe default',()=>{
 });
 test('parent role cannot change child themes',()=>{
   const {api,values,attrs}=boot({role:'parent',saved:'forest'});
-  assert.equal(api.select('ocean'),false);assert.equal(values.get('sarina-theme'),'forest');assert.equal(attrs['data-theme'],'forest');
+  assert.equal(api.select('ocean'),false);assert.equal(values.get('sarina-theme'),'forest');assert.equal(attrs['data-theme'],undefined);
 });
 test('fox mascot is selected only as a first-run default',()=>{
   const fresh=boot();assert.equal(fresh.values.get('sarina-mascot-v1'),'coral');
@@ -53,21 +53,21 @@ test('child theme picker click persists the selected card',()=>{
   assert.equal(values.get('sarina-theme'),'rainbow');
   assert.equal(attrs['data-theme'],'rainbow');
 });
-test('parent click handler leaves the saved theme unchanged',()=>{
-  const {listeners,values,attrs}=boot({role:'parent',saved:'forest'});
-  const card={getAttribute(name){return name==='data-t'?'ocean':null;}};
-  const event={target:{closest(){return card;}},preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};
-  listeners.click.forEach(fn=>fn(event));
+test('parent role is left to the legacy parent theme handler',()=>{
+  const {api,values,attrs,listeners}=boot({role:'parent',saved:'forest'});
+  assert.equal(api.childMode(),false);
+  assert.equal(api.select('ocean'),false);
   assert.equal(values.get('sarina-theme'),'forest');
-  assert.equal(attrs['data-theme'],'forest');
+  assert.equal(attrs['data-theme'],undefined);
+  assert.equal(listeners.click,undefined);
 });
 
 test('legacy theme handlers are gated and cannot overwrite the new engine',()=>{
   const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
   const world=fs.readFileSync(new URL('../themes-world-v61.js',import.meta.url),'utf8');
   const stable=fs.readFileSync(new URL('../mascot-theme-stable-v62.js',import.meta.url),'utf8');
-  assert.match(childUx,/if\(window\.__sarinaThemeEngineV515\) return;/);
-  assert.match(world,/if\(window\.__sarinaThemeEngineV515\) return;/);
+  assert.match(childUx,/window\.__sarinaThemeEngineV515 && window\.__sarinaThemeEngineV515\.childMode\(\)\) return;/);
+  assert.match(world,/window\.__sarinaThemeEngineV515 && window\.__sarinaThemeEngineV515\.childMode\(\)\) return;/);
   assert.match(stable,/localStorage\.getItem\('sarina-theme'\) \|\| \(typeof S/);
 });
 test('legacy theme CSS has no unscoped card or hero selectors',()=>{
