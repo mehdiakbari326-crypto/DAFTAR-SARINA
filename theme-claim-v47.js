@@ -265,6 +265,7 @@
   window.addEventListener('click', function(e){
     var t=e.target;
     if(!t) return;
+    if(window.__sarinaThemeEngineV515 && t.closest && t.closest('[data-act="theme"],.sh-theme-btn')) return;
 
     if(t.id==='shThemeOpen' || (t.closest && t.closest('#shThemeOpen'))){
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
