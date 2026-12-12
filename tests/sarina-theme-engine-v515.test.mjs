@@ -82,3 +82,10 @@ test('legacy theme IDs are normalized and migrated on startup',()=>{
   assert.equal(values.get('sarina-theme'),'unicorn');
   assert.equal(attrs['data-theme'],'unicorn');
 });
+
+test('every legacy child picker exposes only the six supported themes',()=>{
+  const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
+  const list=childUx.slice(childUx.indexOf('var THEME_LIST = ['),childUx.indexOf('];',childUx.indexOf('var THEME_LIST = [')));
+  const ids=Array.from(list.matchAll(/id:'([^']+)'/g)).map(m=>m[1]);
+  assert.deepEqual(ids,['unicorn','ocean','forest','lavender','sunset','rainbow']);
+});
