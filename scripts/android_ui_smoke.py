@@ -21,7 +21,7 @@ def hierarchy():
             root = ET.fromstring(raw)
         except ET.ParseError as exc:
             if attempt == 3:
-                raise RuntimeError(f"Could not parse Android accessibility tree: {exc}\\n{raw[:1000]}")
+                raise RuntimeError(f"Could not parse Android accessibility tree: {exc}\n{raw[:1000]}")
             time.sleep(3)
             continue
         labels = []
@@ -34,7 +34,7 @@ def hierarchy():
             wait_bounds = next((bounds for label, bounds in labels if label == "Wait"), None)
             if wait_bounds:
                 import re
-                nums = list(map(int, re.findall(r"\\d+", wait_bounds)))
+                nums = list(map(int, re.findall(r"\d+", wait_bounds)))
                 x, y = (nums[0]+nums[2])//2, (nums[1]+nums[3])//2
                 print(f"System UI ANR detected; selecting Wait (attempt {attempt+1}/4)")
                 adb("shell", "input", "tap", str(x), str(y))
