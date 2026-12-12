@@ -306,11 +306,7 @@ jobs:
             sleep 25
             adb shell pidof com.daftar.roozane
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.daftar.roozane"
-            if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane" | grep -q .; then
-              echo "Fatal Android runtime error detected"
-              adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"
-              exit 1
-            fi
+            if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane"; then echo "Fatal Android runtime error detected"; adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"; exit 1; fi
             echo "Android emulator install/launch smoke test passed"
 
       - name: Upload APK
