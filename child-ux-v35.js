@@ -133,7 +133,7 @@
     var a=t.getAttribute('data-act');
 
     if(a==='theme'){
-      if(window.__sarinaThemeEngineV515) return;
+      if(window.__sarinaThemeEngineV515 && window.__sarinaThemeEngineV515.childMode()) return;
       try{
         var tid=t.getAttribute('data-t')||t.dataset.t;
         if(tid && typeof S!=='undefined'){
