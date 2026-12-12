@@ -103,3 +103,11 @@ test('theme selection triggers app render to refresh selected indicator',()=>{
   x.listeners.click.forEach(fn=>fn(event));
   assert.equal(renders,1);
 });
+
+test('child theme picker uses illustrated cards with previews and selection state',()=>{
+  const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
+  assert.match(childUx,/v515-theme-art/);
+  assert.match(childUx,/v515-theme-desc/);
+  assert.match(childUx,/aria-pressed=/);
+  assert.match(childUx,/localStorage\.getItem\('sarina-theme'\)/);
+});
