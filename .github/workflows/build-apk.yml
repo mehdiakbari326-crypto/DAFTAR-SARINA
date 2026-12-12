@@ -250,7 +250,9 @@ jobs:
 
       - name: App icon
         run: |
-          pip install pillow
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pillow
+          python3 -c "from PIL import Image, ImageDraw; print('Pillow import OK')"
           python3 make_icons.py android/app/src/main/res
 
       - name: Sync web files
