@@ -108,7 +108,7 @@
     window.__sarinaThemeEngineV515={
       themes:THEMES.map(function(t){return t.id;}),
       current:read,
-      select:function(id){if(ids.indexOf(id)<0)return false;apply(id,true);return read()===id;},
+      select:function(id){if(!childMode()||ids.indexOf(id)<0)return false;apply(id,true);return read()===id;},
       validate:valid,
       childMode:childMode,
       refresh:refresh
