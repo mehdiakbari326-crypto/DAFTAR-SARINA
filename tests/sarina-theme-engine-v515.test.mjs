@@ -111,3 +111,16 @@ test('child theme picker uses illustrated cards with previews and selection stat
   assert.match(childUx,/aria-pressed=/);
   assert.match(childUx,/localStorage\.getItem\('sarina-theme'\)/);
 });
+
+test('engine leaves parent-selected theme flow available',()=>{
+  const engine=fs.readFileSync(new URL('../sarina-theme-engine-v515.js',import.meta.url),'utf8');
+  const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
+  assert.match(engine,/if\(!childMode\(\)\) return;/);
+  assert.match(childUx,/localStorage\.setItem\('sarina-theme',tid\)/);
+  assert.match(childUx,/window\.__sarinaThemeEngineV515\.childMode\(\)\) return;/);
+});
+test('parent device does not have child theme engine active',()=>{
+  const {api,attrs}=boot({role:'parent',saved:'forest'});
+  assert.equal(api.childMode(),false);
+  assert.equal(attrs['data-theme'],undefined);
+});
