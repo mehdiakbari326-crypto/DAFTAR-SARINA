@@ -138,6 +138,7 @@
         var tid=t.getAttribute('data-t')||t.dataset.t;
         if(tid && typeof S!=='undefined'){
           S.theme=tid;
+          try{ localStorage.setItem('sarina-theme',tid); }catch(err){}
           try{ if(typeof applyTheme==='function') applyTheme(); }catch(err){}
           try{ if(typeof saveProfile==='function') saveProfile(); }catch(err){}
           try{ if(window.__sarinaSync&&window.__sarinaSync.push) window.__sarinaSync.push(); }catch(err){}
