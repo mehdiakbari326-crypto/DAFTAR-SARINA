@@ -2,17 +2,11 @@
 (function(){
   var THEME_LIST = [
     {id:'unicorn',name:'یونیکورن',icon:'🦄'},
-    {id:'princess',name:'پرنسس',icon:'👑'},
     {id:'ocean',name:'اقیانوس',icon:'🌊'},
-    {id:'candy',name:'آبنبات',icon:'🍬'},
-    {id:'sunset',name:'غروب',icon:'🌅'},
-    {id:'lavender',name:'لاوندر',icon:'💜'},
-    {id:'mint',name:'نعنا',icon:'🍃'},
-    {id:'rainbow',name:'رنگین‌کمان',icon:'🌈'},
-    {id:'forest',name:'جنگل',icon:'🌲'},
-    {id:'sky',name:'آسمان',icon:'☁️'},
-    {id:'peach',name:'هلو',icon:'🍑'},
-    {id:'berry',name:'توت',icon:'🫐'}
+    {id:'forest',name:'جنگل',icon:'🌿'},
+    {id:'lavender',name:'کهکشان بنفش',icon:'💜'},
+    {id:'sunset',name:'غروب طلایی',icon:'🌅'},
+    {id:'rainbow',name:'رنگین‌کمان',icon:'🌈'}
   ];
 
   function isChild(){
