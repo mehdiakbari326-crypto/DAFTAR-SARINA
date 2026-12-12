@@ -45,3 +45,19 @@ test('fox mascot is selected only as a first-run default',()=>{
   const existing=boot();existing.values.set('sarina-mascot-v1','sky');existing.api.refresh();
   assert.equal(existing.values.get('sarina-mascot-v1'),'sky');
 });
+test('child theme picker click persists the selected card',()=>{
+  const {listeners,values,attrs}=boot();
+  const card={getAttribute(name){return name==='data-t'?'rainbow':null;}};
+  const event={target:{closest(){return card;}},preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};
+  listeners.click.forEach(fn=>fn(event));
+  assert.equal(values.get('sarina-theme'),'rainbow');
+  assert.equal(attrs['data-theme'],'rainbow');
+});
+test('parent click handler leaves the saved theme unchanged',()=>{
+  const {listeners,values,attrs}=boot({role:'parent',saved:'forest'});
+  const card={getAttribute(name){return name==='data-t'?'ocean':null;}};
+  const event={target:{closest(){return card;}},preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};
+  listeners.click.forEach(fn=>fn(event));
+  assert.equal(values.get('sarina-theme'),'forest');
+  assert.equal(attrs['data-theme'],'forest');
+});
