@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source=fs.readFileSync(new URL('../sarina-theme-engine-v515.js',import.meta.url),'utf8');
+function boot({role='child',saved=null,stale='princess'}={}){
+  const values=new Map();if(saved)values.set('sarina-theme',saved);
+  const listeners={};
+  const attrs={};
+  const localStorage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+  const element=()=>({style:{},dataset:{},attributes:{},setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]||null;},appendChild(){},remove(){},classList:{toggle(){}}});
+  const document={
+    readyState:'complete',body:element(),head:{appendChild(){}},documentElement:{classList:{add(){}},setAttribute(k,v){attrs[k]=String(v);},getAttribute(k){return attrs[k]||null;}},
+    addEventListener(type,fn){(listeners[type]??=[]).push(fn);},
+    createElement:element,getElementById(){return null;},querySelectorAll(){return [];}
+  };
+  class MutationObserver{constructor(fn){this.fn=fn;}observe(){}}
+  const window={__sarinaKawaii:{setId(id){values.set('sarina-mascot-v1',id);}}};
+  const context={window,document,localStorage,MutationObserver,deviceRole:role,isParent:role==='parent',S:{theme:stale},console,setTimeout,clearTimeout};
+  vm.runInNewContext(source,context,{filename:'sarina-theme-engine-v515.js'});
+  return {api:window.__sarinaThemeEngineV515,values,attrs,context,listeners};
+}
+test('offers exactly six supported child themes',()=>{
+  const {api}=boot();assert.deepEqual(Array.from(api.themes),['unicorn','ocean','forest','lavender','sunset','rainbow']);
+});
+test('defaults safely and selects/persists every theme',()=>{
+  const {api,values,attrs,context}=boot();assert.equal(api.current(),'unicorn');
+  for(const id of api.themes){assert.equal(api.select(id),true);assert.equal(values.get('sarina-theme'),id);assert.equal(attrs['data-theme'],id);assert.equal(context.S.theme,id);}
+});
+test('saved choice wins over stale in-memory S.theme after reload',()=>{
+  const first=boot();first.api.select('ocean');
+  const second=boot({saved:first.values.get('sarina-theme'),stale:'princess'});
+  assert.equal(second.api.current(),'ocean');assert.equal(second.attrs['data-theme'],'ocean');
+});
+test('invalid IDs normalize to the safe default',()=>{
+  const {api}=boot();assert.equal(api.validate('unknown-theme'),'unicorn');assert.equal(api.select('unknown-theme'),false);
+});
+test('parent role cannot change child themes',()=>{
+  const {api,values,attrs}=boot({role:'parent',saved:'forest'});
+  assert.equal(api.select('ocean'),false);assert.equal(values.get('sarina-theme'),'forest');assert.equal(attrs['data-theme'],'forest');
+});
+test('fox mascot is selected only as a first-run default',()=>{
+  const fresh=boot();assert.equal(fresh.values.get('sarina-mascot-v1'),'coral');
+  const existing=boot();existing.values.set('sarina-mascot-v1','sky');existing.api.refresh();
+  assert.equal(existing.values.get('sarina-mascot-v1'),'sky');
+});
