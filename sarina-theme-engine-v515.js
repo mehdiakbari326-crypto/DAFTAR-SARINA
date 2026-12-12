@@ -119,7 +119,9 @@
        do not permanently abandon theme initialization on the first no-role render. */
     var rolePoll=null, pollCount=0;
     function stopPoll(){if(rolePoll){clearInterval(rolePoll);rolePoll=null;}}
-    if(!activated && !localStorage.getItem('daftar-device-role-v2')){
+    if(!activated && !localStorage.getItem('daftar-device-role-v2') &&
+       !(typeof deviceRole!=='undefined' && deviceRole==='parent') &&
+       !(typeof isParent!=='undefined' && isParent)){
       rolePoll=setInterval(function(){
         pollCount++;
         if(activateChildMode() || pollCount>=240) stopPoll();
