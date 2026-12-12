@@ -82,12 +82,11 @@
     var selected=read();
     apply(selected,false);
     paintMascot();
-    var body=document.getElementById('shNavBody');
-    if(body && typeof MutationObserver!=='undefined'){
+    if(document.body && typeof MutationObserver!=='undefined'){
       new MutationObserver(function(){
         var p=document.getElementById('shThemePanel');
-        if(p) paintPicker(p);
-      }).observe(body,{childList:true,subtree:true});
+        if(p && p.getAttribute('data-theme-engine-v515')!=='1') paintPicker(p);
+      }).observe(document.body,{childList:true,subtree:true});
     }
     document.addEventListener('click',function(e){
       var target=e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn[data-t]');
