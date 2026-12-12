@@ -171,6 +171,7 @@ jobs:
           node --check www/sync-core-v81.js
           node --check www/task-integrity-v98.js
           node --check www/sarina-theme-engine-v515.js
+          node --check www/child-ux-v35.js
           node --test tests/sarina-theme-engine-v515.test.mjs
           node --test tests/task-integrity-v98.test.mjs
           node --test tests/task-click-v99.test.mjs
