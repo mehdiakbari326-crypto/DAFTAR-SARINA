@@ -115,7 +115,7 @@ test('child theme picker uses illustrated cards with previews and selection stat
 test('engine leaves parent-selected theme flow available',()=>{
   const engine=fs.readFileSync(new URL('../sarina-theme-engine-v515.js',import.meta.url),'utf8');
   const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
-  assert.match(engine,/if\(!childMode\(\)\) return;/);
+  assert.match(engine,/activateChildMode\(\);[\s\S]*setInterval\(function\(\)/);
   assert.match(childUx,/localStorage\.setItem\('sarina-theme',tid\)/);
   assert.match(childUx,/window\.__sarinaThemeEngineV515\.childMode\(\)\) return;/);
 });
@@ -128,4 +128,42 @@ test('parent device does not have child theme engine active',()=>{
 test('child UI guard does not expose child controls in parent mode on Sarina device',()=>{
   const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
   assert.match(childUx,/if\(typeof isParent!=='undefined' && isParent\) return false;\s*if\(typeof deviceRole!=='undefined' && deviceRole==='child'\) return true;/);
+});
+
+test('theme engine activates after the child role is selected after initial app boot',()=>{
+  const values=new Map();
+  const attrs={};
+  const listeners={};
+  let poll=null,cleared=false;
+  const localStorage={
+    getItem:k=>values.has(k)?values.get(k):null,
+    setItem:(k,v)=>values.set(k,String(v)),
+    removeItem:k=>values.delete(k)
+  };
+  const el=()=>({style:{},dataset:{},attributes:{},setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]||null;},appendChild(){},remove(){},classList:{toggle(){}}});
+  const document={
+    readyState:'complete',body:el(),head:{appendChild(){}},
+    documentElement:{classList:{add(){}},setAttribute(k,v){attrs[k]=String(v);},getAttribute(k){return attrs[k]||null;}},
+    addEventListener(type,fn){(listeners[type]??=[]).push(fn);},
+    createElement:el,getElementById(){return null;},querySelectorAll(){return [];}
+  };
+  class MutationObserver{constructor(fn){this.fn=fn;}observe(){}}
+  const window={};
+  const context={
+    window,document,localStorage,MutationObserver,deviceRole:'',isParent:false,S:{theme:'princess'},console,
+    setTimeout,clearTimeout,
+    setInterval(fn){poll=fn;return 7;},
+    clearInterval(id){if(id===7)cleared=true;}
+  };
+  vm.runInNewContext(source,context,{filename:'sarina-theme-engine-v515.js'});
+  assert.equal(window.__sarinaThemeEngineV515.childMode(),false);
+  assert.equal(attrs['data-theme'],undefined);
+  values.set('daftar-device-role-v2','child');
+  context.deviceRole='child';
+  poll();
+  assert.equal(cleared,true);
+  assert.equal(attrs['data-theme'],'unicorn');
+  assert.equal(window.__sarinaThemeEngineV515.select('ocean'),true);
+  assert.equal(attrs['data-theme'],'ocean');
+  assert.equal(values.get('sarina-theme'),'ocean');
 });
