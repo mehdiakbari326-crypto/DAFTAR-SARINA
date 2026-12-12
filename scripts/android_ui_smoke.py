@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Black-box Android UI regression for the first-run child journey."""
-import subprocess, time, sys, xml.etree.ElementTree as ET
+import subprocess, time, sys, xml.etree.ElementTree as ET\nfrom io import BytesIO\nfrom PIL import Image, ImageStat
 
 PKG = "com.daftar.roozane"
 
@@ -100,25 +100,42 @@ def main():
     print("[3/7] Child navigation tabs rendered")
     for label in ("سلامتی", "تم من", "جوایز", "اتصال"):
         wait_for(label, contains=True)
-    print("[4/7] Open theme selector and verify six supported themes")
+    print("[4/8] Record the actual home-screen background before changing theme")
+    before_color = background_signature()
+    print(f"Home background RGB before: {before_color}")
+    print("[5/8] Open theme selector and verify six supported themes")
     tap("تم من", contains=True)
     themes = ("دنیای یونیکورن", "اقیانوس جادویی", "جنگل نورانی",
               "کهکشان بنفش", "غروب طلایی", "سرزمین رنگین‌کمان")
     for theme in themes:
         wait_for(theme, contains=True)
-    print("[5/7] Select ocean theme and verify it becomes active")
+    print("[6/8] Select ocean theme and verify it becomes active")
     tap("اقیانوس جادویی", contains=True)
     wait_for("تم جدید انتخاب شد", contains=True, timeout=10)
-    print("[6/7] Reopen picker and verify persisted selection")
+    time.sleep(1.5)
+    after_color = background_signature()
+    print(f"Home background RGB after:  {after_color}")
+    if color_distance(before_color, after_color) < 18:
+        raise AssertionError(
+            "Theme selection did not visibly change the home-screen background "
+            f"(before={before_color}, after={after_color})"
+        )
+    print("[7/8] Reopen picker and verify persisted selection")
     tap("تم من", contains=True)
     wait_for("اقیانوس جادویی", contains=True)
     wait_for("انتخاب شده", contains=True)
-    print("[7/7] Force-stop/relaunch and verify theme survives app restart")
+    print("[8/8] Force-stop/relaunch and verify theme and visible colors survive restart")
     launch()
+    after_restart = background_signature()
+    if color_distance(after_color, after_restart) > 22:
+        raise AssertionError(
+            "Ocean theme background did not survive app restart "
+            f"(selected={after_color}, relaunched={after_restart})"
+        )
     tap("تم من", contains=True)
     wait_for("اقیانوس جادویی", contains=True)
     wait_for("انتخاب شده", contains=True)
-    print("ANDROID_UI_REGRESSION_PASSED: child role, navigation, six themes, selection, persistence, relaunch")
+    print("ANDROID_UI_REGRESSION_PASSED: child role, navigation, six themes, visible color change, persistence, relaunch")
 
 if __name__ == "__main__":
     try:
