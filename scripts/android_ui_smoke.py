@@ -1,6 +1,25 @@
 #!/usr/bin/env python3
 """Black-box Android UI regression for the first-run child journey."""
-import subprocess, time, sys, xml.etree.ElementTree as ET\nfrom io import BytesIO\nfrom PIL import Image, ImageStat
+import subprocess, time, sys, xml.etree.ElementTree as ET
+from io import BytesIO
+from PIL import Image, ImageStat
+
+
+def background_signature():
+    """Return median RGB from narrow side gutters, away from system bars/cards."""
+    raw = adb("exec-out", "screencap", "-p")
+    im = Image.open(BytesIO(raw.encode("latin1"))).convert("RGB")
+    w, h = im.size
+    samples = []
+    for x0, x1 in ((int(w * .015), int(w * .055)), (int(w * .945), int(w * .985))):
+        crop = im.crop((x0, int(h * .24), x1, int(h * .76)))
+        samples.extend(list(crop.resize((8, 16)).getdata()))
+    channels = list(zip(*samples))
+    return tuple(sorted(ch)[len(ch)//2] for ch in channels)
+
+def color_distance(a, b):
+    return sum((int(x) - int(y)) ** 2 for x, y in zip(a, b)) ** .5
+
 
 PKG = "com.daftar.roozane"
 
