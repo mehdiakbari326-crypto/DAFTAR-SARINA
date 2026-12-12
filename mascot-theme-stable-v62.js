@@ -4,7 +4,7 @@
 
   function themeId(){
     try{
-      var t=(typeof S!=='undefined' && S.theme) || localStorage.getItem('sarina-theme') ||
+      var t=localStorage.getItem('sarina-theme') || (typeof S!=='undefined' && S.theme) ||
             document.documentElement.getAttribute('data-theme') || 'unicorn';
       return t;
     }catch(e){ return 'unicorn'; }
