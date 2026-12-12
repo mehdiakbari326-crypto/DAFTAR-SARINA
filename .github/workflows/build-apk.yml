@@ -297,7 +297,7 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="$GITHUB_WORKSPACE/dist/daftar-sarina-v5.15.apk"
+            APK="dist/daftar-sarina-v5.15.apk"
             echo "Checking APK at: $APK"
             ls -la "$(dirname "$APK")"
             test -s "$APK"
