@@ -90,6 +90,15 @@
     else if(p && p.style.display!=='none' && p.dataset.themeEngineV515!=='1') paintPicker(p);
   }
   function start(){
+    window.__sarinaThemeEngineV515={
+      themes:THEMES.map(function(t){return t.id;}),
+      current:read,
+      select:function(id){if(!childMode()||ids.indexOf(id)<0)return false;apply(id,true);return read()===id;},
+      validate:valid,
+      childMode:childMode,
+      refresh:refresh
+    };
+    if(!childMode()) return;
     injectCss();
     var selected=read();
     apply(selected,true);
@@ -118,14 +127,6 @@
       var modal=document.getElementById('shNavModal');
       if(modal) setTimeout(function(){modal.style.display='none';try{document.body.style.overflow='';document.documentElement.style.overflow='';}catch(err){}},180);
     },true);
-    window.__sarinaThemeEngineV515={
-      themes:THEMES.map(function(t){return t.id;}),
-      current:read,
-      select:function(id){if(!childMode()||ids.indexOf(id)<0)return false;apply(id,true);return read()===id;},
-      validate:valid,
-      childMode:childMode,
-      refresh:refresh
-    };
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
