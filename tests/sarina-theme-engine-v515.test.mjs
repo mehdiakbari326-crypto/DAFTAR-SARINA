@@ -61,3 +61,17 @@ test('parent click handler leaves the saved theme unchanged',()=>{
   assert.equal(values.get('sarina-theme'),'forest');
   assert.equal(attrs['data-theme'],'forest');
 });
+
+test('legacy theme handlers are gated and cannot overwrite the new engine',()=>{
+  const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
+  const world=fs.readFileSync(new URL('../themes-world-v61.js',import.meta.url),'utf8');
+  const stable=fs.readFileSync(new URL('../mascot-theme-stable-v62.js',import.meta.url),'utf8');
+  assert.match(childUx,/if\(window\.__sarinaThemeEngineV515\) return;/);
+  assert.match(world,/if\(window\.__sarinaThemeEngineV515\) return;/);
+  assert.match(stable,/localStorage\.getItem\('sarina-theme'\) \|\| \(typeof S/);
+});
+test('legacy theme CSS has no unscoped card or hero selectors',()=>{
+  const css=fs.readFileSync(new URL('../themes-3d-v59.js',import.meta.url),'utf8');
+  assert.doesNotMatch(css,/\[data-theme="[^"]+"\]\s+\.card\s*,\s*\.sh-card/);
+  assert.doesNotMatch(css,/\[data-theme="[^"]+"\]\s+\.fun-hero\s*,\s*\.hero/);
+});
