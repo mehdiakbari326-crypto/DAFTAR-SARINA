@@ -75,3 +75,10 @@ test('legacy theme CSS has no unscoped card or hero selectors',()=>{
   assert.doesNotMatch(css,/\[data-theme="[^"]+"\]\s+\.card\s*,\s*\.sh-card/);
   assert.doesNotMatch(css,/\[data-theme="[^"]+"\]\s+\.fun-hero\s*,\s*\.hero/);
 });
+
+test('legacy theme IDs are normalized and migrated on startup',()=>{
+  const {api,values,attrs}=boot({saved:'princess'});
+  assert.equal(api.current(),'unicorn');
+  assert.equal(values.get('sarina-theme'),'unicorn');
+  assert.equal(attrs['data-theme'],'unicorn');
+});
