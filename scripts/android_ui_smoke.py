@@ -7,8 +7,10 @@ from PIL import Image, ImageStat
 
 def background_signature():
     """Return median RGB from narrow side gutters, away from system bars/cards."""
-    raw = adb("exec-out", "screencap", "-p")
-    im = Image.open(BytesIO(raw.encode("latin1"))).convert("RGB")
+    raw = subprocess.run(["adb", "exec-out", "screencap", "-p"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         timeout=30, check=True).stdout
+    im = Image.open(BytesIO(raw)).convert("RGB")
     w, h = im.size
     samples = []
     for x0, x1 in ((int(w * .015), int(w * .055)), (int(w * .945), int(w * .985))):
