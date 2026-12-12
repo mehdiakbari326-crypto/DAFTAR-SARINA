@@ -13,6 +13,7 @@ on:
       - sync-audit/cloudflare-preserve
       - fix/delayed-render-weather-sync
       - fix/health-sync-complete-5-14
+      - design/sarina-child-ui-5-15
 
 jobs:
   build:
@@ -44,8 +45,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2422
-          NAME="5.14"
+          CODE=2423
+          NAME="5.15"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -58,7 +59,7 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js no-jump-v52.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js scroll-stable-v55.js task-sync-v56.js sync-pull-v56.js sync-nojump-v57.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js mascot-kawaii-v60.js themes-world-v61.js mascot-theme-stable-v62.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js score-guard-v76.js score-guard-v77.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v86.js stable-ui-v87.js nav-inplace-v88.js sync-engine-v89.js sync-engine-v90.js child-pull-fix-v91.js tablet-sync-v92.js score-cloud-v93.js stable-core-v94.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js sync-v5-merge.js sync-v5-adapter.js; do
+          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js fast-sync-v50.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js sarina-home-v44.js sarina-home-v46.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js ui-stable-v40.js no-jump-v52.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js scroll-stable-v55.js task-sync-v56.js sync-pull-v56.js sync-nojump-v57.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js mascot-kawaii-v60.js themes-world-v61.js sarina-theme-engine-v515.js mascot-theme-stable-v62.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js score-guard-v76.js score-guard-v77.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v86.js stable-ui-v87.js nav-inplace-v88.js sync-engine-v89.js sync-engine-v90.js child-pull-fix-v91.js tablet-sync-v92.js score-cloud-v93.js stable-core-v94.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js sync-v5-merge.js sync-v5-adapter.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; echo "copied $f"; fi
           done
 
@@ -168,6 +169,8 @@ jobs:
           node --check www/score-ledger-v97.js
           node --check www/sync-core-v81.js
           node --check www/task-integrity-v98.js
+          node --check www/sarina-theme-engine-v515.js
+          node --test tests/sarina-theme-engine-v515.test.mjs
           node --test tests/task-integrity-v98.test.mjs
           node --test tests/task-click-v99.test.mjs
           node --test tests/score-ledger-v97.test.mjs
