@@ -91,7 +91,8 @@
   }
   var activated=false;
   function activateChildMode(){
-    if(activated || !childMode()) return false;
+    if(activated) return childMode();
+    if(!childMode()) return false;
     activated=true;
     injectCss();
     apply(read(),true);
@@ -118,7 +119,7 @@
        do not permanently abandon theme initialization on the first no-role render. */
     var rolePoll=null, pollCount=0;
     function stopPoll(){if(rolePoll){clearInterval(rolePoll);rolePoll=null;}}
-    if(!activated){
+    if(!activated && !localStorage.getItem('daftar-device-role-v2')){
       rolePoll=setInterval(function(){
         pollCount++;
         if(activateChildMode() || pollCount>=240) stopPoll();
