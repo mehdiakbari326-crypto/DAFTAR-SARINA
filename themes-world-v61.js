@@ -197,6 +197,7 @@
 
   try{
     document.addEventListener('click', function(e){
+      if(window.__sarinaThemeEngineV515) return;
       var t=e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn');
       if(!t) return;
       var id=t.getAttribute('data-t')||(t.dataset&&t.dataset.t);
@@ -222,6 +223,7 @@
   }catch(e){}
 
   setInterval(function(){
+    if(window.__sarinaThemeEngineV515) return;
     try{
       var panel=document.getElementById('shThemePanel');
       if(panel && panel.offsetParent!==null){
