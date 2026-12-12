@@ -89,19 +89,12 @@
     if(p && p.getAttribute('data-theme-engine-v515')!=='1') paintPicker(p);
     else if(p && p.style.display!=='none' && p.dataset.themeEngineV515!=='1') paintPicker(p);
   }
-  function start(){
-    window.__sarinaThemeEngineV515={
-      themes:THEMES.map(function(t){return t.id;}),
-      current:read,
-      select:function(id){if(!childMode()||ids.indexOf(id)<0)return false;apply(id,true);return read()===id;},
-      validate:valid,
-      childMode:childMode,
-      refresh:refresh
-    };
-    if(!childMode()) return;
+  var activated=false;
+  function activateChildMode(){
+    if(activated || !childMode()) return false;
+    activated=true;
     injectCss();
-    var selected=read();
-    apply(selected,true);
+    apply(read(),true);
     paintMascot();
     if(document.body && typeof MutationObserver!=='undefined'){
       new MutationObserver(function(){
@@ -109,10 +102,38 @@
         if(p && p.getAttribute('data-theme-engine-v515')!=='1') paintPicker(p);
       }).observe(document.body,{childList:true,subtree:true});
     }
+    return true;
+  }
+  function start(){
+    window.__sarinaThemeEngineV515={
+      themes:THEMES.map(function(t){return t.id;}),
+      current:read,
+      select:function(id){if(!childMode()||ids.indexOf(id)<0)return false;activateChildMode();apply(id,true);return read()===id;},
+      validate:valid,
+      childMode:childMode,
+      refresh:function(){activateChildMode();refresh();}
+    };
+    activateChildMode();
+    /* The role picker runs after app boot. Keep checking until the user chooses a role;
+       do not permanently abandon theme initialization on the first no-role render. */
+    var rolePoll=null, pollCount=0;
+    function stopPoll(){if(rolePoll){clearInterval(rolePoll);rolePoll=null;}}
+    if(!activated){
+      rolePoll=setInterval(function(){
+        pollCount++;
+        if(activateChildMode() || pollCount>=240) stopPoll();
+        if(!activated && (localStorage.getItem('daftar-device-role-v2')==='parent')) stopPoll();
+      },500);
+    }
     document.addEventListener('click',function(e){
+      var picker=e.target && e.target.closest && e.target.closest('[data-act="pick-role"]');
+      if(picker){
+        setTimeout(function(){if(activateChildMode())stopPoll();},120);
+      }
       var target=e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn[data-t]');
       if(!target) return;
       if(!childMode()) return;
+      if(!activateChildMode()) return;
       var id=target.getAttribute('data-t');
       if(ids.indexOf(id)<0) return;
       e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
