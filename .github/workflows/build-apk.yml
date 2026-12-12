@@ -297,11 +297,10 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="dist/daftar-sarina-v5.15.apk"
-            echo "Checking APK at: $APK"
-            ls -la "$(dirname "$APK")"
-            test -s "$APK"
-            adb install -r "$APK"
+            echo "Checking APK at: dist/daftar-sarina-v5.15.apk"
+            ls -la dist/
+            test -s dist/daftar-sarina-v5.15.apk
+            adb install -r dist/daftar-sarina-v5.15.apk
             adb shell am force-stop com.daftar.roozane || true
             adb shell monkey -p com.daftar.roozane -c android.intent.category.LAUNCHER 1
             sleep 25
