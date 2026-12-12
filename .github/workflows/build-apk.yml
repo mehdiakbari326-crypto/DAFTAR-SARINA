@@ -69,7 +69,11 @@ jobs:
           if [ -f app.js ] && [ "$(wc -c < app.js)" -gt 40000 ]; then
             cp app.js www/app.js
           else
-            gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -d > www/app.js
+            if [ "$(uname)" = "Darwin" ]; then
+              gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -D > www/app.js
+            else
+              gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -d > www/app.js
+            fi
           fi
 
           test "$(wc -c < www/app.js)" -gt 40000
@@ -222,7 +226,13 @@ jobs:
         run: |
           set -e
           mkdir -p android/app
-          if [ -f debug.keystore.b64 ]; then base64 -d debug.keystore.b64 > android/app/debug.keystore; fi
+          if [ -f debug.keystore.b64 ]; then
+            if [ "$(uname)" = "Darwin" ]; then
+              base64 -D -i debug.keystore.b64 -o android/app/debug.keystore
+            else
+              base64 -d debug.keystore.b64 > android/app/debug.keystore
+            fi
+          fi
           GRADLE=android/app/build.gradle
           test -f "$GRADLE"
           sed -i '' 's/applicationId .*/applicationId "com.daftar.roozane"/' "$GRADLE"
