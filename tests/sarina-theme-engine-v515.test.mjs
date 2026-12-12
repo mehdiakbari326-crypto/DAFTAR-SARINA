@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source=fs.readFileSync(new URL('../sarina-theme-engine-v515.js',import.meta.url),'utf8');
-function boot({role='child',saved=null,stale='princess'}={}){
+function boot({role='child',parentMode=false,saved=null,stale='princess'}={}){
   const values=new Map();if(saved)values.set('sarina-theme',saved);
   const listeners={};
   const attrs={};
@@ -17,7 +17,7 @@ function boot({role='child',saved=null,stale='princess'}={}){
   };
   class MutationObserver{constructor(fn){this.fn=fn;}observe(){}}
   const window={__sarinaKawaii:{setId(id){values.set('sarina-mascot-v1',id);}}};
-  const context={window,document,localStorage,MutationObserver,deviceRole:role,isParent:role==='parent',S:{theme:stale},console,setTimeout,clearTimeout};
+  const context={window,document,localStorage,MutationObserver,deviceRole:role,isParent:parentMode||role==='parent',S:{theme:stale},console,setTimeout,clearTimeout};
   vm.runInNewContext(source,context,{filename:'sarina-theme-engine-v515.js'});
   return {api:window.__sarinaThemeEngineV515,values,attrs,context,listeners};
 }
@@ -88,4 +88,18 @@ test('every legacy child picker exposes only the six supported themes',()=>{
   const list=childUx.slice(childUx.indexOf('var THEME_LIST = ['),childUx.indexOf('];',childUx.indexOf('var THEME_LIST = [')));
   const ids=Array.from(list.matchAll(/id:'([^']+)'/g)).map(m=>m[1]);
   assert.deepEqual(ids,['unicorn','ocean','forest','lavender','sunset','rainbow']);
+});
+
+test('parent mode on the child device disables theme changes',()=>{
+  const {api,values}=boot({role:'child',parentMode:true,saved:'forest'});
+  assert.equal(api.childMode(),false);
+  assert.equal(api.select('ocean'),false);
+  assert.equal(values.get('sarina-theme'),'forest');
+});
+test('theme selection triggers app render to refresh selected indicator',()=>{
+  const x=boot();let renders=0;x.context.render=()=>{renders++};
+  const card={getAttribute(name){return name==='data-t'?'rainbow':null}};
+  const event={target:{closest(){return card}},preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};
+  x.listeners.click.forEach(fn=>fn(event));
+  assert.equal(renders,1);
 });
