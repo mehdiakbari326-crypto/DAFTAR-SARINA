@@ -124,3 +124,8 @@ test('parent device does not have child theme engine active',()=>{
   assert.equal(api.childMode(),false);
   assert.equal(attrs['data-theme'],undefined);
 });
+
+test('child UI guard does not expose child controls in parent mode on Sarina device',()=>{
+  const childUx=fs.readFileSync(new URL('../child-ux-v35.js',import.meta.url),'utf8');
+  assert.match(childUx,/if\(typeof isParent!=='undefined' && isParent\) return false;\s*if\(typeof deviceRole!=='undefined' && deviceRole==='child'\) return true;/);
+});
