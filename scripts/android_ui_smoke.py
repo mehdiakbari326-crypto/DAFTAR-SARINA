@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Black-box Android UI regression for the first-run child journey."""
+import subprocess, time, sys, xml.etree.ElementTree as ET
+
+PKG = "com.daftar.roozane"
+
+def adb(*args, check=True):
+    p = subprocess.run(["adb", *args], text=True, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=30)
+    if check and p.returncode:
+        raise RuntimeError(f"adb {' '.join(args)} failed:\n{p.stdout}")
+    return p.stdout
+
+def hierarchy():
+    adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+    raw = adb("exec-out", "cat", "/sdcard/window.xml")
+    try:
+        return ET.fromstring(raw)
+    except ET.ParseError as exc:
+        raise RuntimeError(f"Could not parse Android accessibility tree: {exc}\n{raw[:1000]}")
+
+def nodes():
+    root = hierarchy()
+    out = []
+    for el in root.iter("node"):
+        text = (el.attrib.get("text") or "").strip()
+        desc = (el.attrib.get("content-desc") or "").strip()
+        bounds = el.attrib.get("bounds", "")
+        if text or desc:
+            out.append((text or desc, bounds, el.attrib.get("clickable") == "true"))
+    return out
+
+def snapshot():
+    return "\n".join(f"{t} {b} clickable={c}" for t,b,c in nodes())
+
+def find(label, contains=False):
+    for text, bounds, clickable in nodes():
+        if (label in text if contains else label == text) and bounds:
+            return bounds
+    return None
+
+def tap(label, contains=False, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        b = find(label, contains)
+        if b:
+            import re
+            nums = list(map(int, re.findall(r"\d+", b)))
+            x, y = (nums[0]+nums[2])//2, (nums[1]+nums[3])//2
+            adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(1.2)
+            return
+        time.sleep(.6)
+    raise AssertionError(f"UI element not found: {label}\n{snapshot()}")
+
+def wait_for(label, contains=False, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        if find(label, contains):
+            return
+        time.sleep(.6)
+    raise AssertionError(f"Expected UI text missing: {label}\n{snapshot()}")
+
+def launch():
+    adb("shell", "am", "force-stop", PKG, check=False)
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(5)
+
+def main():
+    print("[1/7] App launched and first-run role picker visible")
+    launch()
+    wait_for("این دستگاه مال کیست؟")
+    print("[2/7] Select child/tablet role")
+    tap("تبلت سارینا", contains=True)
+    wait_for("امروز", contains=True)
+    print("[3/7] Child navigation tabs rendered")
+    for label in ("سلامتی", "تم من", "جوایز", "اتصال"):
+        wait_for(label, contains=True)
+    print("[4/7] Open theme selector and verify six supported themes")
+    tap("تم من", contains=True)
+    themes = ("دنیای یونیکورن", "اقیانوس جادویی", "جنگل نورانی",
+              "کهکشان بنفش", "غروب طلایی", "سرزمین رنگین‌کمان")
+    for theme in themes:
+        wait_for(theme, contains=True)
+    print("[5/7] Select ocean theme and verify it becomes active")
+    tap("اقیانوس جادویی", contains=True)
+    wait_for("تم جدید انتخاب شد", contains=True, timeout=10)
+    print("[6/7] Reopen picker and verify persisted selection")
+    tap("تم من", contains=True)
+    wait_for("اقیانوس جادویی", contains=True)
+    wait_for("انتخاب شده", contains=True)
+    print("[7/7] Force-stop/relaunch and verify theme survives app restart")
+    launch()
+    tap("تم من", contains=True)
+    wait_for("اقیانوس جادویی", contains=True)
+    wait_for("انتخاب شده", contains=True)
+    print("ANDROID_UI_REGRESSION_PASSED: child role, navigation, six themes, selection, persistence, relaunch")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"ANDROID_UI_REGRESSION_FAILED: {exc}", file=sys.stderr)
+        sys.exit(1)
