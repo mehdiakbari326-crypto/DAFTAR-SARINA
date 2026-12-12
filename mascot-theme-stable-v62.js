@@ -4,7 +4,7 @@
 
   function themeId(){
     try{
-      var t=(typeof S!=='undefined' && S.theme) || localStorage.getItem('sarina-theme') ||
+      var t=localStorage.getItem('sarina-theme') || (typeof S!=='undefined' && S.theme) ||
             document.documentElement.getAttribute('data-theme') || 'unicorn';
       return t;
     }catch(e){ return 'unicorn'; }
@@ -83,6 +83,7 @@
 
   try{
     document.addEventListener('click', function(e){
+      if(window.__sarinaThemeEngineV515 && window.__sarinaThemeEngineV515.childMode() && e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn')) return;
       var th=e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn');
       if(th){
         var id=th.getAttribute('data-t');
@@ -102,6 +103,7 @@
   }catch(e){}
 
   setInterval(function(){
+    if(window.__sarinaThemeEngineV515 && window.__sarinaThemeEngineV515.childMode()) return;
     try{
       var need=false;
       var el=document.querySelector('.fun-hero .mascot, .hero .mascot, #shMascotBtn, .sh-mascot');
