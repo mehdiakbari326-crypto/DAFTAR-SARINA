@@ -222,28 +222,7 @@
     }, true);
   }catch(e){}
 
-  setInterval(function(){
-    if(window.__sarinaThemeEngineV515) return;
-    try{
-      var panel=document.getElementById('shThemePanel');
-      if(panel && panel.offsetParent!==null){
-        if(panel.dataset.world61!=='1'){
-          panel.innerHTML=buildThemeGridHtml();
-          panel.dataset.world61='1';
-        }
-      } else if(panel){
-        panel.dataset.world61='';
-      }
-      var body=document.getElementById('shNavBody');
-      if(body && body.querySelector){
-        var p=body.querySelector('#shThemePanel');
-        if(p && p.dataset.world61!=='1'){
-          p.innerHTML=buildThemeGridHtml();
-          p.dataset.world61='1';
-        }
-      }
-    }catch(e){}
-  }, 400);
+  // Theme picker is rendered by sarina-theme-engine-v515; legacy 400ms polling removed.
 
   function hookRender(){
     if(typeof render!=='function') return false;
