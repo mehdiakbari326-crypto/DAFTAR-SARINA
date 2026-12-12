@@ -59,7 +59,14 @@ test('parent role is left to the legacy parent theme handler',()=>{
   assert.equal(api.select('ocean'),false);
   assert.equal(values.get('sarina-theme'),'forest');
   assert.equal(attrs['data-theme'],undefined);
-  assert.equal(listeners.click,undefined);
+  assert.equal(listeners.click.length,1);
+  let prevented=false;
+  const card={getAttribute(name){return name==='data-t'?'ocean':null;}};
+  const event={target:{closest(){return card;}},preventDefault(){prevented=true;},stopPropagation(){},stopImmediatePropagation(){}};
+  listeners.click.forEach(fn=>fn(event));
+  assert.equal(prevented,false);
+  assert.equal(values.get('sarina-theme'),'forest');
+  assert.equal(attrs['data-theme'],undefined);
 });
 
 test('legacy theme handlers are gated and cannot overwrite the new engine',()=>{
