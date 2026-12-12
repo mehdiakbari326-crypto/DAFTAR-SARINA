@@ -80,7 +80,7 @@
   function start(){
     injectCss();
     var selected=read();
-    apply(selected,false);
+    apply(selected,true);
     paintMascot();
     if(document.body && typeof MutationObserver!=='undefined'){
       new MutationObserver(function(){
