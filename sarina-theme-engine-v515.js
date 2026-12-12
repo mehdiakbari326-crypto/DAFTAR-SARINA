@@ -68,6 +68,18 @@
       '.v515-theme-desc{font-size:10px;color:#81758E;line-height:1.5;min-height:20px}',
       '.v515-selected,.v515-select-hint{font-size:10px;font-weight:800;min-height:19px;color:#8054D8}',
       '.v515-selected{color:#21845B}',
+      '.child-theme-card .child-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}',
+      '.child-theme-card .child-theme-grid button{display:flex!important;min-width:0;min-height:142px;flex-direction:column;align-items:stretch!important;gap:5px!important;padding:9px!important;border:2px solid #EEE7F7!important;border-radius:20px!important;background:#fff!important;text-align:center;box-shadow:0 5px 14px rgba(60,35,90,.07)!important}',
+      '.child-theme-card .child-theme-grid button.on{border-color:#9B6DFF!important;background:#FFFCFF!important;box-shadow:0 0 0 3px rgba(155,109,255,.12),0 7px 18px rgba(60,35,90,.09)!important}',
+      '.child-theme-card .v515-theme-art{height:72px;min-height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;background:var(--v515-bg)}',
+      '.child-theme-card .v515-theme-art:before{content:"";position:absolute;inset:0;background:var(--v515-hero);opacity:.9;clip-path:ellipse(82% 62% at 50% 100%)}',
+      '.child-theme-card .v515-theme-art .ti{position:relative;z-index:1;font-style:normal;font-size:34px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}',
+      '.child-theme-card .v515-theme-art b{position:absolute;z-index:1;top:5px;left:9px;color:#fff;font-size:17px;text-shadow:0 1px 4px #7655A0}',
+      '.child-theme-card .th-name{font-size:12px!important;font-weight:800;color:#3D3150!important;line-height:1.6}',
+      '.child-theme-card .v515-theme-desc{font-size:10px;color:#81758E;line-height:1.5;min-height:20px}',
+      '.child-theme-card .v515-selected{font-size:10px;font-weight:800;min-height:19px;color:#8054D8}',
+      '.child-theme-card button.on .v515-selected{color:#21845B}',
+      '@media(max-width:360px){.child-theme-card .child-theme-grid{gap:8px!important}.child-theme-card .child-theme-grid button{padding:7px!important}}',
       '@media(prefers-reduced-motion:reduce){.v515-theme-card{transition:none!important}}'
     ].join('');
     document.head.appendChild(st);
