@@ -101,6 +101,7 @@
         b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
       });
       var p=document.getElementById('shThemePanel');if(p) paintPicker(p);
+      try{if(typeof render==='function')render();}catch(err){}
       try{if(typeof showToast==='function')showToast('تم جدید انتخاب شد ✨');}catch(err){}
       var modal=document.getElementById('shNavModal');
       if(modal) setTimeout(function(){modal.style.display='none';try{document.body.style.overflow='';document.documentElement.style.overflow='';}catch(err){}},180);
