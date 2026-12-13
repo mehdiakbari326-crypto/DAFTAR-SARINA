@@ -38,14 +38,14 @@ def hierarchy():
     # never treat a failed or empty dump as a passing UI assertion.
     last_error = ""
     for attempt in range(8):
-        adb("shell", "rm", "-f", "/sdcard/window.xml", check=False)
+        adb("shell", "rm", "-f", "/data/local/tmp/window.xml", check=False)
         p = subprocess.run(
-            ["adb", "shell", "uiautomator", "dump", "--compressed", "/sdcard/window.xml"],
+            ["adb", "shell", "uiautomator", "dump", "--compressed", "/data/local/tmp/window.xml"],
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60
         )
         dump_message = p.stdout.strip()
         if p.returncode == 0:
-            raw = adb("exec-out", "cat", "/sdcard/window.xml", check=False)
+            raw = adb("exec-out", "cat", "/data/local/tmp/window.xml", check=False)
             try:
                 root = ET.fromstring(raw)
             except ET.ParseError as exc:
