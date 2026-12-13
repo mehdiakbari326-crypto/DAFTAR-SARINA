@@ -129,9 +129,39 @@ def launch():
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(5)
 
+def wait_for_package_manager(timeout=120):
+    """Wait for Android's package service, not just the boot-completed property."""
+    deadline = time.time() + timeout
+    last = ""
+    while time.time() < deadline:
+        service = adb("shell", "service", "check", "package", check=False).strip()
+        probe = adb("shell", "pm", "list", "packages", "com.android.settings", check=False)
+        if "found" in service.lower() and probe.strip().startswith("package:"):
+            print(f"Package Manager ready: {service}")
+            return
+        last = f"service={service!r}; pm_probe={probe[:300]!r}"
+        print(f"Waiting for Android Package Manager: {last}")
+        time.sleep(3)
+    raise RuntimeError(f"Android Package Manager did not become ready in {timeout}s: {last}")
+
+def clear_app_data():
+    """Retry pm clear if Package Manager briefly disappears during emulator startup."""
+    last = ""
+    for attempt in range(12):
+        wait_for_package_manager(timeout=30)
+        result = adb("shell", "pm", "clear", PKG, check=False)
+        if "Success" in result:
+            print("App data cleared for clean first-run test.")
+            return
+        last = result.strip()
+        print(f"pm clear attempt {attempt+1}/12 not ready: {last}")
+        time.sleep(3)
+    raise RuntimeError(f"Unable to clear app data after 12 attempts: {last}")
+
 def main():
     # Guarantee a true first-run state on the disposable CI emulator only.
-    adb("shell", "pm", "clear", PKG)
+    wait_for_package_manager()
+    clear_app_data()
     time.sleep(2)
     print("[1/8] App launched in clean first-run state; verify role picker")
     launch()
