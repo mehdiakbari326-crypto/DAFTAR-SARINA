@@ -1,0 +1,58 @@
+name: Sarina Regression Suite
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - design/sarina-child-ui-5-15
+      - fix/health-sync-complete-5-14
+  pull_request:
+    branches:
+      - fix/health-sync-complete-5-14
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sarina-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: JavaScript and data-integrity regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check required project files
+        run: |
+          set -euo pipefail
+          test -s app2.js
+          test -s sync-v5-merge.js
+          test -s sync-v5-adapter.js
+          test -s score-ledger-v97.js
+          test -s task-integrity-v98.js
+          test -s sarina-theme-engine-v515.js
+          test -s cloudflare/worker.js
+
+      - name: Run complete regression test suite
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=spec tests/*.test.mjs cloudflare/tests/*.test.mjs
+
+      - name: Verify critical JavaScript syntax
+        run: |
+          set -euo pipefail
+          for file in app2.js sync-v5-merge.js sync-v5-adapter.js score-ledger-v97.js task-integrity-v98.js sarina-theme-engine-v515.js child-ux-v35.js sync-patch-v84.js tablet-sync-v92.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+          node --input-type=module --check < cloudflare/worker.js
+          node --check cloudflare/merge-v5.mjs

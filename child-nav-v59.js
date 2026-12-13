@@ -77,21 +77,13 @@
       tmp.id='shThemePanel';
       tmp.style.display='block';
       body.appendChild(tmp);
-      var THEMES=[
-        ['unicorn','\ud83e\udd84','\u06cc\u0648\u0646\u06cc\u06a9\u0648\u0631\u0646'],['princess','\ud83d\udc51','\u067e\u0631\u0646\u0633\u0633'],['candy','\ud83c\udf6c','\u0622\u0628\u0646\u0628\u0627\u062a'],
-        ['ocean','\ud83c\udf0a','\u0627\u0642\u06cc\u0627\u0646\u0648\u0633'],['mint','\ud83c\udf3f','\u0646\u0639\u0646\u0627'],['rainbow','\ud83c\udf08','\u0631\u0646\u06af\u06cc\u0646\u200c\u06a9\u0645\u0627\u0646'],
-        ['sunset','\ud83c\udf05','\u063a\u0631\u0648\u0628'],['lavender','\ud83d\udc9c','\u0627\u0633\u0637\u0648\u062e\u0648\u062f\u0648\u0633'],['forest','\ud83c\udf32','\u062c\u0646\u06af\u0644'],
-        ['sky','\u2601\ufe0f','\u0622\u0633\u0645\u0627\u0646'],['peach','\ud83c\udf51','\u0647\u0644\u0648\u06cc\u06cc'],['berry','\ud83c\udf53','\u062a\u0648\u062a']
-      ];
-      var cur='';
-      try{ cur=document.documentElement.getAttribute('data-theme')||'unicorn'; }catch(e){}
-      var h='<div class="sh-theme-grid-v59">';
-      THEMES.forEach(function(th){
-        h+='<button type="button" class="sh-theme-btn '+(cur===th[0]?'on':'')+'" data-act="theme" data-t="'+th[0]+'">';
-        h+='<span class="th-emoji">'+th[1]+'</span><span class="th-name">'+th[2]+'</span></button>';
-      });
-      h+='</div>';
-      tmp.innerHTML=h;
+      /* Use the single v5.15 theme registry. The legacy 12-theme list here
+         caused old and new choices to appear depending on which picker opened. */
+      if(window.__sarinaThemeEngineV515 && typeof window.__sarinaThemeEngineV515.refresh==='function'){
+        window.__sarinaThemeEngineV515.refresh();
+      } else {
+        tmp.innerHTML='<p class="muted" style="padding:12px;text-align:center">تم‌ها در حال بارگذاری هستند…</p>';
+      }
     } else if(kind==='token'){
       title.textContent='\ud83d\udd10 \u0627\u062a\u0635\u0627\u0644 \u0627\u0645\u0646 \u062e\u0627\u0646\u0648\u0627\u062f\u0647';
       body.innerHTML='';
