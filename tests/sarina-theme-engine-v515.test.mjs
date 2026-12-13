@@ -26,7 +26,7 @@ test('offers exactly six supported child themes',()=>{
   const {api}=boot();assert.deepEqual(Array.from(api.themes),['unicorn','ocean','forest','lavender','sunset','rainbow']);
 });
 test('defaults safely and selects/persists every theme',()=>{
-  const {api,values,attrs,context}=boot();assert.equal(api.current(),'unicorn');
+  const {api,values,attrs,rootStyle,context}=boot();assert.equal(api.current(),'unicorn');
   const seen=new Set();
   for(const id of api.themes){assert.equal(api.select(id),true);assert.equal(values.get('sarina-theme'),id);assert.equal(attrs['data-theme'],id);assert.equal(context.S.theme,id);assert.ok(rootStyle.values['--bg'],`missing visible background palette for ${id}`);seen.add(rootStyle.values['--bg']);}
   assert.equal(seen.size,6,'all six themes must apply distinct page backgrounds');
