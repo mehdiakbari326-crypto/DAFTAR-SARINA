@@ -33,36 +33,54 @@ def adb(*args, check=True):
     return p.stdout
 
 def hierarchy():
-    # Android 35 may show a transient System UI ANR dialog on slow hosted
-    # emulators. Choose "Wait" (never "Close app") and retry the dump.
-    for attempt in range(4):
-        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
-        raw = adb("exec-out", "cat", "/sdcard/window.xml")
-        try:
-            root = ET.fromstring(raw)
-        except ET.ParseError as exc:
-            if attempt == 3:
-                raise RuntimeError(f"Could not parse Android accessibility tree: {exc}\n{raw[:1000]}")
-            time.sleep(3)
-            continue
-        labels = []
-        for el in root.iter("node"):
-            label = (el.attrib.get("text") or el.attrib.get("content-desc") or "").strip()
-            bounds = el.attrib.get("bounds", "")
-            if label and bounds:
-                labels.append((label, bounds))
-        if any("System UI isn't responding" in label for label, _ in labels):
-            wait_bounds = next((bounds for label, bounds in labels if label == "Wait"), None)
-            if wait_bounds:
-                import re
-                nums = list(map(int, re.findall(r"\d+", wait_bounds)))
-                x, y = (nums[0]+nums[2])//2, (nums[1]+nums[3])//2
-                print(f"System UI ANR detected; selecting Wait (attempt {attempt+1}/4)")
-                adb("shell", "input", "tap", str(x), str(y))
-                time.sleep(8)
-                continue
-        return root
-    raise RuntimeError("Android System UI remained unresponsive after recovery attempts")
+    # Hosted Android 35 emulators can transiently fail to start UIAutomator
+    # even while the app is alive. Retry the instrumentation command itself;
+    # never treat a failed or empty dump as a passing UI assertion.
+    last_error = ""
+    for attempt in range(8):
+        adb("shell", "rm", "-f", "/sdcard/window.xml", check=False)
+        p = subprocess.run(
+            ["adb", "shell", "uiautomator", "dump", "--compressed", "/sdcard/window.xml"],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60
+        )
+        dump_message = p.stdout.strip()
+        if p.returncode == 0:
+            raw = adb("exec-out", "cat", "/sdcard/window.xml", check=False)
+            try:
+                root = ET.fromstring(raw)
+            except ET.ParseError as exc:
+                last_error = f"dump returned invalid XML: {exc}; output={dump_message!r}; xml={raw[:500]!r}"
+            else:
+                labels = []
+                for el in root.iter("node"):
+                    label = (el.attrib.get("text") or el.attrib.get("content-desc") or "").strip()
+                    bounds = el.attrib.get("bounds", "")
+                    if label and bounds:
+                        labels.append((label, bounds))
+                if any("System UI isn't responding" in label for label, _ in labels):
+                    wait_bounds = next((bounds for label, bounds in labels if label == "Wait"), None)
+                    if wait_bounds:
+                        import re
+                        nums = list(map(int, re.findall(r"\d+", wait_bounds)))
+                        x, y = (nums[0]+nums[2])//2, (nums[1]+nums[3])//2
+                        print(f"System UI ANR detected; selecting Wait (attempt {attempt+1}/8)")
+                        adb("shell", "input", "tap", str(x), str(y))
+                        time.sleep(8)
+                        continue
+                return root
+        else:
+            last_error = f"uiautomator dump exit={p.returncode}; output={dump_message!r}"
+        print(f"UIAutomator dump attempt {attempt+1}/8 failed: {last_error}")
+        # Refresh the foreground/input pipeline without restarting the app.
+        adb("shell", "input", "keyevent", "82", check=False)
+        time.sleep(min(2 + attempt * 2, 10))
+    log = adb("logcat", "-d", "-t", "500", check=False)
+    relevant = "\n".join(line for line in log.splitlines()
+                         if any(k in line.lower() for k in ("uiautomator", "accessibility", "system_server", "bad color")))
+    raise RuntimeError(
+        "Android accessibility hierarchy unavailable after 8 attempts. "
+        f"Last error: {last_error}\nRelevant logcat:\n{relevant[-2500:]}"
+    )
 
 def nodes():
     root = hierarchy()
