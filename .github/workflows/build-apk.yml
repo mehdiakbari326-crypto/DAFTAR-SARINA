@@ -305,15 +305,12 @@ jobs:
             ls -la dist/
             test -s dist/daftar-sarina-v5.15.apk
             adb install -r dist/daftar-sarina-v5.15.apk
-            adb shell am force-stop com.daftar.roozane || true
-            adb shell monkey -p com.daftar.roozane -c android.intent.category.LAUNCHER 1
-            sleep 25
+            echo "Starting child-mode UI regression journey (single cold launch)"
+            ./.venv/bin/python scripts/android_ui_smoke.py
             adb shell pidof com.daftar.roozane
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.daftar.roozane"
             if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane"; then echo "Fatal Android runtime error detected"; adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"; exit 1; fi
-            echo "Android emulator install/launch smoke test passed"
-            echo "Starting child-mode UI regression journey"
-            ./.venv/bin/python scripts/android_ui_smoke.py
+            echo "Android emulator install/launch and child UI regression passed";
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
