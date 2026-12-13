@@ -176,9 +176,50 @@ def main():
     wait_for("انتخاب شده", contains=True)
     print("ANDROID_UI_REGRESSION_PASSED: child role, navigation, six themes, visible color change, persistence, relaunch")
 
+def collect_diagnostics():
+    """Persist emulator evidence before the emulator-runner action shuts it down."""
+    from pathlib import Path
+    out = Path("emulator-diagnostics")
+    out.mkdir(parents=True, exist_ok=True)
+    commands = {
+        "adb-devices.txt": ["devices", "-l"],
+        "logcat-all.txt": ["logcat", "-b", "all", "-d"],
+        "activity.txt": ["shell", "dumpsys", "activity"],
+        "window.txt": ["shell", "dumpsys", "window"],
+        "meminfo.txt": ["shell", "dumpsys", "meminfo"],
+        "cpuinfo.txt": ["shell", "dumpsys", "cpuinfo"],
+        "processes.txt": ["shell", "ps", "-A"],
+        "getprop.txt": ["shell", "getprop"],
+        "dropbox-anr.txt": ["shell", "dumpsys", "dropbox", "--print"],
+        "accessibility.txt": ["shell", "dumpsys", "accessibility"],
+    }
+    for filename, args in commands.items():
+        try:
+            p = subprocess.run(["adb", *args], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=60)
+            (out / filename).write_bytes(p.stdout)
+        except Exception as diag_exc:
+            (out / filename).write_text(
+                f"DIAGNOSTIC COMMAND FAILED: {type(diag_exc).__name__}: {diag_exc}",
+                encoding="utf-8"
+            )
+    try:
+        p = subprocess.run(["adb", "exec-out", "screencap", "-p"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=45)
+        if p.returncode == 0 and p.stdout:
+            (out / "failure-screen.png").write_bytes(p.stdout)
+        else:
+            (out / "failure-screen-error.txt").write_bytes(p.stderr or b"no screenshot returned")
+    except Exception as diag_exc:
+        (out / "failure-screen-error.txt").write_text(str(diag_exc), encoding="utf-8")
+
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
         print(f"ANDROID_UI_REGRESSION_FAILED: {exc}", file=sys.stderr)
+        print("Collecting emulator diagnostics inside Python before emulator shutdown...", file=sys.stderr)
+        collect_diagnostics()
         sys.exit(1)
