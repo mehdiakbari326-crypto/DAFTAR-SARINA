@@ -25,8 +25,27 @@
   function apply(id, persist){
     id=valid(id);
     try{
-      document.documentElement.setAttribute('data-theme',id);
-      if(document.body) document.body.setAttribute('data-theme',id);
+      var theme=THEMES.filter(function(t){return t.id===id;})[0]||THEMES[0];
+      var root=document.documentElement;
+      var body=document.body;
+      root.setAttribute('data-theme',id);
+      if(body) body.setAttribute('data-theme',id);
+      /* Apply the palette directly to the document root. This makes the real app
+         surfaces react even if an older theme stylesheet or render hook is stale. */
+      if(root.style && root.style.setProperty){
+        root.style.setProperty('--bg',theme.bg);
+        root.style.setProperty('--surface','#FFFFFF');
+        root.style.setProperty('--ink',id==='ocean'?'#123B56':id==='forest'?'#17452D':id==='sunset'?'#57311F':id==='lavender'?'#3B2A5C':id==='rainbow'?'#43235F':'#2D1B4E');
+        root.style.setProperty('--muted',id==='ocean'?'#56839E':id==='forest'?'#5A8A6E':id==='sunset'?'#A8795A':'#81758E');
+        root.style.setProperty('--line',id==='ocean'?'#B9E5F8':id==='forest'?'#C8EBD4':id==='sunset'?'#F8D5B8':id==='lavender'?'#DED2FA':id==='rainbow'?'#E8D5F8':'#EDE4FF');
+        root.style.setProperty('--accent',theme.accent);
+        root.style.setProperty('--accent-soft',id==='ocean'?'#DDF4FF':id==='forest'?'#DDF7E6':id==='sunset'?'#FFF0DF':id==='lavender'?'#EEE7FF':id==='rainbow'?'#F9E7FF':'#F3ECFF');
+        root.style.setProperty('--accent-deep',theme.accent);
+        root.style.setProperty('--hero',theme.hero);
+      }
+      if(body && body.style) body.style.background='var(--bg)';
+      var app=document.getElementById('app');
+      if(app && app.style) app.style.background='transparent';
       if(typeof S!=='undefined' && S) S.theme=id;
       if(persist!==false) localStorage.setItem(KEY,id);
     }catch(e){}
