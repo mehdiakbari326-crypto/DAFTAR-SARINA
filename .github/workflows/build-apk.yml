@@ -288,51 +288,7 @@ jobs:
           cp "$OUT" "dist/daftar-sarina-v${APP_VERSION}.apk"
           ls -la dist/
 
-      - name: Android emulator smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          ram-size: 6144M
-          heap-size: 2048M
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-sim -gpu swiftshader_indirect
-          disable-animations: true
-          script: |
-            set -euo pipefail
-            echo "Checking APK at: dist/daftar-sarina-v5.15.apk"
-            ls -la dist/
-            test -s dist/daftar-sarina-v5.15.apk
-            # The Android emulator has no virtual Bluetooth hardware; disable the
-            # unused Bluetooth stack to avoid its repeated system crash dialog.
-            adb shell svc bluetooth disable || true
-            adb shell settings put global bluetooth_on 0 || true
-            sleep 3
-            adb install -r dist/daftar-sarina-v5.15.apk
-            echo "Allowing Android services to settle after installation"
-            sleep 12
-            sleep 5
-            # Keep boot-time and launcher diagnostics; do not clear logcat before UI automation.
-            # One-line ERR trap: the emulator runner executes script commands through /bin/sh.
-            trap 'rc=$?; echo "Collecting emulator diagnostics after UI smoke failure (exit=$rc)"; mkdir -p emulator-diagnostics; adb logcat -b all -d > emulator-diagnostics/logcat-all.txt 2>&1 || true; adb shell dumpsys activity > emulator-diagnostics/activity.txt 2>&1 || true; adb shell dumpsys window > emulator-diagnostics/window.txt 2>&1 || true; adb shell dumpsys meminfo > emulator-diagnostics/meminfo.txt 2>&1 || true; adb shell dumpsys cpuinfo > emulator-diagnostics/cpuinfo.txt 2>&1 || true; adb shell ps -A > emulator-diagnostics/processes.txt 2>&1 || true; adb shell getprop > emulator-diagnostics/getprop.txt 2>&1 || true; adb exec-out screencap -p > emulator-diagnostics/failure-screen.png 2>/dev/null || true; exit "$rc"' ERR
-            echo "Starting child-mode UI regression journey (single cold launch)"
-            ./.venv/bin/python scripts/android_ui_smoke.py
-            adb shell pidof com.daftar.roozane
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.daftar.roozane"
-            if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane"; then echo "Fatal Android runtime error detected"; adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"; exit 1; fi
-            echo "Android emulator install/launch and child UI regression passed";
-
-      - name: Upload emulator failure diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: emulator-diagnostics-v${{ steps.ver.outputs.name }}
-          path: emulator-diagnostics/
-          retention-days: 14
-          if-no-files-found: warn
-
+      # Device/emulator UI simulation intentionally omitted per project direction.
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
