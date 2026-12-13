@@ -8,10 +8,11 @@ function boot({role='child',parentMode=false,saved=null,stale='princess'}={}){
   const values=new Map();if(saved)values.set('sarina-theme',saved);
   const listeners={};
   const attrs={};
+  const rootStyle={values:{},setProperty(k,v){this.values[k]=v;}};
   const localStorage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
   const element=()=>({style:{},dataset:{},attributes:{},setAttribute(k,v){this.attributes[k]=String(v);},getAttribute(k){return this.attributes[k]||null;},appendChild(){},remove(){},classList:{toggle(){}}});
   const document={
-    readyState:'complete',body:element(),head:{appendChild(){}},documentElement:{classList:{add(){}},setAttribute(k,v){attrs[k]=String(v);},getAttribute(k){return attrs[k]||null;}},
+    readyState:'complete',body:element(),head:{appendChild(){}},documentElement:{style:rootStyle,classList:{add(){}},setAttribute(k,v){attrs[k]=String(v);},getAttribute(k){return attrs[k]||null;}},
     addEventListener(type,fn){(listeners[type]??=[]).push(fn);},
     createElement:element,getElementById(){return null;},querySelectorAll(){return [];}
   };
@@ -19,14 +20,16 @@ function boot({role='child',parentMode=false,saved=null,stale='princess'}={}){
   const window={__sarinaKawaii:{setId(id){values.set('sarina-mascot-v1',id);}}};
   const context={window,document,localStorage,MutationObserver,deviceRole:role,isParent:parentMode||role==='parent',S:{theme:stale},console,setTimeout,clearTimeout};
   vm.runInNewContext(source,context,{filename:'sarina-theme-engine-v515.js'});
-  return {api:window.__sarinaThemeEngineV515,values,attrs,context,listeners};
+  return {api:window.__sarinaThemeEngineV515,values,attrs,rootStyle,context,listeners};
 }
 test('offers exactly six supported child themes',()=>{
   const {api}=boot();assert.deepEqual(Array.from(api.themes),['unicorn','ocean','forest','lavender','sunset','rainbow']);
 });
 test('defaults safely and selects/persists every theme',()=>{
   const {api,values,attrs,context}=boot();assert.equal(api.current(),'unicorn');
-  for(const id of api.themes){assert.equal(api.select(id),true);assert.equal(values.get('sarina-theme'),id);assert.equal(attrs['data-theme'],id);assert.equal(context.S.theme,id);}
+  const seen=new Set();
+  for(const id of api.themes){assert.equal(api.select(id),true);assert.equal(values.get('sarina-theme'),id);assert.equal(attrs['data-theme'],id);assert.equal(context.S.theme,id);assert.ok(rootStyle.values['--bg'],`missing visible background palette for ${id}`);seen.add(rootStyle.values['--bg']);}
+  assert.equal(seen.size,6,'all six themes must apply distinct page backgrounds');
 });
 test('saved choice wins over stale in-memory S.theme after reload',()=>{
   const first=boot();first.api.select('ocean');
