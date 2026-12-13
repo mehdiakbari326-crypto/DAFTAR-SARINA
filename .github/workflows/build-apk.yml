@@ -310,13 +310,37 @@ jobs:
             sleep 12
             adb shell input keyevent 82
             sleep 5
-            adb logcat -c
+            # Keep boot-time and launcher diagnostics; do not clear logcat before UI automation.
+            collect_emulator_diagnostics() {
+              rc=$?
+              echo "Collecting emulator diagnostics after UI smoke failure (exit=$rc)"
+              mkdir -p emulator-diagnostics
+              adb logcat -b all -d > emulator-diagnostics/logcat-all.txt 2>&1 || true
+              adb shell dumpsys activity > emulator-diagnostics/activity.txt 2>&1 || true
+              adb shell dumpsys window > emulator-diagnostics/window.txt 2>&1 || true
+              adb shell dumpsys meminfo > emulator-diagnostics/meminfo.txt 2>&1 || true
+              adb shell dumpsys cpuinfo > emulator-diagnostics/cpuinfo.txt 2>&1 || true
+              adb shell ps -A > emulator-diagnostics/processes.txt 2>&1 || true
+              adb shell getprop > emulator-diagnostics/getprop.txt 2>&1 || true
+              adb exec-out screencap -p > emulator-diagnostics/failure-screen.png 2>/dev/null || true
+              exit "$rc"
+            }
+            trap collect_emulator_diagnostics ERR
             echo "Starting child-mode UI regression journey (single cold launch)"
             ./.venv/bin/python scripts/android_ui_smoke.py
             adb shell pidof com.daftar.roozane
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.daftar.roozane"
             if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.daftar.roozane"; then echo "Fatal Android runtime error detected"; adb logcat -d -t 5000 | grep -A20 -B5 -E "FATAL EXCEPTION|Process: com.daftar.roozane"; exit 1; fi
             echo "Android emulator install/launch and child UI regression passed";
+
+      - name: Upload emulator failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-diagnostics-v${{ steps.ver.outputs.name }}
+          path: emulator-diagnostics/
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
