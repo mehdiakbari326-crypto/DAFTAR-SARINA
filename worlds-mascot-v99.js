@@ -1,7 +1,8 @@
-/* worlds-mascot-v99
- * Item 3: full theme WORLDS (not just colors)
- * Item 4: living mascot (idle / blink / celebrate) + easy picks
- * Child-only cosmetics. Does not touch sync/score.
+/* worlds-mascot-v99.1 — improved living mascot animations
+ * - soft glow/pulse idle + per-mascot bob speed
+ * - celebrate small (task success) vs big (reward claim)
+ * - celebrate on real success signals, not raw mark request spam
+ * Child cosmetics only; no sync/score changes.
  */
 (function(){
   if(window.__worldsMascot99) return;
@@ -13,19 +14,19 @@
   var WORLDS=[
     {id:'unicorn', icon:'\uD83E\uDD84', name:'\u0642\u0644\u0639\u0647 \u062A\u06A9\u200C\u0634\u0627\u062E', blurb:'\u0633\u062A\u0627\u0631\u0647 \u0648 \u0627\u0628\u0631 \u0628\u0646\u0641\u0634'},
     {id:'princess', icon:'\uD83D\uDC51', name:'\u0628\u0627\u063A \u06AF\u06CC\u0644\u0627\u0633', blurb:'\u06AF\u0644\u0628\u0631\u06AF \u0648 \u062A\u0627\u062C \u0635\u0648\u0631\u062A\u06CC'},
-    {id:'ocean', icon:'\uD83E\uDDDC\u200D\u2640\uFE0F', name:'\u0627\u0642\u06CC\u0627\u0646\u0648\u0633 \u067E\u0631\u06CC', blurb:'\u062D\u0628\u0627\u0628 \u0648 \u0645\u0648\u062C \u0641\u06CC\u0631\u0648\u0632\u0647\u200C\u0627\u06CC'},
+    {id:'ocean', icon:'\uD83E\uDDDC\u200D\u2640\uFE0F', name:'\u0627\u0642\u06CC\u0627\u0646\u0648\u0633 \u067E\u0631\u06CC', blurb:'\u062D\u0628\u0627\u0628 \u0648 \u0645\u0648\u062C'},
     {id:'candy', icon:'\uD83C\uDF6C', name:'\u062C\u0646\u06AF\u0644 \u0634\u06CC\u0631\u06CC\u0646\u06CC', blurb:'\u0622\u0628\u0646\u0628\u0627\u062A \u0648 \u062F\u0648\u0646\u0627\u062A'},
     {id:'rainbow', icon:'\uD83C\uDF08', name:'\u0634\u0647\u0631 \u0631\u0646\u06AF\u06CC\u0646\u200C\u06A9\u0645\u0627\u0646', blurb:'\u0631\u0646\u06AF\u200C\u0647\u0627\u06CC \u0634\u0627\u062F'},
     {id:'sky', icon:'\uD83C\uDF19', name:'\u0634\u0628 \u0633\u062A\u0627\u0631\u0647\u200C\u0627\u06CC', blurb:'\u0645\u0627\u0647 \u0648 \u0633\u062A\u0627\u0631\u0647'}
   ];
 
   var MASCOTS=[
-    {id:'uni', name:'\u06CC\u0648\u0646\u06CC\u06A9\u0648\u0631\u0646', emoji:'\uD83E\uDD84'},
-    {id:'cat', name:'\u06AF\u0631\u0628\u0647', emoji:'\uD83D\uDC31'},
-    {id:'fox', name:'\u0631\u0648\u0628\u0627\u0647', emoji:'\uD83E\uDD8A'},
-    {id:'peng', name:'\u067E\u0646\u06AF\u0648\u0626\u0646', emoji:'\uD83D\uDC27'},
-    {id:'drag', name:'\u0627\u0698\u062F\u0647\u0627\u06CC \u0645\u0647\u0631\u0628\u0627\u0646', emoji:'\uD83D\uDC09'},
-    {id:'bun', name:'\u062E\u0631\u06AF\u0648\u0634 \u0628\u0627\u0644\u200C\u062F\u0627\u0631', emoji:'\uD83D\uDC30'}
+    {id:'uni',  name:'\u06CC\u0648\u0646\u06CC\u06A9\u0648\u0631\u0646', emoji:'\uD83E\uDD84', motion:'soft'},
+    {id:'cat',  name:'\u06AF\u0631\u0628\u0647', emoji:'\uD83D\uDC31', motion:'quick'},
+    {id:'fox',  name:'\u0631\u0648\u0628\u0627\u0647', emoji:'\uD83E\uDD8A', motion:'spritely'},
+    {id:'peng', name:'\u067E\u0646\u06AF\u0648\u0626\u0646', emoji:'\uD83D\uDC27', motion:'slow'},
+    {id:'drag', name:'\u0627\u0698\u062F\u0647\u0627\u06CC \u0645\u0647\u0631\u0628\u0627\u0646', emoji:'\uD83D\uDC09', motion:'heavy'},
+    {id:'bun',  name:'\u062E\u0631\u06AF\u0648\u0634 \u0628\u0627\u0644\u200C\u062F\u0627\u0631', emoji:'\uD83D\uDC30', motion:'bouncy'}
   ];
 
   function role(){
@@ -35,15 +36,14 @@
     }catch(e){ return ''; }
   }
   function isChild(){ return role()==='child'; }
-
   function themeId(){
     try{
       if(typeof S!=='undefined' && S.theme) return S.theme;
-      return localStorage.getItem('sarina-theme')||'unicorn';
+      return localStorage.getItem(THEME_KEY)||'unicorn';
     }catch(e){ return 'unicorn'; }
   }
   function mascotId(){
-    try{ return localStorage.getItem('sarina-mascot-v1')||'uni'; }catch(e){ return 'uni'; }
+    try{ return localStorage.getItem(MASCOT_KEY)||'uni'; }catch(e){ return 'uni'; }
   }
   function mascotOf(id){
     for(var i=0;i<MASCOTS.length;i++) if(MASCOTS[i].id===id) return MASCOTS[i];
@@ -51,18 +51,34 @@
   }
 
   function injectCss(){
-    if(document.getElementById('wm99-css')) return;
+    var el=document.getElementById('wm99-css');
+    if(el) el.remove();
     var css=[
-      '@keyframes wm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}',
-      '@keyframes wm-celebrate{0%{transform:scale(1) rotate(0)}25%{transform:scale(1.12) rotate(-8deg)}50%{transform:scale(1.18) rotate(8deg)}75%{transform:scale(1.1) rotate(-4deg)}100%{transform:scale(1) rotate(0)}}',
-      '@keyframes wm-spark{0%{opacity:0;transform:translateY(0) scale(.4)}30%{opacity:1}100%{opacity:0;transform:translateY(-28px) scale(1)}}',
-      '.wm-mascot-stage{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:88px}',
-      '.wm-mascot-stage.wm-live .wm-emoji-face{animation:wm-bob 2.8s ease-in-out infinite}',
-      '.wm-mascot-stage.wm-celebrate .wm-emoji-face{animation:wm-celebrate .7s ease}',
-      '.wm-emoji-face{font-size:56px;line-height:1;filter:drop-shadow(0 6px 0 rgba(0,0,0,.08));user-select:none}',
-      '.wm-spark{position:absolute;font-size:14px;pointer-events:none;animation:wm-spark .9s ease forwards}',
+      '@keyframes wm-bob-soft{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}',
+      '@keyframes wm-bob-quick{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-7px) rotate(-3deg)}70%{transform:translateY(-3px) rotate(3deg)}}',
+      '@keyframes wm-bob-spritely{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-8px) scale(1.03)}60%{transform:translateY(-4px) scale(1.01)}}',
+      '@keyframes wm-bob-slow{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}',
+      '@keyframes wm-bob-heavy{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.02)}}',
+      '@keyframes wm-bob-bouncy{0%,100%{transform:translateY(0)}40%{transform:translateY(-10px)}60%{transform:translateY(-2px)}80%{transform:translateY(-6px)}}',
+      '@keyframes wm-glow{0%,100%{filter:drop-shadow(0 6px 0 rgba(0,0,0,.08)) brightness(1)}45%{filter:drop-shadow(0 6px 0 rgba(0,0,0,.08)) brightness(1)}48%{filter:drop-shadow(0 0 10px rgba(255,255,255,.9)) brightness(1.12)}52%{filter:drop-shadow(0 6px 0 rgba(0,0,0,.08)) brightness(1)}}',
+      '@keyframes wm-cele-small{0%{transform:scale(1)}40%{transform:scale(1.12)}70%{transform:scale(1.06)}100%{transform:scale(1)}}',
+      '@keyframes wm-cele-big{0%{transform:scale(1) rotate(0)}20%{transform:scale(1.2) rotate(-10deg)}45%{transform:scale(1.28) rotate(10deg)}70%{transform:scale(1.1) rotate(-4deg)}100%{transform:scale(1) rotate(0)}}',
+      '@keyframes wm-spark{0%{opacity:0;transform:translateY(0) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-34px) scale(1.1)}}',
+      '@keyframes wm-ring{0%{transform:scale(.6);opacity:.5}100%{transform:scale(1.8);opacity:0}}',
+      '.wm-mascot-stage{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:92px;min-height:92px}',
+      '.wm-emoji-face{font-size:58px;line-height:1;user-select:none;will-change:transform,filter;animation-name:wm-bob-soft,wm-glow;animation-duration:2.8s,4s;animation-timing-function:ease-in-out,ease-in-out;animation-iteration-count:infinite,infinite}',
+      '.wm-mascot-stage[data-motion="soft"] .wm-emoji-face{animation-name:wm-bob-soft,wm-glow;animation-duration:2.8s,4.2s}',
+      '.wm-mascot-stage[data-motion="quick"] .wm-emoji-face{animation-name:wm-bob-quick,wm-glow;animation-duration:1.8s,3.4s}',
+      '.wm-mascot-stage[data-motion="spritely"] .wm-emoji-face{animation-name:wm-bob-spritely,wm-glow;animation-duration:2.1s,3.6s}',
+      '.wm-mascot-stage[data-motion="slow"] .wm-emoji-face{animation-name:wm-bob-slow,wm-glow;animation-duration:3.6s,5s}',
+      '.wm-mascot-stage[data-motion="heavy"] .wm-emoji-face{animation-name:wm-bob-heavy,wm-glow;animation-duration:3.2s,4.5s}',
+      '.wm-mascot-stage[data-motion="bouncy"] .wm-emoji-face{animation-name:wm-bob-bouncy,wm-glow;animation-duration:2s,3.8s}',
+      '.wm-mascot-stage.wm-cele-small .wm-emoji-face{animation:wm-cele-small .55s ease}',
+      '.wm-mascot-stage.wm-cele-big .wm-emoji-face{animation:wm-cele-big .85s ease}',
+      '.wm-spark{position:absolute;font-size:14px;pointer-events:none;animation:wm-spark .95s ease forwards;z-index:4}',
+      '.wm-ring{position:absolute;width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.75);pointer-events:none;animation:wm-ring .7s ease-out forwards;z-index:3}',
       'body.wm-world .fun-hero, body.wm-world .hero{position:relative;overflow:hidden}',
-      'body.wm-world .fun-hero::before, body.wm-world .hero::before{content:\'\';position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(circle at 20% 30%,#fff8 0 2px,transparent 3px),radial-gradient(circle at 80% 20%,#fff6 0 2px,transparent 3px),radial-gradient(circle at 60% 70%,#fff5 0 1.5px,transparent 2.5px)}',
+      'body.wm-world .fun-hero::before, body.wm-world .hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(circle at 20% 30%,#fff8 0 2px,transparent 3px),radial-gradient(circle at 80% 20%,#fff6 0 2px,transparent 3px),radial-gradient(circle at 60% 70%,#fff5 0 1.5px,transparent 2.5px)}',
       'body.wm-world .btn, body.wm-world button.btn{border-radius:18px;box-shadow:0 4px 0 rgba(0,0,0,.08)}',
       'html[data-theme="unicorn"] body, body[data-theme="unicorn"]{background:linear-gradient(180deg,#F5E8FF 0%,#FBF7FF 40%,#FFF 100%)}',
       'html[data-theme="unicorn"] .fun-hero, html[data-theme="unicorn"] .hero, body[data-theme="unicorn"] .fun-hero, body[data-theme="unicorn"] .hero{background:linear-gradient(145deg,#A78BFA,#C084FC 45%,#F0ABFC)!important;border-radius:28px!important;box-shadow:0 12px 28px rgba(167,139,250,.35)!important}',
@@ -101,7 +117,7 @@
     if(!id) id=themeId();
     try{
       if(typeof S!=='undefined') S.theme=id;
-      localStorage.setItem('sarina-theme', id);
+      localStorage.setItem(THEME_KEY, id);
       document.documentElement.setAttribute('data-theme', id);
       if(document.body){
         document.body.setAttribute('data-theme', id);
@@ -115,7 +131,7 @@
     var stage=host.querySelector(':scope > .wm-mascot-stage');
     if(stage) return stage;
     stage=document.createElement('div');
-    stage.className='wm-mascot-stage wm-live';
+    stage.className='wm-mascot-stage';
     while(host.firstChild) stage.appendChild(host.firstChild);
     host.appendChild(stage);
     return stage;
@@ -131,7 +147,7 @@
         var box=document.createElement('div');
         box.className='mascot sh-mascot';
         box.style.cssText='position:absolute;top:12px;left:12px;z-index:3';
-        hero.style.position=hero.style.position||'relative';
+        try{ hero.style.position=hero.style.position||'relative'; }catch(e){}
         hero.appendChild(box);
         hosts=[box];
       }
@@ -140,7 +156,8 @@
       try{
         var stage=ensureStage(host);
         if(!stage) return;
-        stage.classList.add('wm-live');
+        stage.dataset.motion=m.motion||'soft';
+        stage.dataset.mascot=m.id;
         var face=stage.querySelector('.wm-emoji-face');
         if(!face){
           stage.innerHTML='';
@@ -150,28 +167,44 @@
         }
         face.textContent=m.emoji;
         face.setAttribute('title', m.name);
-        stage.dataset.mascot=m.id;
       }catch(e){}
     });
   }
 
-  function celebrate(){
+  var lastCeleAt=0;
+  function celebrate(tier){
     if(!isChild()) return;
+    tier=tier==='big'?'big':'small';
+    var now=Date.now();
+    if(now-lastCeleAt<450) return;
+    lastCeleAt=now;
     document.querySelectorAll('.wm-mascot-stage').forEach(function(stage){
-      stage.classList.remove('wm-celebrate');
+      stage.classList.remove('wm-cele-small','wm-cele-big');
       void stage.offsetWidth;
-      stage.classList.add('wm-celebrate');
-      for(var i=0;i<5;i++){
+      stage.classList.add(tier==='big'?'wm-cele-big':'wm-cele-small');
+      var sparks=tier==='big'
+        ? ['\u2728','\u2B50','\uD83D\uDC9C','\uD83C\uDF1F','\uD83C\uDF80','\uD83D\uDC96','\uD83E\uDD84']
+        : ['\u2728','\u2B50','\uD83D\uDC9C'];
+      var count=tier==='big'?7:3;
+      for(var i=0;i<count;i++){
         var sp=document.createElement('span');
         sp.className='wm-spark';
-        sp.textContent=['\u2728','\u2B50','\uD83D\uDC9C','\uD83C\uDF1F','\uD83C\uDF80'][i%5];
-        sp.style.left=(20+Math.random()*60)+'%';
-        sp.style.bottom='10px';
-        sp.style.animationDelay=(Math.random()*0.2)+'s';
+        sp.textContent=sparks[i%sparks.length];
+        sp.style.left=(12+Math.random()*76)+'%';
+        sp.style.bottom=(6+Math.random()*12)+'px';
+        sp.style.animationDelay=(Math.random()*0.15)+'s';
         stage.appendChild(sp);
-        setTimeout(function(el){ try{ el.remove(); }catch(e){} }, 1000, sp);
+        setTimeout(function(el){ try{ el.remove(); }catch(e){} }, 1100, sp);
       }
-      setTimeout(function(){ try{ stage.classList.remove('wm-celebrate'); stage.classList.add('wm-live'); }catch(e){} }, 800);
+      if(tier==='big'){
+        var ring=document.createElement('span');
+        ring.className='wm-ring';
+        stage.appendChild(ring);
+        setTimeout(function(){ try{ ring.remove(); }catch(e){} }, 750);
+      }
+      setTimeout(function(){
+        try{ stage.classList.remove('wm-cele-small','wm-cele-big'); }catch(e){}
+      }, tier==='big'?900:600);
     });
   }
 
@@ -214,7 +247,7 @@
     }
   }
 
-  function onClick(e){
+  function onPickerClick(e){
     var t=e.target && e.target.closest && e.target.closest('[data-act="wm-theme"],[data-act="wm-mascot"]');
     if(!t) return;
     e.preventDefault();
@@ -223,30 +256,63 @@
     if(act==='wm-theme'){
       var id=t.getAttribute('data-t');
       applyTheme(id);
-      try{
-        var w=null; for(var i=0;i<WORLDS.length;i++) if(WORLDS[i].id===id) w=WORLDS[i];
-        if(typeof showToast==='function') showToast('\u062F\u0646\u06CC\u0627\u06CC \u062C\u062F\u06CC\u062F \u0622\u0645\u0627\u062F\u0647\u200C\u0633\u062A '+(w&&w.icon?w.icon:''));
-      }catch(err){}
       mountPicker();
       paintMascot();
-      celebrate();
+      celebrate('small');
     }
     if(act==='wm-mascot'){
       var mid=t.getAttribute('data-m');
-      try{ localStorage.setItem('sarina-mascot-v1', mid); }catch(err){}
+      try{ localStorage.setItem(MASCOT_KEY, mid); }catch(err){}
       try{ if(typeof S!=='undefined'){ S.play=S.play||{}; S.play.mascot=mid; } }catch(err){}
       paintMascot();
       mountPicker();
-      celebrate();
-      try{ if(typeof showToast==='function') showToast('\u062F\u0648\u0633\u062A \u062C\u062F\u06CC\u062F: '+mascotOf(mid).name); }catch(err){}
+      celebrate('small');
     }
   }
 
-  document.addEventListener('click', function(e){
-    onClick(e);
+  function onActionClick(e){
     if(!isChild()) return;
-    var btn=e.target && e.target.closest && e.target.closest('[data-act="mark"],[data-act="mark-beh"],[data-act="claim"],.task-done,.beh-done');
-    if(btn) setTimeout(celebrate, 200);
+    var t=e.target && e.target.closest && e.target.closest('[data-act]');
+    if(!t) return;
+    var a=t.getAttribute('data-act')||'';
+    if(a==='claim' || a==='claim-reward' || a==='buy-reward'){
+      setTimeout(function(){ celebrate('big'); }, 220);
+      return;
+    }
+    if(a==='approve-pending' || a==='approve'){
+      setTimeout(function(){ celebrate('small'); }, 220);
+      return;
+    }
+    if(a==='mark' || a==='mark-beh'){
+      var pending=t.closest && t.closest('.pending');
+      var label=(t.textContent||'')+(t.getAttribute('aria-label')||'');
+      if(/\u062F\u0631\u062E\u0648\u0627\u0633\u062A|\u0645\u0646\u062A\u0638\u0631|\u062A\u0623\u06CC\u06CC\u062F|\u062A\u0627\u06CC\u06CC\u062F/i.test(label)) return;
+      if(pending) return;
+      setTimeout(function(){ celebrate('small'); }, 250);
+    }
+  }
+
+  function wrapToast(){
+    if(typeof showToast!=='function') return;
+    if(showToast.__wm99) return;
+    var _t=showToast;
+    showToast=function(msg){
+      var r=_t.apply(this,arguments);
+      try{
+        if(!isChild()) return r;
+        var m=String(msg||'');
+        if(/\u062C\u0627\u06CC\u0632\u0647|\u067E\u0627\u062F\u0627\u0634|\u06AF\u0631\u0641\u062A\u06CC|\u0622\u0641\u0631\u06CC\u0646|\u0633\u062A\u0627\u0631\u0647|\u0627\u0646\u062C\u0627\u0645 \u0634\u062F|\u062B\u0628\u062A \u0646\u0647\u0627\u06CC\u06CC|\u062A\u0623\u06CC\u06CC\u062F \u0634\u062F|\u062A\u0627\u06CC\u06CC\u062F \u0634\u062F/i.test(m)){
+          celebrate(/\u062C\u0627\u06CC\u0632\u0647|\u067E\u0627\u062F\u0627\u0634/.test(m)?'big':'small');
+        }
+      }catch(e){}
+      return r;
+    };
+    showToast.__wm99=true;
+  }
+
+  document.addEventListener('click', function(e){
+    onPickerClick(e);
+    onActionClick(e);
   }, true);
 
   function bootPaint(){
@@ -254,6 +320,7 @@
     applyTheme(themeId());
     paintMascot();
     mountPicker();
+    wrapToast();
   }
 
   function hook(){
@@ -262,7 +329,9 @@
     var _r=render;
     render=function(){
       var out=_r.apply(this,arguments);
-      setTimeout(function(){ if(isChild()){ paintMascot(); mountPicker(); applyTheme(themeId()); } }, 80);
+      setTimeout(function(){
+        if(isChild()){ paintMascot(); mountPicker(); applyTheme(themeId()); wrapToast(); }
+      }, 80);
       return out;
     };
     render.__wm99=true;
@@ -270,16 +339,15 @@
   }
 
   injectCss();
-  var n=0;(function w(){ n++; hook(); if(n<40) setTimeout(w,100); })();
+  var n=0;(function w(){ n++; hook(); wrapToast(); if(n<40) setTimeout(w,100); })();
   setTimeout(bootPaint, 400);
   setTimeout(bootPaint, 1200);
   setInterval(function(){
-    if(!isChild()) return;
-    if(document.visibilityState==='hidden') return;
+    if(!isChild() || document.visibilityState==='hidden') return;
     paintMascot();
-  }, 8000);
+  }, 10000);
 
   window.__wmCelebrate=celebrate;
   window.__wmApplyTheme=applyTheme;
-  console.log('worlds-mascot-v99: worlds + living mascot');
+  console.log('worlds-mascot-v99.1: improved animations');
 })();
