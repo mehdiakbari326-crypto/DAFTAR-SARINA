@@ -71,8 +71,8 @@ def hierarchy():
         else:
             last_error = f"uiautomator dump exit={p.returncode}; output={dump_message!r}"
         print(f"UIAutomator dump attempt {attempt+1}/8 failed: {last_error}")
-        # Refresh the foreground/input pipeline without restarting the app.
-        adb("shell", "input", "keyevent", "82", check=False)
+        # Do not inject MENU or other key events while accessibility is recovering:
+        # they can dismiss the first-run role picker and mutate the UI under test.
         time.sleep(min(2 + attempt * 2, 10))
     log = adb("logcat", "-d", "-t", "500", check=False)
     relevant = "\n".join(line for line in log.splitlines()
@@ -130,7 +130,10 @@ def launch():
     time.sleep(5)
 
 def main():
-    print("[1/7] App launched and first-run role picker visible")
+    # Guarantee a true first-run state on the disposable CI emulator only.
+    adb("shell", "pm", "clear", PKG)
+    time.sleep(2)
+    print("[1/8] App launched in clean first-run state; verify role picker")
     launch()
     wait_for("این دستگاه مال کیست؟")
     print("[2/7] Select child/tablet role")
