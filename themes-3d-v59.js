@@ -60,6 +60,20 @@
     '[data-theme="berry"] .card,[data-theme="berry"] .sh-card{border:3px double #E879F9!important;border-radius:20px!important;box-shadow:0 0 0 4px rgba(232,121,249,.12)!important}',
     '[data-theme="berry"] .fun-hero,[data-theme="berry"] .hero{background:linear-gradient(145deg,#A21CAF,#E879F9 50%,#F5D0FE)!important}',
 
+    /* v5.15 child palette bridge: target the actual Sarina home classes, not only legacy hero names. */
+    'html[data-theme] body.sh-child{background:var(--bg)!important;background-image:none!important;color:var(--ink)!important}',
+    'html[data-theme] body.sh-child .sh-hero,html[data-theme] body.sh-child .fun-hero,html[data-theme] body.sh-child .hero{background:var(--hero)!important}',
+    'html[data-theme] body.sh-child .sh-card,html[data-theme] body.sh-child .card,html[data-theme] body.sh-child .cal-card,html[data-theme] body.sh-child .prize-box{background:var(--surface)!important;border-color:var(--line)!important}',
+    'html[data-theme] body.sh-child .sh-card h2,html[data-theme] body.sh-child .sh-task .t{color:var(--ink)!important}',
+    'html[data-theme] body.sh-child .sh-bar i,html[data-theme] body.sh-child .cal-bar i{background:var(--hero)!important}',
+    'html[data-theme] body.sh-child .sh-hchip,html[data-theme] body.sh-child .sh-mini button{border-color:var(--line)!important}',
+    'html[data-theme] body.sh-child .sh-nav-sheet{background:var(--surface)!important;color:var(--ink)!important}',
+    'html[data-theme] body.sh-child .sh-nav-sheet-h{border-color:var(--line)!important;color:var(--ink)!important}',
+    'html[data-theme] body.sh-child .sh-nav-x{background:var(--accent-soft)!important;color:var(--accent-deep)!important}',
+    'html[data-theme] body.sh-child #mainTabs button[aria-selected="true"],html[data-theme] body.sh-child .fun-tabs button[aria-selected="true"]{background:var(--accent-soft)!important;color:var(--accent-deep)!important}',
+    'html[data-theme] body.sh-child .sh-task.pend{background:var(--accent-soft)!important;border-color:var(--line)!important}',
+    'html[data-theme] body.sh-child .sh-task .acts .ok{border-color:var(--line)!important}',
+    'html[data-theme] body.sh-child .sh-task .acts .no{border-color:var(--line)!important}',
     '[data-theme] .card,[data-theme] .sh-card{box-shadow:0 8px 18px rgba(0,0,0,.08)!important}',
     '[data-theme] .ok.on,[data-theme] button.ok.on{box-shadow:0 4px 0 rgba(0,0,0,.10)!important}'
   ].join('');
