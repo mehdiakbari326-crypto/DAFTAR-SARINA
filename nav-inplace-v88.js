@@ -1,6 +1,4 @@
-/* nav-inplace-v88: tab/day/range without full-page rebuild
- * Keep shell + header + tabs fixed; only swap <main> content.
- */
+/* nav-inplace-v88-fix — preserve weather widget across main-content swaps */
 (function(){
   if(window.__navInplace88) return;
   window.__navInplace88=true;
@@ -41,19 +39,11 @@
       if(tabs){
         tabs.querySelectorAll('[data-act="view"]').forEach(function(btn){
           var bv=btn.getAttribute('data-v');
-          var special=btn.getAttribute('data-special');
-          var on=(!special && (bv===v || (bv==='today' && (!v||v==='today'))));
-          btn.setAttribute('aria-selected', on?'true':'false');
-          if(on) btn.classList.add('active','on');
-          else btn.classList.remove('active','on');
+          var on=bv===v;
+          btn.classList.toggle('active',on);
+          btn.setAttribute('aria-selected',on?'true':'false');
         });
       }
-      document.querySelectorAll('.nav [data-act="view"]').forEach(function(btn){
-        var bv=btn.getAttribute('data-v');
-        var on=(bv===v || (bv==='today' && (!v||v==='today')));
-        btn.classList.toggle('active', on);
-        btn.setAttribute('aria-selected', on?'true':'false');
-      });
     }catch(e){}
   }
 
@@ -63,7 +53,21 @@
     if(!main || html==null) return false;
     var h=main.offsetHeight||0;
     if(h>80) main.style.minHeight=h+'px';
+
+    // The weather widget is injected dynamically into <main>. Detach it before
+    // replacing the page body, then restore the same node at the top.
+    var wxSlot=null;
+    try{
+      wxSlot=document.getElementById('wxSlot');
+      if(wxSlot && wxSlot.parentNode) wxSlot.parentNode.removeChild(wxSlot);
+    }catch(e){ wxSlot=null; }
+
     main.innerHTML=html;
+
+    try{
+      if(wxSlot) main.insertBefore(wxSlot,main.firstChild);
+    }catch(e){}
+
     try{
       var v=(typeof view!=='undefined'?view:'today');
       selectTabs(v);
@@ -91,46 +95,39 @@
         }
       }catch(e){}
     }
-    setTimeout(function(){ navBusy=false; }, 80);
+    setTimeout(function(){ navBusy=false; },80);
     return true;
   }
 
-  document.addEventListener('click', function(e){
+  document.addEventListener('click',function(e){
     var t=e.target && e.target.closest && e.target.closest('[data-act]');
     if(!t) return;
     var a=t.getAttribute('data-act');
     if(!a) return;
     var d=t.dataset||{};
-
     if(a==='view'){
       if(t.getAttribute('data-special')==='mascot' || t.getAttribute('data-special')==='theme') return;
       var v=t.getAttribute('data-v')||d.v;
       if(!v) return;
-      e.preventDefault();
-      e.stopPropagation();
-      doNav('view', function(){ try{ view=v; }catch(err){} });
+      e.preventDefault(); e.stopPropagation();
+      doNav('view',function(){ try{ view=v; }catch(err){} });
       return;
     }
     if(a==='day'){
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       var n=+(t.getAttribute('data-n')||d.n||0);
-      doNav('day', function(){
-        try{
-          if(typeof addDays==='function' && typeof curKey!=='undefined')
-            curKey=addDays(curKey, n);
-        }catch(err){}
+      doNav('day',function(){
+        try{ if(typeof addDays==='function' && typeof curKey!=='undefined') curKey=addDays(curKey,n); }catch(err){}
       });
       return;
     }
     if(a==='range'){
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       var rn=+(t.getAttribute('data-n')||d.n||7);
-      doNav('range', function(){ try{ reportRange=rn; }catch(err){} });
+      doNav('range',function(){ try{ reportRange=rn; }catch(err){} });
       return;
     }
-  }, true);
+  },true);
 
   function patchRender(){
     if(typeof render!=='function') return false;
@@ -143,7 +140,7 @@
           if(swapMainOnly()) return;
         }
       }catch(e){}
-      return _r.apply(this, arguments);
+      return _r.apply(this,arguments);
     };
     render.__nav88=true;
     return true;
@@ -164,8 +161,8 @@
   (function boot(){
     n++;
     patchRender();
-    if(n<40) setTimeout(boot, 100);
+    if(n<40) setTimeout(boot,100);
   })();
 
-  console.log('nav-inplace-v88: tabs swap main only (no full rebuild)');
+  console.log('nav-inplace-v88-fix: preserves weather slot');
 })();

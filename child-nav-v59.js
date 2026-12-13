@@ -17,7 +17,7 @@
     var tabs=document.getElementById('mainTabs')||document.querySelector('.fun-tabs');
     if(!tabs) return;
     var view=(typeof window.view!=='undefined'?window.view:'today');
-    if(tabs.dataset.stableNav==='1' && tabs.querySelectorAll('button').length>=5){
+    if(tabs.dataset.stableNav==='1' && tabs.querySelectorAll('button').length>=6){
       tabs.querySelectorAll('button').forEach(function(btn){
         var v=btn.getAttribute('data-v');
         var special=btn.getAttribute('data-special');
@@ -31,7 +31,8 @@
       {v:'mascot', icon:'\ud83e\udd84', lab:'\u0645\u0627\u0633\u06a9\u0648\u062a', special:'mascot'},
       {v:'health', icon:'\ud83e\udd57', lab:'\u0633\u0644\u0627\u0645\u062a\u06cc'},
       {v:'theme', icon:'\ud83c\udfa8', lab:'\u062a\u0645 \u0645\u0646', special:'theme'},
-      {v:'rewards', icon:'\ud83c\udf81', lab:'\u062c\u0648\u0627\u06cc\u0632'}
+      {v:'rewards', icon:'\ud83c\udf81', lab:'\u062c\u0648\u0627\u06cc\u0632'},
+      {v:'token', icon:'\ud83d\udd10', lab:'\u0627\u062a\u0635\u0627\u0644', special:'token'}
     ];
     var h='';
     items.forEach(function(t){
@@ -91,6 +92,17 @@
       });
       h+='</div>';
       tmp.innerHTML=h;
+    } else if(kind==='token'){
+      title.textContent='\ud83d\udd10 \u0627\u062a\u0635\u0627\u0644 \u0627\u0645\u0646 \u062e\u0627\u0646\u0648\u0627\u062f\u0647';
+      body.innerHTML='';
+      if(window.__sarinaCloudAuth && typeof window.__sarinaCloudAuth.renderSection==='function'){
+        var panel=document.createElement('div');
+        panel.innerHTML=window.__sarinaCloudAuth.renderSection();
+        body.appendChild(panel.firstElementChild);
+        setTimeout(function(){try{window.__sarinaCloudAuth.refreshStatus();}catch(e){}},0);
+      } else {
+        body.innerHTML='<p class="muted" style="padding:12px;text-align:center">\u0628\u062e\u0634 \u0627\u062a\u0635\u0627\u0644 \u0627\u0645\u0646 \u0647\u0646\u0648\u0632 \u0628\u0627\u0631\u06af\u0630\u0627\u0631\u06cc \u0646\u0634\u062f\u0647 \u0627\u0633\u062a\u061b \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06cc\u06a9\u200c\u0628\u0627\u0631 \u0628\u0628\u0646\u062f\u06cc\u062f \u0648 \u0628\u0627\u0632 \u06a9\u0646\u06cc\u062f.</p>';
+      }
     } else if(kind==='mascot'){
       title.textContent='\u2728 \u062f\u0648\u0633\u062a\u0627\u0646 \u067e\u0646\u0628\u0647\u200c\u0627\u06cc';
       body.innerHTML='';
@@ -153,7 +165,7 @@
     var st=document.createElement('style');
     st.id='child-nav-v59-css';
     st.textContent=[
-      'body.sh-child .fun-tabs, #mainTabs{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:4px!important}',
+      'body.sh-child .fun-tabs, #mainTabs{display:grid!important;grid-template-columns:repeat(6,1fr)!important;gap:4px!important}',
       'body.sh-child .fun-tabs button, #mainTabs button{min-width:0!important;padding:8px 2px!important;font-size:10px!important;border-radius:14px!important}',
       'body.sh-child .fun-tabs .tab-icon, #mainTabs .tab-icon{font-size:18px!important;display:block;line-height:1.2}',
       'body.sh-child .fun-tabs button[aria-selected="true"], #mainTabs button[aria-selected="true"]{background:rgba(255,255,255,.35)!important;box-shadow:0 4px 12px rgba(0,0,0,.12)}',

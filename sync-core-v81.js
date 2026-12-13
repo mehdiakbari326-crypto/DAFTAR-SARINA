@@ -260,7 +260,7 @@
       var s=localStorage.getItem('daftar-cloud-api');
       if(s&&s.indexOf('https://')===0) return s.replace(/\/+$/,'')+'/family/sarina';
     }catch(e){}
-    return 'https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+    return 'https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina';
   }
 
   function httpGet(url){
@@ -291,6 +291,7 @@
   var writing=false;
 
   function corePull(opts){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     opts=opts||{};
     if(isTyping() && !opts.force) return Promise.resolve(false);
     var t=now();
@@ -318,6 +319,7 @@
   }
 
   function corePush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
     if(writing) return Promise.resolve(false);
     if(!window.S) return Promise.resolve(false);
     var t=now();
@@ -352,6 +354,7 @@
   }
 
   function schedulePush(){
+    if(window.__SARINA_V5_SYNC_OWNER) return;
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     if(pushTimer) clearTimeout(pushTimer);
     pushTimer=setTimeout(function(){ corePush(); }, PUSH_DEBOUNCE);
@@ -367,6 +370,7 @@
   }
 
   function patchLegacy(){
+    if(window.__SARINA_V5_SYNC_OWNER) return false;
     var a=window.__sarinaSync;
     if(!a) return false;
     if(a.__core81) return true;

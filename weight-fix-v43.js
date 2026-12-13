@@ -49,6 +49,8 @@
       d.notes = d.notes || [];
       d.behaviors = d.behaviors || {};
       d.weight = w;
+      d.weightAt = Math.max(Date.now(),(Number(d.weightAt)||0)+1);
+      d.weightEventId = 'weight-'+d.weightAt.toString(36)+'-'+Math.random().toString(36).slice(2,8);
       S.days[k] = d;
 
       try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
@@ -104,7 +106,12 @@
               Object.keys(S.days).forEach(function(dk){
                 var loc = S.days[dk];
                 if(loc && loc.weight!=null && body.days[dk]){
-                  body.days[dk].weight = loc.weight;
+                  var localAt=Number(loc.weightAt)||0, remoteAt=Number(body.days[dk].weightAt)||0;
+                  if(localAt>remoteAt || (localAt===remoteAt && localAt===0)){
+                    body.days[dk].weight=loc.weight;
+                    body.days[dk].weightAt=localAt;
+                    body.days[dk].weightEventId=loc.weightEventId||'';
+                  }
                 }
               });
               init = Object.assign({}, init, {body: JSON.stringify(body)});

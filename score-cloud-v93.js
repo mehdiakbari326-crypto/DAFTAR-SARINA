@@ -54,17 +54,7 @@
     if(isParent() && flushStickyToS()) pushScores();
   }, 15000);
 
-  document.addEventListener('click', function(e){
-    var t=e.target && e.target.closest && e.target.closest('[data-act]');
-    if(!t) return;
-    var a=t.getAttribute('data-act');
-    if(a==='adj-score' || a==='approve-pending' || a==='mark' || a==='mark-beh' || a==='claim'){
-      setTimeout(function(){
-        flushStickyToS();
-        if(isParent()) pushScores();
-      }, 250);
-    }
-  }, true);
+  
 
   var n=0;
   (function boot(){

@@ -118,12 +118,18 @@
       var k4=p.k||todayKey();
       var d4=JSON.parse(JSON.stringify(typeof getDay==='function'?getDay(k4):((S.days||{})[k4]||{})));
       var w=parseFloat(p.w);
-      if(!isNaN(w)&&w>0){ d4.weight=Math.round(w*10)/10; S.days[k4]=d4; }
+      if(!isNaN(w)&&w>0){ d4.weight=Math.round(w*10)/10; d4.weightAt=Math.max(Date.now(),(Number(d4.weightAt)||0)+1); d4.weightEventId='weight-'+d4.weightAt.toString(36)+'-'+Math.random().toString(36).slice(2,8); S.days[k4]=d4; }
     }else if(item.type==='health-log' || item.type==='log-health'){
       try{
         var items=S.healthItems||[];
         var it=items.find(function(x){return x.id===p.id || x.title===p.title;});
-        if(it){ it.lastDate=p.date||(typeof todayKey==='function'?todayKey():''); }
+        if(it){
+          var healthStamp=Math.max(Date.now(),(Number(it.updatedAt)||0)+1,(Number(it.lastDateAt)||0)+1);
+          it.lastDate=p.date||(typeof todayKey==='function'?todayKey():'');
+          it.lastDateAt=healthStamp;
+          it.updatedAt=healthStamp;
+          it.eventId='health-'+healthStamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
+        }
       }catch(e){}
     }else if(item.type==='suggest-reward'){
       S.rewards=S.rewards||[];
@@ -137,12 +143,22 @@
     var item=S.pendingChanges.find(function(p){return p && p.id===id;});
     if(!item) return;
     applyItem(item);
+    var approvedStones=[];
+    S.pendingChanges.forEach(function(p){
+      if(!p)return;
+      if(p.id===id || logicalKey(p)===logicalKey(item)){
+        approvedStones.push({
+          id:p.id,type:p.type,payload:p.payload||{},
+          status:'approved',ts:Date.now(),tombstone:1
+        });
+      }
+    });
     S.pendingChanges=S.pendingChanges.filter(function(p){
       if(!p) return false;
       if(p.id===id) return false;
       if(logicalKey(p)===logicalKey(item)) return false;
       return true;
-    });
+    }).concat(approvedStones);
     S.pendingChanges=normalizePending(S.pendingChanges);
     forcePush();
     try{ if(typeof showToast==='function') showToast('\u062a\u0623\u06cc\u06cc\u062f \u0634\u062f \u2705'); }catch(e){}
@@ -201,10 +217,7 @@
         });
       }catch(e){}
       var ret=_ap.apply(this, arguments);
-      try{
-        S.pendingChanges=normalizePending(S.pendingChanges||[]);
-        forcePush();
-      }catch(e){}
+      try{ S.pendingChanges=normalizePending(S.pendingChanges||[]); }catch(e){}
       return ret;
     };
     addPending.__pend73=true;

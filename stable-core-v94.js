@@ -9,7 +9,7 @@
   var lastSig='';
   var lastPullAt=0;
   var userUntil=0;
-  var CLOUD='https://sarina-kv.mehdiakbari326.workers.dev/family/sarina';
+  var CLOUD='https://sarina-daftar-v9.mehdiakbari326.workers.dev/family/sarina';
 
   function markUser(){ userUntil=Date.now()+1200; }
   try{
@@ -41,7 +41,10 @@
   function sigOf(d){
     try{
       return String(d._updatedAt||0)+'|'+JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
-        +JSON.stringify(d.days||{})+'|'+(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
+        +JSON.stringify(d.days||{})+'|'+JSON.stringify(d.tasks||[])+'|'+JSON.stringify(d.rewards||[])+'|'
+        +JSON.stringify(d.posBehaviors||[])+'|'+JSON.stringify(d.negBehaviors||[])+'|'+JSON.stringify(d.healthItems||[])+'|'
+        +JSON.stringify(d.parentTasks||[])+'|'+JSON.stringify(d._v5Tombstones||{})+'|'
+        +(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
     }catch(e){ return String(Date.now()); }
   }
 
@@ -49,7 +52,9 @@
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      window.__forceNavRender=true;
+      // Background cloud refresh must use the canonical full render.
+      // __forceNavRender routes through nav-inplace-v88 and can leave stale
+      // home markup behind when a delayed sync refreshes the child dashboard.
       window.__sarinaForceRender=true;
       if(typeof render==='function') render();
     }catch(e){}

@@ -43,23 +43,7 @@
   }
 
   try{
-    document.addEventListener('click', function(e){
-      var t=e.target && e.target.closest && e.target.closest('[data-act]');
-      if(!t) return;
-      var a=t.getAttribute('data-act');
-      if(a!=='mark' && a!=='mark-beh' && a!=='approve' && a!=='reject' && a!=='approve-pending' && a!=='reject-pending' && a!=='approve-all') return;
-      setTimeout(function(){
-        try{
-          var role=(typeof deviceRole!=='undefined')?deviceRole:(localStorage.getItem('daftar-device-role-v2')||'');
-          if(role==='parent' || (typeof isParent!=='undefined' && isParent)){
-            forcePush().then(function(){ forceRender(); });
-          }else{
-            forcePush();
-          }
-        }catch(err){}
-      }, 80);
-      setTimeout(function(){ forceRender(); }, 200);
-    }, true);
+    
   }catch(e){}
 
   function patchSync(){
@@ -86,6 +70,7 @@
 
   setInterval(function(){
     try{
+      if(window.__SARINA_V5_SYNC_OWNER) return;
       if(document.visibilityState!=='visible') return;
       var a=window.__sarinaSync;
       if(a && typeof a.pullSilent==='function') a.pullSilent();

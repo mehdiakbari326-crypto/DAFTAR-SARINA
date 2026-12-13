@@ -331,6 +331,8 @@
     var t=e.target.closest('[data-act]');
     if(!t)return;
     var a=t.getAttribute('data-act');
+    // Date editing is owned by health-date-sync-v34 to avoid duplicate prompts and competing writes.
+    if(a==='edit-health-date'||a==='clear-health-date') return;
 
     if(a==='pick-emoji'){
       e.preventDefault();e.stopPropagation();
@@ -431,6 +433,9 @@
       it3.title=nt3;
       it3.cooldownDays=nd;
       it3.emoji=em;
+      var healthStamp=Math.max(Date.now(),(Number(it3.updatedAt)||0)+1,(Number(it3.lastDateAt)||0)+1);
+      it3.updatedAt=healthStamp;
+      it3.eventId='health-'+healthStamp.toString(36)+'-'+Math.random().toString(36).slice(2,8);
       S.healthItems=items3;
       saveProfile();
       showToast('ویرایش شد ✓');
