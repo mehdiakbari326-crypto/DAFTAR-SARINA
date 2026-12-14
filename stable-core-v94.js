@@ -1,4 +1,6 @@
-/* stable-core-v94 — PHASE A single pull owner + quiet UI */
+/* stable-core-v94 — PHASE A single pull owner + quiet UI
+ * v5.32: cloud softRefresh uses smartRefresh (no full page rebuild)
+ */
 (function(){
   if(window.__stableCore94) return;
   window.__stableCore94=true;
@@ -52,10 +54,15 @@
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      // Background cloud refresh must use the canonical full render.
-      // __forceNavRender routes through nav-inplace-v88 and can leave stale
-      // home markup behind when a delayed sync refreshes the child dashboard.
-      window.__sarinaForceRender=true;
+      // Root-cause fix: cloud data change must NOT rebuild whole page.
+      // Prefer targeted widget refresh (tasks/scores/money). Full render only
+      // if smartRefresh is unavailable or explicitly fails open on empty UI.
+      if(typeof window.smartRefresh==='function'){
+        var handled=window.smartRefresh('cloud');
+        if(handled) return;
+      }
+      // Fallback: coalesced render, never force flag (avoids fighting gates)
+      if(typeof scheduleRender==='function'){ scheduleRender('cloud-fallback'); return; }
       if(typeof render==='function') render();
     }catch(e){}
   }
@@ -67,14 +74,21 @@
     if(Array.isArray(remote.tasks)) S.tasks=remote.tasks;
     if(remote.bonusByDay) S.bonusByDay=remote.bonusByDay;
     if(remote.bonusMeta) S.bonusMeta=remote.bonusMeta;
-    try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
+    if(Array.isArray(remote.rewards)) S.rewards=remote.rewards;
+    if(Array.isArray(remote.claims)) S.claims=remote.claims;
+    if(Array.isArray(remote.posBehaviors)) S.posBehaviors=remote.posBehaviors;
+    if(Array.isArray(remote.negBehaviors)) S.negBehaviors=remote.negBehaviors;
+    if(Array.isArray(remote.healthItems)) S.healthItems=remote.healthItems;
+    if(Array.isArray(remote.parentTasks)) S.parentTasks=remote.parentTasks;
+    if(remote._v5Tombstones) S._v5Tombstones=remote._v5Tombstones;
+    if(remote.goal!=null) S.goal=remote.goal;
+    if(remote.tomanPerStar!=null) S.tomanPerStar=remote.tomanPerStar;
+    try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     return true;
   }
 
   function pull(force){
-    if(busy) return Promise.resolve({ok:false,reason:'busy'});
-    if(!force && document.visibilityState==='hidden') return Promise.resolve({ok:false,reason:'hidden'});
-    if(!force && lastPullAt && (Date.now()-lastPullAt)<12000) return Promise.resolve({ok:false,reason:'rate'});
+    if(busy && !force) return Promise.resolve({ok:false,reason:'busy'});
     if(typeof S==='undefined') return Promise.resolve({ok:false,reason:'noS'});
     busy=true;
     lastPullAt=Date.now();
@@ -135,5 +149,5 @@
     start: function(){}
   };
 
-  console.log('stable-core-v94: PHASE A single pull @'+PULL_MS+'ms');
+  console.log('stable-core-v94: smartRefresh soft path @'+PULL_MS+'ms');
 })();
