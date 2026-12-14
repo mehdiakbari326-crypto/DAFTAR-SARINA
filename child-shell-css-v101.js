@@ -1,16 +1,20 @@
-/* child-shell-css-v101
+/* child-shell-css-v101.1
  * Single CSS authority for child hero + mascot shell.
- * Does not touch sync/score. Themes keep colors; this prevents layout wars.
+ * Inject stylesheet ONCE; on render only re-mark child class.
+ * Does not touch sync/score.
  */
 (function(){
   if(window.__childShellCss101) return;
   window.__childShellCss101=true;
 
-  function inject(){
-    var old=document.getElementById('child-shell-css-v101');
-    if(old) old.remove();
+  var CSS_ID='child-shell-css-v101';
+  var injected=false;
+
+  function injectOnce(){
+    if(injected && document.getElementById(CSS_ID)) return;
+    if(document.getElementById(CSS_ID)){ injected=true; return; }
     var st=document.createElement('style');
-    st.id='child-shell-css-v101';
+    st.id=CSS_ID;
     st.textContent=[
       'body.mu-child .fun-hero, body.mu-child .hero, body.sh-child .fun-hero, body.sh-child .hero,',
       'html.world-on body.mu-child .fun-hero, html.world-on body.mu-child .hero{',
@@ -56,6 +60,7 @@
       'html.world-on .card, html.world-on .sh-card{position:relative;overflow:hidden}'
     ].join('\n');
     document.head.appendChild(st);
+    injected=true;
   }
 
   function markChild(){
@@ -68,36 +73,35 @@
     }catch(e){}
   }
 
-  function boot(){
+  function bootLight(){
     markChild();
-    inject();
+    injectOnce();
   }
 
-  boot();
-  setTimeout(boot, 400);
-  if(typeof render==='function' && !render.__shell101){
+  bootLight();
+  setTimeout(bootLight, 400);
+
+  function hookRender(){
+    if(typeof render!=='function') return false;
+    if(render.__shell101) return true;
     var _r=render;
     render=function(){
       var o=_r.apply(this,arguments);
-      setTimeout(boot, 80);
+      // only class mark; do NOT rebuild stylesheet
+      try{ markChild(); }catch(e){}
       return o;
     };
     render.__shell101=true;
-  } else {
+    return true;
+  }
+
+  if(!hookRender()){
     var n=0;(function w(){
       n++;
-      if(typeof render==='function' && !render.__shell101){
-        var _r=render;
-        render=function(){
-          var o=_r.apply(this,arguments);
-          setTimeout(boot, 80);
-          return o;
-        };
-        render.__shell101=true;
-        return;
-      }
+      if(hookRender()) return;
       if(n<40) setTimeout(w,100);
     })();
   }
-  console.log('child-shell-css-v101 active');
+
+  console.log('child-shell-css-v101.1 once-inject');
 })();
