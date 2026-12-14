@@ -1,11 +1,14 @@
-/* ui-smart-v109 — fundamental split: data sync ≠ full page render
- * Cloud/local data changes update only mutable widgets:
- *   task/behavior rows, scores, money bank, pending labels
- * Full render reserved for: tab change, structural settings, role/pin
+/* ui-smart-v109b — data sync ≠ full page render
+ * - Status/score changes: patch in place (no jump)
+ * - Structural changes (task list, rewards, health defs, behaviors list):
+ *   allow one coalesced full render so UI stays correct
  */
 (function(){
-  if (window.__uiSmart109) return;
+  if (window.__uiSmart109b) return;
+  window.__uiSmart109b = true;
   window.__uiSmart109 = true;
+
+  var lastStruct = '';
 
   function todayK(){
     try{
@@ -14,6 +17,20 @@
     }catch(e){}
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function structSig(){
+    try{
+      var t = (S.tasks || []).map(function(x){ return (x&&x.id)+':'+(x&&x.title); }).join('|');
+      var p = (S.posBehaviors || []).join('|');
+      var n = (S.negBehaviors || []).join('|');
+      var r = (S.rewards || []).map(function(x){ return (x&&x.id)+':'+(x&&x.title)+':'+(x&&x.cost); }).join('|');
+      var h = (S.healthItems || []).map(function(x){ return (x&&x.id)+':'+(x&&x.title); }).join('|');
+      var pt = (S.parentTasks || []).map(function(x){ return (x&&x.id)+':'+(x&&x.title); }).join('|');
+      var g = String(S.goal||'')+'|'+String(S.tomanPerStar||'');
+      var pend = (S.pendingChanges || []).length;
+      return [t,p,n,r,h,pt,g,pend].join('##');
+    }catch(e){ return String(Date.now()); }
   }
 
   function taskStatus(id, k){
@@ -27,12 +44,11 @@
 
   function behStatus(kind, title, k){
     try{
-      if (typeof getBehStatus === 'function') return getBehStatus(k || todayK(), kind, title);
+      if (typeof getBehStatus === 'function') return getBehStatus(k || todayKey(), kind, title);
       k = k || todayK();
       var day = (S.days || {})[k] || {};
       var b = day.behaviors || {};
-      var key = kind + ':' + title;
-      return b[key] || null;
+      return b[kind + ':' + title] || null;
     }catch(e){ return null; }
   }
 
@@ -94,41 +110,49 @@
     try{ window.dispatchEvent(new CustomEvent('sarina-smart-refresh', { detail: { reason: 'scores' } })); }catch(e){}
   }
 
-  function needsFullStructural(){
+  function coalesceFull(reason){
     try{
-      if (typeof view !== 'undefined') {
-        if (view === 'settings' || view === 'report') return true;
+      if (typeof scheduleRender === 'function') { scheduleRender(reason || 'struct'); return; }
+      if (typeof render === 'function') {
+        if (!window.__smartFullTimer) {
+          window.__smartFullTimer = setTimeout(function(){
+            window.__smartFullTimer = null;
+            try{ render(); }catch(e){}
+          }, 180);
+        }
       }
     }catch(e){}
-    return false;
   }
 
   function smartRefresh(reason){
     reason = reason || 'data';
-    if (needsFullStructural() && reason === 'cloud') {
-      try{
-        if (typeof scheduleRender === 'function') scheduleRender('cloud-struct');
-        else if (typeof render === 'function') {
-          if (!window.__smartFullTimer) {
-            window.__smartFullTimer = setTimeout(function(){
-              window.__smartFullTimer = null;
-              try{ render(); }catch(e){}
-            }, 200);
-          }
-        }
-      }catch(e){}
+    var sig = structSig();
+    var structural = (lastStruct && sig !== lastStruct);
+    if (!lastStruct) lastStruct = sig;
+
+    if (structural) {
+      lastStruct = sig;
+      coalesceFull('struct-'+reason);
       return false;
     }
+
+    try{
+      if (typeof view !== 'undefined' && (view === 'settings' || view === 'report')) {
+        coalesceFull('cloud-'+view);
+        return false;
+      }
+    }catch(e){}
 
     var tasks = patchTaskButtons();
     var beh = patchBehButtons();
     patchScoresAndMoney();
+    lastStruct = sig;
 
     if (tasks === 0 && beh === 0) {
       try{
         var main = document.querySelector('#app main, main');
         if (!main || !main.children.length) {
-          if (typeof scheduleRender === 'function') scheduleRender('empty-main');
+          coalesceFull('empty-main');
           return false;
         }
       }catch(e){}
@@ -138,8 +162,13 @@
     return true;
   }
 
+  function noteStructureChanged(){
+    lastStruct = '';
+  }
+
   window.smartRefresh = smartRefresh;
   window.__uiSmartRefresh = smartRefresh;
+  window.__uiNoteStructure = noteStructureChanged;
 
-  console.log('ui-smart-v109 active');
+  console.log('ui-smart-v109b active');
 })();
