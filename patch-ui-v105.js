@@ -1,7 +1,7 @@
 /* patch-ui-v105 — P0 partial UI for task mark + scores
  * - After mark, sync row classes from S (authoritative)
  * - Refresh visible score chips without full app.innerHTML
- * - Hint register-stable to skip delayed full render when patch ok
+ * - Hint register-stable / no-jump to skip delayed full render when patch ok
  * Does NOT change sync/cloud/ledger logic.
  */
 (function(){
@@ -47,8 +47,7 @@
         var row = btn.closest('.sh-task, .task, .task-row, .beh-item, .bh-row, .behavior-row, [class*="task"]');
         if (!row) row = btn.parentElement && btn.parentElement.parentElement;
         if (row) {
-          var key = row;
-          if (!seen[key]) { seen[key] = 1; rows.push(row); }
+          if (!seen[row]) { seen[row] = 1; rows.push(row); }
         }
       });
     }catch(e){}
@@ -102,7 +101,7 @@
   }
 
   function patchScores(){
-    var dayPts = num(['safeDayScore', 'dayScore']);
+    var dayPts = num(['safeDayScore', 'dayScore', 'dayTotal']);
     var weekPts = num(['safeWeekScore', 'weekScore']);
     var avail = num(['safeAvailable', 'availablePoints']);
     var goal = 15;
@@ -120,12 +119,9 @@
     setAll('[data-score="week"]', fa(weekPts));
     setAll('[data-score="available"]', fa(avail));
     setAll('[data-score="goal"]', fa(goal));
-
-    // prize boxes used in child home
     setAll('.prize-box.day .pb-val', fa(dayPts) + ' امتیاز');
     setAll('.prize-box.week .pb-val', fa(weekPts) + ' امتیاز');
 
-    // progress bar fill if present
     try{
       var pct = goal > 0 ? Math.max(0, Math.min(100, Math.round((weekPts / goal) * 100))) : 0;
       document.querySelectorAll('.sh-bar > i, .sh-bar i').forEach(function(el){
@@ -142,6 +138,7 @@
     try{ patchScores(); }catch(e){}
     if (ok) {
       try{ window.__sarinaSkipNextRender = true; }catch(e){}
+      try{ window.__sarinaMarkLockUntil = Date.now()+2500; }catch(e){}
       try{ window.__patchUi105At = Date.now(); }catch(e){}
     }
     return ok;
@@ -167,7 +164,6 @@
     }
   };
 
-  // After mark click: app2 mutDay runs in bubble; we patch shortly after
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('[data-act="mark"]');
     if (!t) return;
@@ -177,7 +173,6 @@
     setTimeout(function(){ afterMark(id); }, 80);
   }, true);
 
-  // Light CSS so on-state is visible even without full restyle
   try{
     if (!document.getElementById('patch-ui-v105-css')) {
       var st = document.createElement('style');
