@@ -38,8 +38,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2430
-          NAME="5.22"
+          CODE=2431
+          NAME="5.23"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -69,6 +69,8 @@ jobs:
           test -f www/worlds-mascot-v99.js
           test -f www/mascot-unify-v100.js
           test -f www/child-shell-css-v101.js
+          test -f www/theme-claim-v47.js
+          test "$(wc -c < www/theme-claim-v47.js)" -gt 1000
           test -f www/sync-v5-merge.js
           test -f www/sync-v5-adapter.js
           test -f www/cloud-auth-v5.js
@@ -105,7 +107,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.22';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.23';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -115,6 +117,7 @@ jobs:
           node --check www/worlds-mascot-v99.js
           node --check www/mascot-unify-v100.js
           node --check www/child-shell-css-v101.js
+          node --check www/theme-claim-v47.js
           node --check www/mascot-kawaii-v60.js
           node --test tests/task-integrity-v98.test.mjs
           node --test tests/score-ledger-v97.test.mjs
