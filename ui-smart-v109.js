@@ -44,7 +44,7 @@
 
   function behStatus(kind, title, k){
     try{
-      if (typeof getBehStatus === 'function') return getBehStatus(k || todayKey(), kind, title);
+      if (typeof getBehStatus === 'function') return getBehStatus(k || todayK(), kind, title);
       k = k || todayK();
       var day = (S.days || {})[k] || {};
       var b = day.behaviors || {};
