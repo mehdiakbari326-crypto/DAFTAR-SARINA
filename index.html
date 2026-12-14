@@ -35,6 +35,21 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 </head>
 <body>
 <div id="app" dir="rtl"></div>
+<script>
+/* mark-gate early: capture marks before app2, defer to window.__markFixHandle */
+(function(){
+  document.addEventListener('click', function(e){
+    var t=e.target && e.target.closest && e.target.closest('[data-act="mark"],[data-act="mark-beh"]');
+    if(!t) return;
+    if(typeof window.__markFixHandle==='function'){
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      window.__markFixHandle(t);
+    }
+  }, true);
+})();
+</script>
 <script src="app.js"></script>
 <script src="app2.js"></script>
 <script src="persist-guard.js"></script>
@@ -141,5 +156,6 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <script src="money-display-v107.js"></script>
 <script src="money-persist-v108.js"></script>
 <script src="no-jump-v108.js"></script>
+<script src="mark-fix-v110.js"></script>
 </body>
 </html>
