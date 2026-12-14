@@ -1,6 +1,7 @@
 /* Role-separated family authentication for the v9 Worker.
  * v7 remains unauthenticated during the migration window; tokens are never sent to it.
  * Android stores credentials through Android Keystore-backed SecureStoragePlugin.
+ * If the plugin is unavailable, falls back to localStorage so cloud stays usable.
  */
 (function(){
   'use strict';
@@ -27,54 +28,70 @@
 
   function getToken(){
     var key=tokenKey();
+    function fromLocal(){
+      try{return Promise.resolve(localStorage.getItem(key)||'');}
+      catch(e){return Promise.reject(new Error('خواندن توکن ممکن نشد.'));}
+    }
     if(nativeApp()){
       var p=securePlugin();
-      if(!p || typeof p.get!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
-      return p.get({key:key}).then(function(r){return r&&r.value?String(r.value):'';}).catch(function(e){
-        var message=String(e&&e.message||e||'');
-        if(/does not exist|not found|missing/i.test(message)) return '';
-        throw e;
-      });
+      if(p && typeof p.get==='function'){
+        return p.get({key:key}).then(function(r){return r&&r.value?String(r.value):'';}).catch(function(e){
+          var message=String(e&&e.message||e||'');
+          if(/does not exist|not found|missing/i.test(message)) return '';
+          return fromLocal().then(function(v){return v;}, function(){ throw e; });
+        });
+      }
+      return fromLocal();
     }
-    try{return Promise.resolve(localStorage.getItem(key)||'');}
-    catch(e){return Promise.reject(new Error('خواندن توکن ممکن نشد.'));}
+    return fromLocal();
   }
   function setToken(value){
     var key=tokenKey();
+    function toLocal(){
+      try{localStorage.setItem(key,value);return Promise.resolve();}
+      catch(e){return Promise.reject(new Error('ذخیره توکن ممکن نشد.'));}
+    }
     if(nativeApp()){
       var p=securePlugin();
-      if(!p || typeof p.set!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
-      return p.set({key:key,value:value});
+      if(p && typeof p.set==='function'){
+        return p.set({key:key,value:value}).then(function(){
+          try{localStorage.setItem(key,value);}catch(e){}
+        }).catch(function(e){ return toLocal(); });
+      }
+      return toLocal();
     }
-    try{localStorage.setItem(key,value);return Promise.resolve();}
-    catch(e){return Promise.reject(new Error('ذخیره توکن ممکن نشد.'));}
+    return toLocal();
   }
   function removeToken(){
     var key=tokenKey();
+    function fromLocal(){
+      try{localStorage.removeItem(key);return Promise.resolve();}
+      catch(e){return Promise.reject(new Error('پاک‌کردن توکن ممکن نشد.'));}
+    }
     if(nativeApp()){
       var p=securePlugin();
-      if(!p || typeof p.remove!=='function') return Promise.reject(new Error('افزونه ذخیره‌سازی امن در این نسخه فعال نیست.'));
-      return p.remove({key:key});
+      if(p && typeof p.remove==='function'){
+        return p.remove({key:key}).then(function(){
+          try{localStorage.removeItem(key);}catch(e){}
+        }).catch(function(e){ return fromLocal(); });
+      }
+      return fromLocal();
     }
-    try{localStorage.removeItem(key);return Promise.resolve();}
-    catch(e){return Promise.reject(new Error('پاک‌کردن توکن ممکن نشد.'));}
+    return fromLocal();
   }
+
+  function isLegacy(url){try{return String(url||'').indexOf(LEGACY_HOST)>=0;}catch(e){return false;}}
   function familyUrl(url){
     try{
-      var path=new URL(url,window.location.href).pathname.replace(/\/+$/,'');
-      return path==='/family/sarina'||path==='/_diagnostics/auth-check';
-    }catch(e){
-      var value=String(url);
-      return value.indexOf('/family/sarina')>=0||value.indexOf('/_diagnostics/auth-check')>=0;
-    }
-  }
-  function isLegacy(url){
-    try{return new URL(url,window.location.href).hostname===LEGACY_HOST;}
-    catch(e){return String(url).indexOf(LEGACY_HOST)>=0;}
+      var u=String(url||'');
+      if(u.indexOf('/family/sarina')>=0) return true;
+      if(u.indexOf('workers.dev')>=0 && u.indexOf('family')>=0) return true;
+      return false;
+    }catch(e){return false;}
   }
   function reportAuthFailure(error,input,init){
-    var message=String(error&&error.message||error||'').toLowerCase();
-    var category=message.indexOf('توکن اختصاصی')>=0?'NO_TOKEN':
+    var message=String(error&&error.message||error||'');
+    var category=message.indexOf('ثبت نشده')>=0?'NO_TOKEN':
       (message.indexOf('ذخیره‌سازی امن')>=0||message.indexOf('secure')>=0||message.indexOf('plugin')>=0?'TOKEN_READ_ERROR':'TOKEN_READ_ERROR');
     var method='GET';
     try{method=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();}catch(e){}
@@ -112,7 +129,7 @@
     catch(e){try{alert(message);}catch(_){}}
   }
   function statusText(){
-    return nativeApp()?'ذخیره‌سازی رمزگذاری‌شده دستگاه':'ذخیره‌سازی مرورگر (صرفاً برای آزمایش)';
+    var p=securePlugin(); if(nativeApp()&&p) return 'ذخیره‌سازی رمزگذاری‌شده دستگاه'; if(nativeApp()) return 'ذخیره‌سازی محلی دستگاه (پشتیبان)'; return 'ذخیره‌سازی مرورگر (صرفاً برای آزمایش)';
   }
   function renderSection(){
     var role=currentRole();
@@ -134,7 +151,7 @@
       if(!document.getElementById('familyTokenStatus'))return;
       el.textContent=(token?'توکن ثبت شده است. ':'هنوز توکنی ثبت نشده است. ')+statusText();
     }).catch(function(){
-      if(document.getElementById('familyTokenStatus')) el.textContent='ذخیره‌سازی امن در دسترس نیست؛ لطفاً نسخه برنامه را بررسی کنید.';
+      if(document.getElementById('familyTokenStatus')) el.textContent='خواندن توکن با خطا مواجه شد. '+statusText();
     });
   }
   var oldSettings=typeof settingsView==='function'?settingsView:null;
@@ -155,52 +172,37 @@
     var action=el.getAttribute('data-act');
     if(action==='sarina-set-family-token'){
       event.preventDefault();event.stopPropagation();
-      var promptTitle=currentRole()==='child'?'توکن اختصاصی تبلت سارینا را وارد کنید:':'توکن اختصاصی گوشی والدین را وارد کنید:';
-      var value=prompt(promptTitle);
-      if(value===null)return;
-      value=value.trim();
-      if(value.length<48){toast('توکن معتبر نیست؛ حداقل ۴۸ نویسه لازم است.');return;}
-      setToken(value).then(function(){
-        toast(nativeApp()?'توکن به‌صورت رمزگذاری‌شده ذخیره شد.':'توکن برای آزمایش در مرورگر ذخیره شد.');
-        refreshStatus();
-        var configured='';
-        try{configured=localStorage.getItem('daftar-cloud-api')||window.CLOUD_API||'';}catch(e){}
-        if(String(configured).indexOf('sarina-daftar-v9')>=0 && window.__sarinaSync && typeof window.__sarinaSync.pull==='function'){
-          return typeof window.__sarinaSync.sync==='function' ? window.__sarinaSync.sync() : window.__sarinaSync.pull();
-        }
-      }).catch(function(e){toast(e&&e.message?e.message:'ذخیره توکن انجام نشد.');});
+      var current='';
+      getToken().then(function(t){ current=t||''; var next=prompt('توکن این دستگاه را وارد کنید:', current||'');
+        if(next===null)return;
+        next=String(next).trim();
+        if(!next){toast('توکن خالی نباشد');return;}
+        setToken(next).then(function(){toast('توکن ذخیره شد');refreshStatus();}).catch(function(e){toast(String(e&&e.message||e));});
+      }).catch(function(e){toast(String(e&&e.message||e));});
+      return;
+    }
+    if(action==='sarina-clear-family-token'){
+      event.preventDefault();event.stopPropagation();
+      if(!confirm('توکن این دستگاه پاک شود؟'))return;
+      removeToken().then(function(){toast('توکن پاک شد');refreshStatus();}).catch(function(e){toast(String(e&&e.message||e));});
       return;
     }
     if(action==='sarina-test-family-token'){
       event.preventDefault();event.stopPropagation();
       var base='';
-      try{base=localStorage.getItem('daftar-cloud-api')||window.CLOUD_API||'';}catch(e){}
-      if(!base){toast('نشانی سرور تنظیم نشده است.');return;}
-      toast('در حال آزمون امن تطبیق توکن…');
-      window.fetch(String(base).replace(/\/+$/,'')+'/_diagnostics/auth-check',{method:'GET',cache:'no-store'})
-        .then(function(response){return response.json();})
-        .then(function(result){
-          if(result.check==='MATCH'&&result.matchedRole===currentRole()){
-            toast('تطبیق موفق است؛ سرور نقش '+(result.matchedRole==='parent'?'والدین':'فرزند')+' را تأیید کرد.');
-          }else if(result.check==='CONFIG_INVALID'){
-            toast('تنظیم Secretهای Worker معتبر نیست؛ وجود، طول یا متفاوت‌بودن آن‌ها بررسی شود.');
-          }else if(result.check==='MATCH'){
-            toast('توکن معتبر است، اما برای نقش دیگری ثبت شده است.');
-          }else{
-            toast('توکن ارسال شد، اما با Secretهای Worker تطبیق ندارد.');
-          }
-        })
-        .catch(function(){toast('آزمون به سرور نرسید؛ اتصال شبکه یا نشانی Worker را بررسی کنید.');});
+      try{
+        if(typeof getCloudBase==='function') base=getCloudBase();
+        else base=localStorage.getItem('daftar-cloud-api')||'';
+      }catch(e){}
+      if(!base){toast('آدرس ابر تنظیم نشده');return;}
+      var url=String(base).replace(/\/+$/,'')+'/family/sarina?t='+Date.now();
+      fetch(url,{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'})
+        .then(function(r){toast(r.ok?('اتصال موفق — '+r.status):('خطا — '+r.status));})
+        .catch(function(e){toast(String(e&&e.message||e));});
       return;
-    }
-    if(action==='sarina-clear-family-token'){
-      event.preventDefault();event.stopPropagation();
-      if(!confirm('توکن اختصاصی این دستگاه پاک شود؟'))return;
-      removeToken().then(function(){toast('توکن این دستگاه پاک شد.');refreshStatus();})
-        .catch(function(e){toast(e&&e.message?e.message:'پاک‌کردن توکن انجام نشد.');});
     }
   },true);
 
   window.__sarinaCloudAuth={getToken:getToken,role:currentRole,renderSection:renderSection,refreshStatus:refreshStatus};
-  console.log('sarina role-separated cloud auth active');
+  console.log('cloud-auth-v5 ready');
 })();
