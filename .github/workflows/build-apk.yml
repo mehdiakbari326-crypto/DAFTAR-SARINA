@@ -8,6 +8,10 @@ on:
       - master
       - fix/health-sync-complete-5-14
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,8 +42,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2440
-          NAME="5.32"
+          CODE=2441
+          NAME="5.33"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -75,6 +79,7 @@ jobs:
           test "$(wc -c < www/app.js)" -gt 40000
           test -f www/ui-smart-v109.js
           test -f www/stable-core-v94.js
+          test -f www/cloud-auth-entry.bundle.js
           grep -q 'ui-smart-v109' www/index.html
           grep -q 'smartRefresh' www/stable-core-v94.js
 
@@ -100,7 +105,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.32';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.33';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -113,7 +118,13 @@ jobs:
           grep -q 'version.js' www/index.html || sed -i 's|</body>|<script src="version.js"></script>\n</body>|' www/index.html
 
       - name: Create Android project
-        run: npx cap add android
+        run: |
+          set -e
+          rm -rf android
+          npx cap add android
+          test -f android/app/build.gradle
+          echo "android project ready"
+          ls -la android/app/
 
       - name: Configure version and signing
         env:
@@ -121,15 +132,66 @@ jobs:
           APP_VERSION_CODE: ${{ steps.ver.outputs.code }}
         run: |
           set -e
-          mkdir -p android/app
-          if [ -f debug.keystore.b64 ]; then base64 -d debug.keystore.b64 > android/app/debug.keystore; fi
           GRADLE=android/app/build.gradle
           test -f "$GRADLE"
-          sed -i 's/applicationId .*/applicationId "com.daftar.roozane"/' "$GRADLE"
-          if grep -q versionCode "$GRADLE"; then sed -i "s/versionCode .*/versionCode ${APP_VERSION_CODE}" "$GRADLE"; else sed -i "/applicationId/a\        versionCode ${APP_VERSION_CODE}" "$GRADLE"; fi
-          if grep -q versionName "$GRADLE"; then sed -i "s/versionName .*/versionName \"${APP_VERSION}\"/" "$GRADLE"; else sed -i "/versionCode/a\        versionName \"${APP_VERSION}\"/" "$GRADLE"; fi
-          printf '%s\n' 'android {' '    signingConfigs {' '        fixedDebug {' '            storeFile file("debug.keystore")' '            keyAlias "androiddebugkey"' '            storePassword "android"' '            keyPassword "android"' '        }' '    }' '    buildTypes {' '        debug {' '            signingConfig signingConfigs.fixedDebug' '        }' '    }' '}' > android/app/signing.gradle
-          grep -q "signing.gradle" "$GRADLE" || echo "apply from: 'signing.gradle'" >> "$GRADLE"
+          echo "=== build.gradle before ==="
+          cat "$GRADLE"
+
+          if [ -f debug.keystore.b64 ]; then
+            base64 -d debug.keystore.b64 > android/app/debug.keystore || true
+          fi
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          code = os.environ.get('APP_VERSION_CODE', '1')
+          name = os.environ.get('APP_VERSION', '1.0')
+          p = Path('android/app/build.gradle')
+          t = p.read_text(encoding='utf-8')
+          t = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.daftar.roozane"', t)
+          if re.search(r'versionCode\s+\d+', t):
+              t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t)
+          else:
+              t = t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
+          if re.search(r'versionName\s+"[^"]*"', t):
+              t = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', t)
+          else:
+              t = t.replace(f'versionCode {code}', f'versionCode {code}\n        versionName "{name}"')
+          if "apply from: 'signing.gradle'" not in t:
+              t = t.rstrip() + "\napply from: 'signing.gradle'\n"
+          p.write_text(t, encoding='utf-8')
+          print('gradle patched')
+          print(p.read_text())
+          PY
+
+          cat > android/app/signing.gradle << 'EOF'
+          android {
+              signingConfigs {
+                  fixedDebug {
+                      storeFile file("debug.keystore")
+                      keyAlias "androiddebugkey"
+                      storePassword "android"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.fixedDebug
+                  }
+              }
+          }
+          EOF
+          if [ ! -f android/app/debug.keystore ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/build.gradle')
+          t=p.read_text()
+          t=t.replace("apply from: 'signing.gradle'\n",'')
+          p.write_text(t)
+          print('no keystore — signing.gradle not applied')
+          PY
+          fi
+          echo "configure done"
 
       - name: Add notification permissions
         run: |
@@ -169,7 +231,6 @@ jobs:
           test -f "$SRC"
           cp "$SRC" "$OUT"
           unzip -t "$OUT" >/tmp/apk-test.txt
-          file "$OUT"
           ls -la "$OUT"
           cp "$OUT" "dist/daftar-sarina-v${APP_VERSION}.apk"
           ls -la dist/
