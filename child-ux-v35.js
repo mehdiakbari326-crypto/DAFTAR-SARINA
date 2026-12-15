@@ -137,17 +137,7 @@
     var a=t.getAttribute('data-act');
 
     if(a==='theme'){
-      try{
-        var tid=t.getAttribute('data-t')||t.dataset.t;
-        if(tid && typeof S!=='undefined'){
-          S.theme=tid;
-          try{ if(typeof applyTheme==='function') applyTheme(); }catch(err){}
-          try{ if(typeof saveProfile==='function') saveProfile(); }catch(err){}
-          try{ if(window.__sarinaSync&&window.__sarinaSync.push) window.__sarinaSync.push(); }catch(err){}
-          try{ showToast('تم عوض شد 🎨'); }catch(err){}
-          try{ render(); }catch(err){}
-        }
-      }catch(err){}
+      /* THEME_CLICK_DISABLED_P1 — owned by theme-stable-v514 (no full render) */
       return;
     }
 
