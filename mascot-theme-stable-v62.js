@@ -83,19 +83,9 @@
 
   try{
     document.addEventListener('click', function(e){
+      /* THEME_CLICK_DISABLED_P1 — theme-stable owns theme; only repaint mascot */
       var th=e.target && e.target.closest && e.target.closest('[data-act="theme"],.sh-theme-btn');
-      if(th){
-        var id=th.getAttribute('data-t');
-        if(id && th.getAttribute('data-locked')!=='1'){
-          try{
-            if(typeof S!=='undefined') S.theme=id;
-            localStorage.setItem('sarina-theme', id);
-            document.documentElement.setAttribute('data-theme', id);
-            if(document.body) document.body.setAttribute('data-theme', id);
-          }catch(err){}
-          setTimeout(applyAll, 120);
-        }
-      }
+      if(th){ setTimeout(applyAll, 150); return; }
       var ms=e.target && e.target.closest && e.target.closest('.sh-pick-mascot,[data-mascot]');
       if(ms){ setTimeout(applyAll, 120); }
     }, true);
