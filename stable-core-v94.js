@@ -1,4 +1,6 @@
-/* stable-core-v94 — PHASE A single pull owner + quiet UI */
+/* stable-core-v94 — PHASE A single pull owner + quiet UI
+ * STEP1 (5.14.6): cloud pull updates memory only — NO full render()
+ */
 (function(){
   if(window.__stableCore94) return;
   window.__stableCore94=true;
@@ -48,25 +50,46 @@
     }catch(e){ return String(Date.now()); }
   }
 
+  /** STEP1: cloud path must NOT rebuild the page. Data already applied in applyRemote. */
   function softRefresh(){
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      // Background cloud refresh must use the canonical full render.
-      // __forceNavRender routes through nav-inplace-v88 and can leave stale
-      // home markup behind when a delayed sync refreshes the child dashboard.
-      window.__sarinaForceRender=true;
-      if(typeof render==='function') render();
+      // intentionally no render() / no __sarinaForceRender
+      // optional number-only widgets (do not rebuild DOM structure)
+      try{
+        if(window.__sarinaQalak && typeof window.__sarinaQalak.paint==='function')
+          window.__sarinaQalak.paint();
+      }catch(e){}
+      try{
+        document.querySelectorAll('.sync-dot,#syncDot').forEach(function(d){
+          d.classList.add('on'); d.classList.remove('off');
+          try{ d.style.background='#3ddc97'; }catch(err){}
+        });
+      }catch(e){}
     }catch(e){}
   }
 
   function applyRemote(remote){
     if(window.__tabletApplyCloud) return window.__tabletApplyCloud(remote);
     if(typeof S==='undefined'||!remote) return false;
+    // memory-only merge (no UI)
     if(remote.days) S.days=remote.days;
     if(Array.isArray(remote.tasks)) S.tasks=remote.tasks;
     if(remote.bonusByDay) S.bonusByDay=remote.bonusByDay;
     if(remote.bonusMeta) S.bonusMeta=remote.bonusMeta;
+    if(Array.isArray(remote.rewards)) S.rewards=remote.rewards;
+    if(Array.isArray(remote.claims)) S.claims=remote.claims;
+    if(Array.isArray(remote.posBehaviors)) S.posBehaviors=remote.posBehaviors;
+    if(Array.isArray(remote.negBehaviors)) S.negBehaviors=remote.negBehaviors;
+    if(Array.isArray(remote.healthItems)) S.healthItems=remote.healthItems;
+    if(Array.isArray(remote.parentTasks)) S.parentTasks=remote.parentTasks;
+    if(Array.isArray(remote.pendingChanges)) S.pendingChanges=remote.pendingChanges;
+    if(remote._v5Tombstones) S._v5Tombstones=remote._v5Tombstones;
+    if(remote.tomanPerStar!=null) S.tomanPerStar=remote.tomanPerStar;
+    if(remote.theme) S.theme=remote.theme;
+    if(remote.weekGoal!=null) S.weekGoal=remote.weekGoal;
+    if(remote._updatedAt!=null) S._updatedAt=remote._updatedAt;
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     return true;
   }
@@ -92,7 +115,7 @@
       if(changed){
         lastSig=s;
         applyRemote(remote);
-        softRefresh();
+        softRefresh(); // STEP1: memory already updated; softRefresh does not call render()
       }
       try{
         document.querySelectorAll('.sync-dot,#syncDot').forEach(function(d){
@@ -135,5 +158,12 @@
     start: function(){}
   };
 
-  console.log('stable-core-v94: PHASE A single pull @'+PULL_MS+'ms');
+  // test hook
+  window.__stableCore94api = {
+    softRefresh: softRefresh,
+    applyRemote: applyRemote,
+    sigOf: sigOf
+  };
+
+  console.log('stable-core-v94: STEP1 memory-only softRefresh @'+PULL_MS+'ms');
 })();
