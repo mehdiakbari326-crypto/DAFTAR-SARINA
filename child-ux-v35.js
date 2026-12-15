@@ -79,20 +79,7 @@
   }catch(e){}
 
   try{
-    if(typeof todayView==='function'){
-      var _tv=todayView;
-      todayView=function(){
-        var html=_tv.apply(this,arguments);
-        try{
-          if(isChild() || (typeof isParent!=='undefined' && !isParent)){
-            if(html.indexOf('child-theme-card')<0){
-              html = html + themePickerHTML();
-            }
-          }
-        }catch(e){}
-        return html;
-      };
-    }
+    /* ANTI-JUMP: do not inject theme grid into todayView */
   }catch(e){}
 
   function hasPendingMark(k, id){
