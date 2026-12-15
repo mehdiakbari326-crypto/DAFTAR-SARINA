@@ -3,11 +3,14 @@
  * STEP2 (5.14.7): softRefresh → smartRefresh partial UI
  * STEP3 (5.14.8): full render only when list structure changes
  * STEP4 (5.14.9): _updatedAt alone does not trigger softRefresh
+ * STEP5 (5.14.10): single pull owner; foreign loops neutralized
  */
 (function(){
   if(window.__stableCore94) return;
   window.__stableCore94=true;
   window.__PHASE_A_STABLE=true;
+  window.__SARINA_V5_SYNC_OWNER=true;
+  window.__SARINA_STABLE_PULL_OWNER=true;
 
   var PULL_MS=15000;
   var busy=false;
@@ -159,10 +162,37 @@
   }
 
   function killForeign(){
-    ['__sarinaCorePullTimer','__sarinaUnifiedPullTimer','__sarinaFixPullTimer'].forEach(function(k){
-      try{ if(window[k]){ clearInterval(window[k]); window[k]=null; } }catch(e){}
+    try{
+      window.__SARINA_V5_SYNC_OWNER=true;
+      window.__PHASE_A_STABLE=true;
+      window.__SARINA_STABLE_PULL_OWNER=true;
+    }catch(e){}
+    ['__sarinaCorePullTimer','__sarinaUnifiedPullTimer','__sarinaFixPullTimer',
+     '__sarinaPullTimer','__syncPullTimer','__cloudPullTimer'].forEach(function(k){
+      try{ if(window[k]){ clearInterval(window[k]); clearTimeout(window[k]); window[k]=null; } }catch(e){}
     });
     try{ if(window.__sarinaEngine && window.__sarinaEngine.stop) window.__sarinaEngine.stop(); }catch(e){}
+    try{
+      if(window.__sarinaSync && !window.__sarinaSync.__owner517){
+        var _pull = function(){ return pull(true); };
+        window.__sarinaSync.pull = _pull;
+        window.__sarinaSync.pullSilent = function(){ return pull(false); };
+        window.__sarinaSync.sync = function(){ return pull(true); };
+        window.__sarinaSync.__owner517 = true;
+      }
+    }catch(e){}
+    try{
+      if(window.__sarinaCoreSync && !window.__sarinaCoreSync.__owner517){
+        window.__sarinaCoreSync.pull = function(){ return pull(true); };
+        window.__sarinaCoreSync.__owner517 = true;
+      }
+    }catch(e){}
+    try{
+      if(window.__sarinaUnifiedSync && !window.__sarinaUnifiedSync.__owner517){
+        window.__sarinaUnifiedSync.pull = function(){ return pull(true); };
+        window.__sarinaUnifiedSync.__owner517 = true;
+      }
+    }catch(e){}
   }
 
   killForeign();
@@ -192,5 +222,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: STEP1-4 content-sig (no _updatedAt alone) @'+PULL_MS+'ms');
+  console.log('stable-core-v94: STEP1-5 single pull owner @'+PULL_MS+'ms');
 })();
