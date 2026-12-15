@@ -22,12 +22,23 @@
     };
   }
 
+  function isChildRole(){
+    try{
+      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
+      return (localStorage.getItem('daftar-device-role-v2')||'')==='child';
+    }catch(e){ return false; }
+  }
   function install(){
     var a=api();
     window.__sarinaSync = window.__sarinaSync || {};
     window.__sarinaSync.pull = a.pull;
-    window.__sarinaSync.push = a.push;
-    window.__sarinaSync.sync = a.sync;
+    // Child: leave push to tablet-sync pending-only; do not reclaim
+    if(!isChildRole()){
+      window.__sarinaSync.push = a.push;
+      window.__sarinaSync.sync = a.sync;
+    }else{
+      try{ if(window.__tabletNeuterChildPush) window.__tabletNeuterChildPush(); }catch(e){}
+    }
     window.__sarinaSimpleSync = a;
   }
   install();

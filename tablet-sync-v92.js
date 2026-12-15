@@ -60,7 +60,7 @@
     if(remote.lastActive) S.lastActive = remote.lastActive;
     if(remote.name) S.name = remote.name;
     if(remote.parentPin) S.parentPin = remote.parentPin;
-    if(Array.isArray(remote.parentTasks)) S.parentTasks = remote.parentTasks;
+    // parentTasks already merged above via mergeById — do NOT blind-assign
     if(remote._daysResetAt) S._daysResetAt = remote._daysResetAt;
     if(remote._claimsResetAt!=null) S._claimsResetAt = remote._claimsResetAt;
 
@@ -70,36 +70,47 @@
   }
 
   function pushPendingOnly(){
-    if(typeof S==='undefined') return Promise.resolve(false);
-    var list=S.pendingChanges||[];
-    if(!list.length) return Promise.resolve(true);
+    if(!isChild()) return Promise.resolve(false);
     var url=cloudUrl();
-    return fetch(url+'?t='+Date.now(),{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'})
-      .then(function(r){ return r.json(); })
-      .then(function(remote){
-        remote=remote||{};
-        var pending=window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[],list) : (remote.pendingChanges||[]).concat(list);
-        var payload=Object.assign({}, remote, {
-          pendingChanges: pending,
-          _updatedAt: Date.now()
-        });
-        return fetch(url,{
-          method:'PUT',
-          headers:{'Content-Type':'application/json','Accept':'application/json'},
-          body:JSON.stringify(payload)
-        }).then(function(res){ return res.ok; });
-      }).catch(function(){ return false; });
+    var payload={};
+    try{
+      payload.pendingChanges = (S && S.pendingChanges) || [];
+      payload._updatedAt = Date.now();
+      payload._from = 'child-pending';
+    }catch(e){ return Promise.resolve(false); }
+    return fetch(url+(url.indexOf('?')>=0?'&':'?')+'t='+Date.now(),{
+      method:'GET', headers:{'Accept':'application/json'}, cache:'no-store'
+    }).then(function(res){
+      if(!res.ok) throw new Error('GET');
+      return res.json();
+    }).then(function(remote){
+      remote = remote || {};
+      var body = Object.assign({}, remote);
+      body.pendingChanges = window.SarinaV5Merge
+        ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[], payload.pendingChanges||[])
+        : (payload.pendingChanges||[]).concat(remote.pendingChanges||[]);
+      body._updatedAt = Date.now();
+      body._from = 'child-pending';
+      return fetch(url,{
+        method:'PUT',
+        headers:{'Content-Type':'application/json','Accept':'application/json'},
+        body:JSON.stringify(body)
+      }).then(function(res){ return res.ok; });
+    }).catch(function(){ return false; });
   }
 
   function neuterChildPush(){
     if(!isChild()) return;
     try{
-      if(window.__sarinaHardPush && !window.__sarinaHardPush.__v92){
-        window.__sarinaHardPush=function(){ return pushPendingOnly(); };
-        window.__sarinaHardPush.__v92=true;
-      }
+      // Always re-bind — other modules may periodically reclaim hardPush
+      window.__sarinaHardPush=function(){ return pushPendingOnly(); };
+      window.__sarinaHardPush.__v92=true;
+      window.__sarinaHardPush.__childPendingOnly=true;
       if(window.__sarinaSync){
         window.__sarinaSync.push=function(){ return pushPendingOnly(); };
+      }
+      if(window.__sarinaCoreSync){
+        window.__sarinaCoreSync.push=function(){ return pushPendingOnly(); };
       }
       try{
         saveProfile=function(){
