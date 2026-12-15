@@ -1,7 +1,6 @@
 /* smart-refresh-v516 — STEP2 partial UI after cloud (no app.innerHTML)
- * STEP3: structSig for list identity (tasks/behaviors/health/rewards)
- * Patches: task/behavior button state, week/day score text, qalak numbers, health
- * Health lastDate is content (patchHealth), not structural — avoids full render
+ * STEP3: structSig for list identity (tasks/behaviors/health/rewards/notes)
+ * Patches: task/behavior buttons, scores, qalak, health, notes list
  */
 (function(){
   if (window.__smartRefresh516) return;
@@ -187,6 +186,69 @@
     }catch(e){}
   }
 
+  function escHtml(s){
+    return String(s==null?'':s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  /** In-place notes list sync (behavior-tasks panel uses div.note) */
+  function patchNotes(){
+    try{
+      var k = todayK();
+      if (!k || typeof S === 'undefined') return false;
+      var notes = ((((S.days||{})[k]||{}).notes)||[]).slice().reverse();
+      var section = null;
+      document.querySelectorAll('section.card').forEach(function(sec){
+        if (section) return;
+        var h = sec.querySelector('h2');
+        if (h && (h.textContent||'').indexOf('رفتار') >= 0) section = sec;
+      });
+      if (!section) {
+        var n0 = document.querySelector('.note');
+        if (n0) section = n0.closest('section.card') || n0.parentElement;
+      }
+      if (!section) return false;
+
+      var list = section.querySelector('.notes-live-list');
+      if (!list) {
+        var existing = section.querySelectorAll(':scope > div .note, :scope .note');
+        list = document.createElement('div');
+        list.className = 'notes-live-list';
+        list.style.marginTop = '8px';
+        if (existing.length) {
+          var parent = existing[0].parentElement;
+          parent.parentNode.insertBefore(list, parent);
+          try { parent.remove(); }catch(e){}
+        } else {
+          var form = section.querySelector('#noteForm');
+          if (form && form.parentNode) form.parentNode.insertBefore(list, form.nextSibling);
+          else section.appendChild(list);
+        }
+      }
+
+      var wantIds = notes.map(function(n){ return n && n.id != null ? String(n.id) : ''; });
+      var sig = wantIds.join('|') + '::' + notes.map(function(n){return n&&(n.t||n.text)||'';}).join('|');
+      var html = '';
+      notes.forEach(function(n){
+        if (!n) return;
+        var id = n.id != null ? String(n.id) : '';
+        var typ = (n.type === 'pos' || n.type === 'p') ? 'pos' : 'neg';
+        var txt = n.t != null ? n.t : (n.text || '');
+        html += '<div class="note" data-note-id="'+escHtml(id)+'">';
+        html += '<span class="pill '+(typ==='pos'?'p':'n')+'">'+(typ==='pos'?'+':'−')+'</span>';
+        html += '<span class="note-text">'+escHtml(txt)+'</span>';
+        html += '<button type="button" class="del" data-act="del-note" data-id="'+escHtml(id)+'">×</button>';
+        html += '</div>';
+      });
+      if (list.getAttribute('data-sig') !== sig) {
+        list.innerHTML = html;
+        list.setAttribute('data-sig', sig);
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+
   /** Structural signature: list identity only — not day marks or health lastDate */
   function structSig(d){
     d = d || (typeof S !== 'undefined' ? S : null);
@@ -207,7 +269,17 @@
       var parentT = (d.parentTasks || []).map(function(t){
         return String(t && (t.id || t.title || t) || '');
       }).join(',');
-      return [tasks, pos, neg, health, rewards, parentT].join('||');
+      var nk = '';
+      try{
+        if (typeof curKey !== 'undefined' && curKey) nk = curKey;
+        else if (typeof todayKey === 'function') nk = todayKey();
+        else nk = new Date().toISOString().slice(0,10);
+      }catch(e){}
+      var dayNotes = ((((d.days||{})[nk]||{}).notes)||[]).map(function(n){
+        if(!n) return '';
+        return String(n.id!=null?n.id:'')+':'+String(n.t||n.text||'');
+      }).join(',');
+      return [tasks, pos, neg, health, rewards, parentT, dayNotes].join('||');
     }catch(e){
       return String(Date.now());
     }
@@ -221,6 +293,7 @@
       patchScoreTexts();
       patchQalak();
       patchHealth();
+      patchNotes();
       patchSyncDot();
       return true;
     }catch(e){
@@ -235,9 +308,10 @@
     scores: patchScoreTexts,
     qalak: patchQalak,
     health: patchHealth,
+    notes: patchNotes,
     all: smartRefresh,
     structSig: structSig
   };
 
-  console.log('smart-refresh-v516 active (STEP2+3+health partial + structSig)');
+  console.log('smart-refresh-v516 active (+notes patch + notes in structSig)');
 })();
