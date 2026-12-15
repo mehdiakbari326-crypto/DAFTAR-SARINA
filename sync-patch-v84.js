@@ -212,7 +212,11 @@
             saved.bonusMeta=payload.bonusMeta;
             applyRemoteFixed(saved);
           }else applyRemoteFixed(payload);
-          try{ if(typeof render==='function') render(); }catch(e){}
+          try{
+            if(typeof window.smartRefresh==='function' && window.smartRefresh('push-success')){ /* partial */ }
+            else if(window.__stableCore94api && typeof window.__stableCore94api.softRefresh==='function') window.__stableCore94api.softRefresh();
+            else if(typeof render==='function'){ window.__sarinaForceRender=true; render(); }
+          }catch(e){}
           return true;
         });
       }).catch(function(){
@@ -232,7 +236,11 @@
         setDot(true);
         if(!remote||(!remote.tasks&&!remote.days)) return false;
         applyRemoteFixed(remote);
-        try{ if(typeof render==='function') render(); }catch(e){}
+        try{
+            if(typeof window.smartRefresh==='function' && window.smartRefresh('push-success')){ /* partial */ }
+            else if(window.__stableCore94api && typeof window.__stableCore94api.softRefresh==='function') window.__stableCore94api.softRefresh();
+            else if(typeof render==='function'){ window.__sarinaForceRender=true; render(); }
+          }catch(e){}
         return true;
       }).catch(function(){ setDot(false); return false; });
   }
@@ -244,18 +252,35 @@
     pushTimer=setTimeout(function(){ hardPush(); }, 200);
   }
 
+  function isChildRole(){
+    try{
+      if(typeof deviceRole!=='undefined' && deviceRole==='child') return true;
+      return (localStorage.getItem('daftar-device-role-v2')||'')==='child';
+    }catch(e){ return false; }
+  }
   function install(){
     try{
       window.__sarinaSync=window.__sarinaSync||{};
-      window.__sarinaSync.push=function(){ dirty=true; return hardPush(); };
+      if(!isChildRole()){
+        window.__sarinaSync.push=function(){ dirty=true; return hardPush(); };
+        if(window.__sarinaCoreSync){
+          window.__sarinaCoreSync.push=function(){ dirty=true; return hardPush(); };
+        }
+        try{ saveProfile=function(){ schedule(); }; }catch(e){}
+        try{ window.__sarinaHardPush=hardPush; }catch(e){}
+      }else{
+        try{ if(window.__tabletNeuterChildPush) window.__tabletNeuterChildPush(); }catch(e){}
+      }
       window.__sarinaSync.pull=function(){ return hardPull(true); };
-      window.__sarinaSync.sync=function(){ return hardPush().then(function(){ return hardPull(true); }); };
+      window.__sarinaSync.sync=function(){
+        if(isChildRole()) return (window.__sarinaHardPush?window.__sarinaHardPush():Promise.resolve(false)).then(function(){ return hardPull(true); });
+        return hardPush().then(function(){ return hardPull(true); });
+      };
       if(window.__sarinaCoreSync){
-        window.__sarinaCoreSync.push=function(){ dirty=true; return hardPush(); };
         window.__sarinaCoreSync.pull=function(){ return hardPull(false); };
       }
-      try{ saveProfile=function(){ schedule(); }; }catch(e){}
-      try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
+      try{ window.__sarinaHardPull=hardPull; }catch(e){}
+      if(!isChildRole()){ try{ window.__sarinaHardPush=hardPush; }catch(e){} }
     }catch(e){}
   }
 
@@ -273,6 +298,6 @@
   try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
   setInterval(install, 5000);
 
-  var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: hooks only (pull owned by sync-engine-v89)');
+  var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
+  console.log('sync-patch-v84: soft UI after push + child-aware install');
 })();
