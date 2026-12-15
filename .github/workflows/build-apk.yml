@@ -47,8 +47,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2429
-          NAME="5.14.5"
+          CODE=2430
+          NAME="5.14.6"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -154,7 +154,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.5';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.6';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -162,6 +162,7 @@ jobs:
           node --check www/qalak-v514.js
           node --check www/home-dedupe-v514.js
           node --check www/boot-calm-v515.js
+          node --check www/stable-core-v94.js
           printf "%s\n" "window.APP_VERSION='${APP_VERSION}';" "window.APP_VERSION_CODE=${APP_VERSION_CODE};" "(function(){function p(){try{var v=window.APP_VERSION||'?';var h1=document.querySelector('.hero h1,.fun-hero h1,.sh-hello');if(h1&&!document.getElementById('verBadge')){var b=document.createElement('span');b.id='verBadge';b.textContent='v'+v;b.style.cssText='margin-right:8px;font-size:11px;opacity:.9;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px;font-weight:800';h1.appendChild(b);}}catch(e){}}setTimeout(p,500);setTimeout(p,1500);})();" > www/version.js
           grep -q 'version.js' www/index.html || sed -i 's|</body>|<script src="version.js"></script>\n</body>|' www/index.html
 
@@ -195,7 +196,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.5')
+          name = os.environ.get('APP_VERSION', '5.14.6')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.daftar.roozane"', t)
