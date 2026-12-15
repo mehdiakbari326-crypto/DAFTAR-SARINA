@@ -1,6 +1,7 @@
 /* smart-refresh-v516 — STEP2 partial UI after cloud (no app.innerHTML)
  * STEP3: structSig for list identity (tasks/behaviors/health/rewards)
  * Patches: task/behavior button state, week/day score text, qalak numbers, health
+ * Health lastDate is content (patchHealth), not structural — avoids full render
  */
 (function(){
   if (window.__smartRefresh516) return;
@@ -186,7 +187,7 @@
     }catch(e){}
   }
 
-  /** Structural signature: list identity + health lastDate (not day marks/scores) */
+  /** Structural signature: list identity only — not day marks or health lastDate */
   function structSig(d){
     d = d || (typeof S !== 'undefined' ? S : null);
     if (!d) return '';
@@ -198,7 +199,7 @@
       var neg = (d.negBehaviors || []).map(function(x){ return String(x); }).join('|');
       var health = (d.healthItems || []).map(function(h){
         if(!h) return '';
-        return String(h.id||h.title||h.t||'')+':'+String(h.lastDate||h.last||'')+':'+String(h.cooldownDays!=null?h.cooldownDays:'');
+        return String(h.id||h.title||h.t||'')+':'+String(h.cooldownDays!=null?h.cooldownDays:'');
       }).join(',');
       var rewards = (d.rewards || []).map(function(r){
         return String(r && (r.id || r.t || r.title || '') || '') + ':' + String(r && r.c != null ? r.c : '');
