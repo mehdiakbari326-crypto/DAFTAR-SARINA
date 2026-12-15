@@ -2,6 +2,7 @@
  * STEP1 (5.14.6): cloud pull updates memory only — NO full render()
  * STEP2 (5.14.7): softRefresh → smartRefresh partial UI
  * STEP3 (5.14.8): full render only when list structure changes
+ * STEP4 (5.14.9): _updatedAt alone does not trigger softRefresh
  */
 (function(){
   if(window.__stableCore94) return;
@@ -42,14 +43,17 @@
     return CLOUD;
   }
 
+  /** STEP4: content signature — _updatedAt alone must NOT count as change */
   function sigOf(d){
     try{
-      return String(d._updatedAt||0)+'|'+JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
+      return JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
         +JSON.stringify(d.days||{})+'|'+JSON.stringify(d.tasks||[])+'|'+JSON.stringify(d.rewards||[])+'|'
         +JSON.stringify(d.posBehaviors||[])+'|'+JSON.stringify(d.negBehaviors||[])+'|'+JSON.stringify(d.healthItems||[])+'|'
         +JSON.stringify(d.parentTasks||[])+'|'+JSON.stringify(d._v5Tombstones||{})+'|'
-        +(d.pendingChanges||[]).length+'|'+(d.claims||[]).length;
-    }catch(e){ return String(Date.now()); }
+        +(d.pendingChanges||[]).length+'|'+(d.claims||[]).length+'|'
+        +String(d.tomanPerStar!=null?d.tomanPerStar:'')+'|'+String(d.weekGoal!=null?d.weekGoal:'')+'|'
+        +String(d.theme||'');
+    }catch(e){ return ''; }
   }
 
   var lastStructSig='';
@@ -188,5 +192,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: STEP1-3 struct-aware softRefresh @'+PULL_MS+'ms');
+  console.log('stable-core-v94: STEP1-4 content-sig (no _updatedAt alone) @'+PULL_MS+'ms');
 })();
