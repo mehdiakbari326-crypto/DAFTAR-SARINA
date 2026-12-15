@@ -34,26 +34,27 @@
     document.head.appendChild(st);
   }
 
-  function applyThemeLocal(id){
+  function applyThemeLocal(id, force){
     if (!ALLOW[id]) id = 'unicorn';
+    var cur = '';
+    try{ cur = document.documentElement.getAttribute('data-theme') || ''; }catch(e){}
+    var same = (!force && cur === id);
     try{
       if (typeof S !== 'undefined' && S) {
-        S.theme = id;
-        S.updatedAt = Date.now();
+        if (S.theme !== id) { S.theme = id; S.updatedAt = Date.now(); }
       }
     }catch(e){}
-    try{
-      document.documentElement.setAttribute('data-theme', id);
-      if (document.body) document.body.setAttribute('data-theme', id);
-      localStorage.setItem('sarina-theme', id);
-    }catch(e){}
-    try{
-      if (typeof applyTheme === 'function') applyTheme();
-    }catch(e){}
+    if (!same) {
+      try{
+        document.documentElement.setAttribute('data-theme', id);
+        if (document.body) document.body.setAttribute('data-theme', id);
+        localStorage.setItem('sarina-theme', id);
+      }catch(e){}
+      try{ if (typeof applyTheme === 'function') applyTheme(); }catch(e){}
+    }
     try{
       document.querySelectorAll('[data-act="theme"]').forEach(function(b){
-        var on = b.getAttribute('data-t') === id;
-        b.classList.toggle('on', on);
+        b.classList.toggle('on', b.getAttribute('data-t') === id);
       });
     }catch(e){}
   }
@@ -121,13 +122,10 @@
         setTimeout(function(){
           try{
             var id = (S && S.theme) || 'unicorn';
-            if (ALLOW[id]) {
-              document.documentElement.setAttribute('data-theme', id);
-              if (document.body) document.body.setAttribute('data-theme', id);
-            }
+            if (ALLOW[id]) applyThemeLocal(id, false);
           }catch(e){}
           pruneLegacyThemeUI();
-        }, 40);
+        }, 100);
         return o;
       };
       render.__theme514 = true;
@@ -144,10 +142,10 @@
       applyThemeLocal(id);
     }catch(e){}
     pruneLegacyThemeUI();
-    if (n < 30) setTimeout(boot, 150);
+    if (n < 4) setTimeout(boot, 700);
   })();
 
-  setInterval(pruneLegacyThemeUI, 2000);
+  setInterval(pruneLegacyThemeUI, 15000);
 
   console.log('theme-stable-v514 active (6 themes, no-jump, sole owner)');
 })();
