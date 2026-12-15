@@ -19,7 +19,9 @@
 
   function mergeDayMaps(localDay, remoteDay){
     localDay = localDay || {}; remoteDay = remoteDay || {};
-    var out = {}, tids = {};
+    // Preserve unknown day metadata (weightAt, weightEventId, _rev, _wRev, ...)
+    var out = Object.assign({}, remoteDay, localDay);
+    var tids = {};
     Object.keys(localDay.tasks || {}).forEach(function(id){ tids[id] = 1; });
     Object.keys(remoteDay.tasks || {}).forEach(function(id){ tids[id] = 1; });
     out.tasks = {};
@@ -57,7 +59,24 @@
     });
     out.notes = notes;
     var ntombs = (localDay.noteTombstones || []).concat(remoteDay.noteTombstones || []);
-    if (ntombs.length) out.noteTombstones = ntombs;
+    if (ntombs.length) {
+      out.noteTombstones = ntombs;
+      var ntMap = {};
+      ntombs.forEach(function(x){
+        if (!x || !x._deleted) return;
+        var k = x.id != null ? String(x.id) : (x._key || '');
+        if (!k) return;
+        var ta = Number(x.updatedAt || 0) || 0;
+        if (!ntMap[k] || ta >= ntMap[k]) ntMap[k] = ta;
+      });
+      out.notes = out.notes.filter(function(n){
+        if (!n) return false;
+        var k = n.id != null ? String(n.id) : '';
+        if (!k || ntMap[k] == null) return true;
+        var nt = Number(n.updatedAt || n.t || 0) || 0;
+        return ntMap[k] < nt; // keep note only if newer than tombstone
+      });
+    }
     var bonus = Math.max(Number(localDay.bonus || 0) || 0, Number(remoteDay.bonus || 0) || 0);
     if (bonus) out.bonus = bonus;
     if (remoteDay.weight != null && localDay.weight != null) {
@@ -89,13 +108,25 @@
       api.applyRemote = function(remote){
         if (!remote || typeof S === 'undefined') return orig.call(api, remote);
         var days = remote.days;
+        var localDaysBefore = null;
+        try { localDaysBefore = JSON.parse(JSON.stringify(S.days || {})); }catch(e){ localDaysBefore = S.days || {}; }
         var copy = {};
         try{
           Object.keys(remote).forEach(function(k){ if (k !== 'days') copy[k] = remote[k]; });
         }catch(e){ copy = remote; days = remote.days; }
         var ok = orig.call(api, copy);
         if (days) {
-          try { S.days = mergeDaysLocalRemote(S.days || {}, days); }catch(e){}
+          try {
+            var merged;
+            if (window.SarinaV5Merge && typeof window.SarinaV5Merge.mergeDays === 'function') {
+              merged = window.SarinaV5Merge.mergeDays(days, localDaysBefore || {});
+            } else {
+              merged = mergeDaysLocalRemote(localDaysBefore || {}, days);
+            }
+            S.days = mergeDaysLocalRemote(localDaysBefore || {}, merged);
+          }catch(e){
+            try { S.days = mergeDaysLocalRemote(localDaysBefore || {}, days); }catch(err){}
+          }
           try { localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
         }
         return ok;
