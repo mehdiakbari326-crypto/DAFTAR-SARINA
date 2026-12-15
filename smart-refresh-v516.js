@@ -1,6 +1,6 @@
 /* smart-refresh-v516 — STEP2 partial UI after cloud (no app.innerHTML)
  * STEP3: structSig for list identity (tasks/behaviors/health/rewards)
- * Patches: task/behavior button state, week/day score text, qalak numbers
+ * Patches: task/behavior button state, week/day score text, qalak numbers, health
  */
 (function(){
   if (window.__smartRefresh516) return;
@@ -140,7 +140,53 @@
     }catch(e){}
   }
 
-  /** Structural signature: list identity, not day marks/scores */
+  function patchHealth(){
+    try{
+      var items = (typeof S !== 'undefined' && S.healthItems) ? S.healthItems : [];
+      if (!items || !items.length) return;
+      var byId = {};
+      items.forEach(function(h){
+        if (!h) return;
+        var id = String(h.id != null ? h.id : (h.title || h.t || ''));
+        byId[id] = h;
+      });
+      document.querySelectorAll('[data-health-id], .health-chip, .wx-health-item, .health-item').forEach(function(el){
+        var id = el.getAttribute('data-health-id') || el.getAttribute('data-id') || '';
+        var h = byId[id];
+        if (!h) {
+          var tip = (el.textContent || '').trim();
+          items.forEach(function(x){
+            if (!h && x && tip.indexOf(String(x.title||x.t||'')) >= 0) h = x;
+          });
+        }
+        if (!h) return;
+        var last = h.lastDate || h.last || '';
+        var cd = Number(h.cooldownDays != null ? h.cooldownDays : 0) || 0;
+        var remain = null;
+        if (last && cd > 0) {
+          try{
+            var a = new Date(String(last).slice(0,10)+'T12:00:00');
+            var b = new Date();
+            var diff = Math.ceil((a.getTime() + cd*86400000 - b.getTime()) / 86400000);
+            remain = diff;
+          }catch(e){}
+        }
+        var label = el.querySelector('.health-remain, .remain, [data-remain], .days-left, .h-days');
+        if (label && remain != null) {
+          var txt = remain > 0 ? (remain + ' روز مانده') : 'آزاد';
+          if (label.textContent !== txt) label.textContent = txt;
+        }
+        if (remain != null) {
+          try{
+            el.classList.toggle('ready', remain <= 0);
+            el.classList.toggle('wait', remain > 0);
+          }catch(e){}
+        }
+      });
+    }catch(e){}
+  }
+
+  /** Structural signature: list identity + health lastDate (not day marks/scores) */
   function structSig(d){
     d = d || (typeof S !== 'undefined' ? S : null);
     if (!d) return '';
@@ -151,7 +197,8 @@
       var pos = (d.posBehaviors || []).map(function(x){ return String(x); }).join('|');
       var neg = (d.negBehaviors || []).map(function(x){ return String(x); }).join('|');
       var health = (d.healthItems || []).map(function(h){
-        return String(h && (h.id || h.title || h.t || h) || '');
+        if(!h) return '';
+        return String(h.id||h.title||h.t||'')+':'+String(h.lastDate||h.last||'')+':'+String(h.cooldownDays!=null?h.cooldownDays:'');
       }).join(',');
       var rewards = (d.rewards || []).map(function(r){
         return String(r && (r.id || r.t || r.title || '') || '') + ':' + String(r && r.c != null ? r.c : '');
@@ -172,6 +219,7 @@
       patchMarkButtons();
       patchScoreTexts();
       patchQalak();
+      patchHealth();
       patchSyncDot();
       return true;
     }catch(e){
@@ -185,9 +233,10 @@
     tasks: patchMarkButtons,
     scores: patchScoreTexts,
     qalak: patchQalak,
+    health: patchHealth,
     all: smartRefresh,
     structSig: structSig
   };
 
-  console.log('smart-refresh-v516 active (STEP2+3 partial + structSig)');
+  console.log('smart-refresh-v516 active (STEP2+3+health partial + structSig)');
 })();
