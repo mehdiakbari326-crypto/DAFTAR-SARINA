@@ -1,15 +1,16 @@
-/* push-nojump-v521 — after successful hardPush/hardPull prefer smartRefresh over full render */
+/* push-nojump-v521 — after hardPush/hardPull use refreshAfterCloud (structSig path) */
 (function(){
   if (window.__pushNoJump521) return;
   window.__pushNoJump521 = true;
 
   function softUi(reason){
     try{
-      if (typeof window.smartRefresh === 'function' && window.smartRefresh(reason || 'push-success')) return true;
+      if (typeof window.refreshAfterCloud === 'function' && window.refreshAfterCloud(reason || 'push-success')) return true;
       if (window.__stableCore94api && typeof window.__stableCore94api.softRefresh === 'function') {
         window.__stableCore94api.softRefresh();
         return true;
       }
+      if (typeof window.smartRefresh === 'function' && window.smartRefresh(reason || 'push-success')) return true;
     }catch(e){}
     return false;
   }
@@ -58,5 +59,5 @@
     if (n2 < 40) setTimeout(rewrap, 300);
   })();
 
-  console.log('push-nojump-v521 active');
+  console.log('push-nojump-v521 active (refreshAfterCloud)');
 })();
