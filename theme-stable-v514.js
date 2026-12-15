@@ -1,11 +1,12 @@
 /* theme-stable-v514 — 6 themes + no-jump theme switch on 5.14
- * - Removes legacy theme/mascot clutter from UI lists
+ * THEME_OWNER_P1 sole click owner
  * - Theme change: only data-theme + saveProfile (NO full render)
  * - Keeps existing 3D/kawaii mascot scripts; does not replace them
  */
 (function(){
   if (window.__themeStable514) return;
   window.__themeStable514 = true;
+  window.__themeOwner514 = true; /* THEME_OWNER_P1 sole click owner */
 
   var SIX = [
     {id:'unicorn',  icon:'🦄', name:'یونیکورن'},
@@ -148,5 +149,5 @@
 
   setInterval(pruneLegacyThemeUI, 2000);
 
-  console.log('theme-stable-v514 active (6 themes, no-jump)');
+  console.log('theme-stable-v514 active (6 themes, no-jump, sole owner)');
 })();
