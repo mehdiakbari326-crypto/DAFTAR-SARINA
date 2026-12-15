@@ -23,7 +23,7 @@
    day.notes=day.notes||[];
    if(typeof fn==='function') fn(day);
 
-   // A single monotonic edit stamp is attached before saveProfile can queue a push.
+   // A single monotonic edit stamp is attached before saveProfile can trigger a push.
    var now=Date.now(), maxClock=0;
    Object.keys(before.tasks||{}).forEach(function(id){
      var x=before.tasks[id]; if(x&&typeof x==='object') maxClock=Math.max(maxClock,Number(x.updatedAt)||0);
@@ -61,7 +61,10 @@
    S.days[key]=day;
    try{ if(typeof updateStreak==='function') updateStreak(); }catch(e){}
    try{ if(typeof saveProfile==='function') saveProfile(); else if(typeof lsSave==='function') lsSave(); }catch(e){}
-   try{ if(typeof render==='function') render(); }catch(e){}
+   try{
+     if(typeof window.smartRefresh==='function' && window.smartRefresh('local-mut')){ /* partial UI */ }
+     else if(typeof render==='function') render();
+   }catch(e){}
    return day;
  };
  document.addEventListener('click',function(e){
@@ -78,7 +81,7 @@
        S._v5Tombstones[collection][String(id)]={_deleted:true,updatedAt:Date.now(),eventId:eventId()};
        if(typeof saveProfile==='function')saveProfile();
      }catch(err){}
-   },120);
+   },0);
  },true);
- console.log('sarina-v5 adapter active');
+ console.log('sync-v5-adapter: mutDay metadata + smartRefresh');
 })();
