@@ -47,8 +47,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2436
-          NAME="5.14.12"
+          CODE=2437
+          NAME="5.14.13"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -61,7 +61,7 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sync-owner-v517.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js task-sync-v56.js sync-pull-v56.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js mascot-kawaii-v60.js themes-world-v61.js mascot-theme-stable-v62.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v87.js nav-inplace-v88.js tablet-sync-v92.js score-cloud-v93.js smart-refresh-v516.js stable-core-v94.js safe-apply-remote-v520.js sync-push-restore-v518.js tombstone-merge-v519.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js qalak-v514.js theme-stable-v514.js home-dedupe-v514.js boot-calm-v515.js sync-v5-merge.js sync-v5-adapter.js; do
+          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sync-owner-v517.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js task-sync-v56.js sync-pull-v56.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js mascot-kawaii-v60.js themes-world-v61.js mascot-theme-stable-v62.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v87.js nav-inplace-v88.js tablet-sync-v92.js score-cloud-v93.js smart-refresh-v516.js stable-core-v94.js safe-apply-remote-v520.js push-nojump-v521.js sync-push-restore-v518.js tombstone-merge-v519.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js qalak-v514.js theme-stable-v514.js home-dedupe-v514.js boot-calm-v515.js sync-v5-merge.js sync-v5-adapter.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; echo "copied $f"; fi
           done
 
@@ -75,6 +75,7 @@ jobs:
           test "$(wc -c < www/app.js)" -gt 40000
           test -f www/stable-core-v94.js
           test -f www/safe-apply-remote-v520.js
+          test -f www/push-nojump-v521.js
           test -f www/sync-owner-v517.js
           test -f www/smart-refresh-v516.js
           test -f www/sync-push-restore-v518.js
@@ -92,6 +93,7 @@ jobs:
           grep -q 'sync-push-restore-v518' www/index.html
           grep -q 'tombstone-merge-v519' www/index.html
           grep -q 'safe-apply-remote-v520' www/index.html
+          grep -q 'push-nojump-v521' www/index.html
           ! grep -q 'sarina-home-v44' www/index.html
           ! grep -q 'score-guard-v76' www/index.html
 
@@ -164,7 +166,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.12';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.13';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -178,6 +180,7 @@ jobs:
           node --check www/sync-push-restore-v518.js
           node --check www/tombstone-merge-v519.js
           node --check www/safe-apply-remote-v520.js
+          node --check www/push-nojump-v521.js
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys
@@ -233,7 +236,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.12')
+          name = os.environ.get('APP_VERSION', '5.14.13')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.daftar.roozane"', t)
