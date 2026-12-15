@@ -1,6 +1,7 @@
 /* stable-core-v94 — PHASE A single pull owner + quiet UI
  * STEP1 (5.14.6): cloud pull updates memory only — NO full render()
  * STEP2 (5.14.7): softRefresh → smartRefresh partial UI
+ * STEP3 (5.14.8): full render only when list structure changes
  */
 (function(){
   if(window.__stableCore94) return;
@@ -51,16 +52,36 @@
     }catch(e){ return String(Date.now()); }
   }
 
-  /** STEP1+2: memory already applied; prefer partial UI (smartRefresh), never full render */
+  var lastStructSig='';
+
+  /** STEP3: full render only when list structure changed; else partial smartRefresh */
   function softRefresh(){
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
+      var st='';
+      try{
+        if(typeof window.structSigOf==='function') st=window.structSigOf(S);
+        else if(window.__smartRefresh516api && window.__smartRefresh516api.structSig)
+          st=window.__smartRefresh516api.structSig(S);
+      }catch(e){}
+
+      if(st && lastStructSig && st!==lastStructSig){
+        lastStructSig=st;
+        try{
+          if(typeof render==='function'){
+            window.__sarinaForceRender=true;
+            render();
+            return;
+          }
+        }catch(e){}
+      }
+      if(st && !lastStructSig) lastStructSig=st;
+
       if(typeof window.smartRefresh==='function'){
         var ok=window.smartRefresh('cloud');
         if(ok) return;
       }
-      // last resort still no full render (STEP1 contract)
       try{
         if(window.__sarinaQalak && typeof window.__sarinaQalak.paint==='function')
           window.__sarinaQalak.paint();
@@ -167,5 +188,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: STEP1+2 memory + smartRefresh @'+PULL_MS+'ms');
+  console.log('stable-core-v94: STEP1-3 struct-aware softRefresh @'+PULL_MS+'ms');
 })();

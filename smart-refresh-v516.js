@@ -1,4 +1,5 @@
 /* smart-refresh-v516 — STEP2 partial UI after cloud (no app.innerHTML)
+ * STEP3: structSig for list identity (tasks/behaviors/health/rewards)
  * Patches: task/behavior button state, week/day score text, qalak numbers
  */
 (function(){
@@ -139,6 +140,31 @@
     }catch(e){}
   }
 
+  /** Structural signature: list identity, not day marks/scores */
+  function structSig(d){
+    d = d || (typeof S !== 'undefined' ? S : null);
+    if (!d) return '';
+    try{
+      var tasks = (d.tasks || []).map(function(t){
+        return String(t && t.id != null ? t.id : '') + ':' + String(t && t.title != null ? t.title : '');
+      }).join(',');
+      var pos = (d.posBehaviors || []).map(function(x){ return String(x); }).join('|');
+      var neg = (d.negBehaviors || []).map(function(x){ return String(x); }).join('|');
+      var health = (d.healthItems || []).map(function(h){
+        return String(h && (h.id || h.title || h.t || h) || '');
+      }).join(',');
+      var rewards = (d.rewards || []).map(function(r){
+        return String(r && (r.id || r.t || r.title || '') || '') + ':' + String(r && r.c != null ? r.c : '');
+      }).join(',');
+      var parentT = (d.parentTasks || []).map(function(t){
+        return String(t && (t.id || t.title || t) || '');
+      }).join(',');
+      return [tasks, pos, neg, health, rewards, parentT].join('||');
+    }catch(e){
+      return String(Date.now());
+    }
+  }
+
   function smartRefresh(reason){
     try{
       if (!document.getElementById('app')) return false;
@@ -154,12 +180,14 @@
   }
 
   window.smartRefresh = smartRefresh;
+  window.structSigOf = structSig;
   window.__smartRefresh516api = {
     tasks: patchMarkButtons,
     scores: patchScoreTexts,
     qalak: patchQalak,
-    all: smartRefresh
+    all: smartRefresh,
+    structSig: structSig
   };
 
-  console.log('smart-refresh-v516 active (STEP2 partial UI)');
+  console.log('smart-refresh-v516 active (STEP2+3 partial + structSig)');
 })();
