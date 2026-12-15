@@ -3,6 +3,7 @@
  * - push soon after any data-act mutation
  * - never pull while typing / edit-lock / dirty grace
  * - ensures day.bonus survives in local S after any apply
+ * STEP5: under __SARINA_V5_SYNC_OWNER, pull is no-op; push stays active
  */
 (function(){
   var PULL_MS = 8000;
@@ -13,22 +14,21 @@
   var lastPushAt = 0;
   var bootDone = false;
 
-  function api(){ return window.__sarinaSync || null; }
-
+  function api(){
+    try{ return window.__sarinaSync || null; }catch(e){ return null; }
+  }
   function isTyping(){
     try{
       var ae=document.activeElement;
       if(!ae) return false;
-      var tag=ae.tagName;
-      if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return true;
+      var t=ae.tagName;
+      if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT') return true;
       if(ae.isContentEditable) return true;
     }catch(e){}
     return false;
   }
-
   function silentPull(){
     if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
-    if(isTyping()) return Promise.resolve(false);
     var a=api();
     if(!a) return Promise.resolve(false);
     var now=Date.now();
@@ -40,42 +40,33 @@
     }catch(e){}
     return Promise.resolve(false);
   }
-
   function doPush(){
-    if(window.__SARINA_V5_SYNC_OWNER) return Promise.resolve(false);
+    /* STEP5: pull-owner must not block push */
     var a=api();
     if(!a||typeof a.push!=='function') return Promise.resolve(false);
     var now=Date.now();
     if(now-lastPushAt < 300) return Promise.resolve(false);
     lastPushAt=now;
-    try{ return Promise.resolve(a.push()).catch(function(){return false;}); }
-    catch(e){ return Promise.resolve(false); }
+    try{ return Promise.resolve(a.push()).catch(function(){return false;}); }catch(e){ return Promise.resolve(false); }
   }
-
   function schedulePush(){
-    if(window.__SARINA_V5_SYNC_OWNER) return;
+    /* push allowed */
     if(pushTimer) clearTimeout(pushTimer);
-    pushTimer=setTimeout(function(){
-      doPush().then(function(){
-        setTimeout(function(){ if(!isTyping()) silentPull(); }, 600);
-      });
-    }, PUSH_MS);
+    pushTimer=setTimeout(function(){ doPush(); }, PUSH_MS);
   }
-
   function startPullLoop(){
+    if(window.__SARINA_V5_SYNC_OWNER) return;
     if(pullTimer) clearInterval(pullTimer);
     pullTimer=setInterval(function(){
-      try{
-        if(document.visibilityState!=='visible') return;
-        if(isTyping()) return;
-        silentPull();
-      }catch(e){}
+      if(document.visibilityState!=='visible') return;
+      if(isTyping()) return;
+      silentPull();
     }, PULL_MS);
   }
 
   var MUT_ACTS={
-    'mark':1,'mark-beh':1,'claim':1,'del-note':1,
-    'approve':1,'reject':1,'approve-pending':1,'reject-pending':1,
+    mark:1,'mark-beh':1,claim:1,'del-note':1,approve:1,reject:1,
+    'approve-pending':1,'reject-pending':1,
     'approve-all':1,'reject-all':1,
     'log-health':1,'del-task-perm':1,'del-reward':1,'del-health':1,
     'del-pos-beh':1,'del-neg-beh':1,'adj-score':1,
