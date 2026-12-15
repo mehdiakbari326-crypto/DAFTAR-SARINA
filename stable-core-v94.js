@@ -1,5 +1,6 @@
 /* stable-core-v94 — PHASE A single pull owner + quiet UI
  * STEP1 (5.14.6): cloud pull updates memory only — NO full render()
+ * STEP2 (5.14.7): softRefresh → smartRefresh partial UI
  */
 (function(){
   if(window.__stableCore94) return;
@@ -50,13 +51,16 @@
     }catch(e){ return String(Date.now()); }
   }
 
-  /** STEP1: cloud path must NOT rebuild the page. Data already applied in applyRemote. */
+  /** STEP1+2: memory already applied; prefer partial UI (smartRefresh), never full render */
   function softRefresh(){
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      // intentionally no render() / no __sarinaForceRender
-      // optional number-only widgets (do not rebuild DOM structure)
+      if(typeof window.smartRefresh==='function'){
+        var ok=window.smartRefresh('cloud');
+        if(ok) return;
+      }
+      // last resort still no full render (STEP1 contract)
       try{
         if(window.__sarinaQalak && typeof window.__sarinaQalak.paint==='function')
           window.__sarinaQalak.paint();
@@ -73,7 +77,6 @@
   function applyRemote(remote){
     if(window.__tabletApplyCloud) return window.__tabletApplyCloud(remote);
     if(typeof S==='undefined'||!remote) return false;
-    // memory-only merge (no UI)
     if(remote.days) S.days=remote.days;
     if(Array.isArray(remote.tasks)) S.tasks=remote.tasks;
     if(remote.bonusByDay) S.bonusByDay=remote.bonusByDay;
@@ -115,7 +118,7 @@
       if(changed){
         lastSig=s;
         applyRemote(remote);
-        softRefresh(); // STEP1: memory already updated; softRefresh does not call render()
+        softRefresh();
       }
       try{
         document.querySelectorAll('.sync-dot,#syncDot').forEach(function(d){
@@ -158,12 +161,11 @@
     start: function(){}
   };
 
-  // test hook
   window.__stableCore94api = {
     softRefresh: softRefresh,
     applyRemote: applyRemote,
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: STEP1 memory-only softRefresh @'+PULL_MS+'ms');
+  console.log('stable-core-v94: STEP1+2 memory + smartRefresh @'+PULL_MS+'ms');
 })();
