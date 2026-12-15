@@ -1,9 +1,6 @@
 /* home-dedupe-v514
  * Root fix: duplicate home blocks (prizes / week / suggestions)
- * caused by stacked todayView wrappers (enhance + home-layout + sarina-play).
- * - Keep only the FIRST prizes-card in HTML and DOM
- * - Park #qalak514 directly under the first prizes section
- * - Do not touch cloud sync or mark handlers
+ * Anti-jump: never move #qalak514
  */
 (function(){
   if (window.__homeDedupe514) return;
@@ -12,26 +9,19 @@
   function stripDuplicatePrizes(html){
     try{
       if (!html || html.indexOf('prizes-card') < 0) return html;
-      var parts = html.split(/(<section[^>]*class="[^"]*prizes-card[^"]*"[^>]*>[\s\S]*?<\/section>)/i);
-      if (parts.length < 3) return html;
-      var out = '';
-      var kept = 0;
-      for (var i = 0; i < parts.length; i++) {
-        var p = parts[i];
-        if (/prizes-card/i.test(p) && /<section/i.test(p)) {
-          if (kept === 0) { out += p; kept++; }
-        } else {
-          out += p;
-        }
-      }
-      return out;
+      var re = /<section[^>]*class="[^"]*prizes-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi;
+      var n = 0;
+      return html.replace(re, function(m){
+        n++;
+        return n === 1 ? m : '';
+      });
     }catch(e){ return html; }
   }
 
   function stripDuplicateSuggest(html){
     try{
-      if (!html || html.indexOf('پیشنهادهای من') < 0) return html;
-      var re = /<section[^>]*>[\s\S]*?پیشنهادهای من[\s\S]*?<\/section>/gi;
+      if (!html || html.indexOf('\u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u0647\u0627\u06cc \u0645\u0646') < 0) return html;
+      var re = /<section[^>]*>[\s\S]*?\u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u0647\u0627\u06cc \u0645\u0646[\s\S]*?<\/section>/gi;
       var n = 0;
       return html.replace(re, function(m){
         n++;
@@ -59,18 +49,7 @@
     return true;
   }
 
-  function placeQalak(){
-    try{
-      var q = document.getElementById('qalak514');
-      if (!q) return;
-      var host = document.querySelector('section.prizes-card, .prizes-card');
-      if (!host || !host.parentNode) return;
-      if (q.previousElementSibling !== host) {
-        if (host.nextSibling) host.parentNode.insertBefore(q, host.nextSibling);
-        else host.parentNode.appendChild(q);
-      }
-    }catch(e){}
-  }
+  function placeQalak(){ /* ANTI-JUMP: never move #qalak514 */ }
 
   function domDedupe(){
     try{
@@ -82,7 +61,7 @@
       }
       var suggests = [];
       document.querySelectorAll('section.card, section.sh-card').forEach(function(sec){
-        if ((sec.textContent || '').indexOf('پیشنهادهای من') >= 0) suggests.push(sec);
+        if ((sec.textContent || '').indexOf('\u067e\u06cc\u0634\u0646\u0647\u0627\u062f\u0647\u0627\u06cc \u0645\u0646') >= 0) suggests.push(sec);
       });
       for (var s = 1; s < suggests.length; s++) {
         try{ suggests[s].parentNode.removeChild(suggests[s]); }catch(e){}
@@ -97,8 +76,7 @@
     var _r = render;
     render = function(){
       var o = _r.apply(this, arguments);
-      setTimeout(domDedupe, 40);
-      setTimeout(domDedupe, 200);
+      setTimeout(domDedupe, 100);
       return o;
     };
     render.__dedupe514 = true;
@@ -111,7 +89,7 @@
     wrapToday();
     hookRender();
     domDedupe();
-    if (n < 40) setTimeout(boot, 100);
+    if (n < 4) setTimeout(boot, 500);
   })();
 
   console.log('home-dedupe-v514 active');
