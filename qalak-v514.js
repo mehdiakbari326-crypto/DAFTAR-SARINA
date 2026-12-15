@@ -1,8 +1,8 @@
 /* qalak-v514 — قلک سارینا on stable 5.14
  * - Settings: tomanPerStar
  * - Panel under prizes: امروز / جمع تا کنون
- * - Number-only DOM updates (no full panel rebuild when possible)
- * - Cloud: field S.tomanPerStar only (no sync engine changes)
+ * - Number-only DOM updates
+ * - Cloud: field S.tomanPerStar only
  */
 (function(){
   if (window.__qalak514) return;
@@ -117,21 +117,17 @@
   }
 
   function findPrizeHost(){
-    var host = null;
     try{
-      document.querySelectorAll('h2, .card-h, strong').forEach(function(el){
+      var sec = document.querySelector('section.prizes-card, .prizes-card');
+      if (sec) return sec;
+      var found = null;
+      document.querySelectorAll('h2, .card-h').forEach(function(el){
+        if (found) return;
         var tx = (el.textContent || '').trim();
-        if (tx.indexOf('جوایز') >= 0 || tx.indexOf('دستاورد') >= 0) {
-          var sec = el.closest('section, .card, .sh-card') || el.parentElement;
-          if (sec) host = sec;
-        }
+        if (tx.indexOf('جوایز') >= 0) found = el.closest('section, .card, .sh-card') || el.parentElement;
       });
-      if (!host) {
-        var pb = document.querySelector('.prize-box');
-        if (pb) host = pb.closest('section, .card') || pb.parentElement;
-      }
-    }catch(e){}
-    return host;
+      return found;
+    }catch(e){ return null; }
   }
 
   function ensurePanel(){
@@ -160,7 +156,12 @@
         '</div>' +
       '</div>' +
       '<p class="q-hint">با خرج کردن ستاره، مبلغ قلک هم کم می‌شود ✨</p>';
-    host.appendChild(el);
+    if (host.parentNode) {
+      if (host.nextSibling) host.parentNode.insertBefore(el, host.nextSibling);
+      else host.parentNode.appendChild(el);
+    } else {
+      host.appendChild(el);
+    }
     return el;
   }
 
@@ -252,7 +253,6 @@
         var method = 'GET';
         try{ method = String(init.method || 'GET').toUpperCase(); }catch(e){}
         var isFamily = /\/family\/sarina|workers\.dev.*family/i.test(url);
-
         if (isFamily && method === 'PUT') {
           try{
             if (typeof init.body === 'string' && init.body) {
@@ -265,7 +265,6 @@
             }
           }catch(e){}
         }
-
         return _fetch(input, init).then(function(res){
           if (!isFamily || method !== 'GET') return res;
           try{
