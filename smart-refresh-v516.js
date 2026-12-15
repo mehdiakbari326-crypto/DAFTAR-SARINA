@@ -1,6 +1,5 @@
-/* smart-refresh-v516 — STEP2 partial UI after cloud (no app.innerHTML)
- * STEP3: structSig for list identity (tasks/behaviors/health/rewards/notes)
- * Patches: task/behavior buttons, scores, qalak, health, notes list
+/* smart-refresh-v516 — partial UI after cloud (no app.innerHTML)
+ * notes type in structSig; parent-only delete; fail signal if notes UI missing
  */
 (function(){
   if (window.__smartRefresh516) return;
@@ -192,7 +191,6 @@
       .replace(/"/g,'&quot;');
   }
 
-  /** In-place notes list sync (behavior-tasks panel uses div.note) */
   function patchNotes(){
     try{
       var k = todayK();
@@ -208,7 +206,7 @@
         var n0 = document.querySelector('.note');
         if (n0) section = n0.closest('section.card') || n0.parentElement;
       }
-      if (!section) return false;
+      if (!section) return notes.length === 0;
 
       var list = section.querySelector('.notes-live-list');
       if (!list) {
@@ -227,8 +225,17 @@
         }
       }
 
-      var wantIds = notes.map(function(n){ return n && n.id != null ? String(n.id) : ''; });
-      var sig = wantIds.join('|') + '::' + notes.map(function(n){return n&&(n.t||n.text)||'';}).join('|');
+      var isParentRole = false;
+      try{
+        if (typeof isParent !== 'undefined' && isParent) isParentRole = true;
+        else if (typeof deviceRole !== 'undefined' && deviceRole === 'parent') isParentRole = true;
+        else if (typeof window.isParent === 'boolean') isParentRole = window.isParent;
+      }catch(e){}
+
+      var sig = notes.map(function(n){
+        if(!n) return '';
+        return String(n.id!=null?n.id:'')+':'+String(n.t||n.text||'')+':'+String(n.type||'');
+      }).join('|') + '::p=' + (isParentRole?'1':'0');
       var html = '';
       notes.forEach(function(n){
         if (!n) return;
@@ -238,7 +245,9 @@
         html += '<div class="note" data-note-id="'+escHtml(id)+'">';
         html += '<span class="pill '+(typ==='pos'?'p':'n')+'">'+(typ==='pos'?'+':'−')+'</span>';
         html += '<span class="note-text">'+escHtml(txt)+'</span>';
-        html += '<button type="button" class="del" data-act="del-note" data-id="'+escHtml(id)+'">×</button>';
+        if (isParentRole) {
+          html += '<button type="button" class="del" data-act="del-note" data-id="'+escHtml(id)+'">×</button>';
+        }
         html += '</div>';
       });
       if (list.getAttribute('data-sig') !== sig) {
@@ -249,7 +258,6 @@
     }catch(e){ return false; }
   }
 
-  /** Structural signature: list identity only — not day marks or health lastDate */
   function structSig(d){
     d = d || (typeof S !== 'undefined' ? S : null);
     if (!d) return '';
@@ -277,7 +285,7 @@
       }catch(e){}
       var dayNotes = ((((d.days||{})[nk]||{}).notes)||[]).map(function(n){
         if(!n) return '';
-        return String(n.id!=null?n.id:'')+':'+String(n.t||n.text||'');
+        return String(n.id!=null?n.id:'')+':'+String(n.t||n.text||'')+':'+String(n.type||'');
       }).join(',');
       return [tasks, pos, neg, health, rewards, parentT, dayNotes].join('||');
     }catch(e){
@@ -293,8 +301,13 @@
       patchScoreTexts();
       patchQalak();
       patchHealth();
-      patchNotes();
+      var notesOk = patchNotes();
       patchSyncDot();
+      try{
+        var k = todayK();
+        var notes = ((((S.days||{})[k]||{}).notes)||[]);
+        if (notes.length && notesOk === false) return false;
+      }catch(e){}
       return true;
     }catch(e){
       return false;
@@ -313,5 +326,5 @@
     structSig: structSig
   };
 
-  console.log('smart-refresh-v516 active (+notes patch + notes in structSig)');
+  console.log('smart-refresh-v516 active (+notes type/parent del + fail signal)');
 })();
