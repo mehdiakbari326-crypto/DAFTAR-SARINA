@@ -140,7 +140,7 @@
         (S.rewards||[]).forEach(function(r){
           if(r.emoji && html.indexOf(esc(r.t))>=0){
             html=html.replace(
-              new RegExp('(<div class="r-t">)'+esc(r.t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),
+              new RegExp('(<div class="r-t">)'+esc(r.t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),
               '$1<span class="r-emoji">'+r.emoji+'</span> '
             );
           }
@@ -174,7 +174,7 @@
         if(!r.emoji) return;
         var tip=esc(r.t);
         if(html.indexOf(tip)>=0){
-          html=html.replace(new RegExp('(<div class="r-t">)'+tip.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), '$1<span class="r-emoji">'+r.emoji+'</span> ');
+          html=html.replace(new RegExp('(<div class="r-t">)'+tip.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')), '$1<span class="r-emoji">'+r.emoji+'</span> ');
         }
       });
     }catch(e){}
