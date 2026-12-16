@@ -85,7 +85,6 @@
   function applyRemoteFixed(r){
     if(!r||typeof r!=='object') return false;
     if(!r.tasks&&!r.days) return false;
-    /* P0: single apply path — prefer stable-core (safe-apply wraps it) */
     try{
       if(window.__stableCore94api && typeof window.__stableCore94api.applyRemote==='function'){
         return !!window.__stableCore94api.applyRemote(r);
@@ -139,6 +138,9 @@
       name:S.name, tasks:clone(S.tasks||[]), days:clone(S.days||{}),
       rewards:clone(S.rewards||[]), claims:clone(S.claims||[]),
       goal:S.goal!=null?S.goal:15,
+      tomanPerStar:S.tomanPerStar!=null?S.tomanPerStar:null,
+      theme:S.theme||'',
+      mascot:S.mascot||'',
       parentTasks:clone(S.parentTasks||[]), parentPin:S.parentPin||'1234', _v5Tombstones:clone(S._v5Tombstones||{}),
       posBehaviors:clone(S.posBehaviors||[]), negBehaviors:clone(S.negBehaviors||[]),
       streak:S.streak||0, lastActive:S.lastActive||'',
@@ -205,6 +207,9 @@
         payload.bonusByDay=bp.bb;
         payload.bonusMeta=bp.meta;
         payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
+        if(S.tomanPerStar!=null) payload.tomanPerStar=S.tomanPerStar;
+        if(S.theme) payload.theme=S.theme;
+        if(S.mascot) payload.mascot=S.mascot;
         payload._updatedAt=Date.now();
         return fetch(url,{
           method:'PUT',
@@ -307,5 +312,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: unified applyRemote path + child-aware install');
+  console.log('sync-patch-v84: sharedPayload toman/theme/mascot + unified apply');
 })();
