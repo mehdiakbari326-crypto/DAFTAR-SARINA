@@ -206,6 +206,7 @@
         remote=remote||{};
         var payload=sharedPayload();
         payload._baseUpdatedAt=Number(remote._updatedAt)||0;
+        payload._baseServerVersion=Number(remote._serverVersion)||0;
         payload._v5Tombstones=mergeTombstones(remote._v5Tombstones,payload._v5Tombstones);
         payload.tasks=mergeArray(remote.tasks,payload.tasks,payload._v5Tombstones,'tasks');
         payload.rewards=mergeArray(remote.rewards,payload.rewards,payload._v5Tombstones,'rewards');
@@ -333,5 +334,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: empty theme/mascot push + race-aware');
+  console.log('sync-patch-v84: baseServerVersion + empty theme');
 })();
