@@ -1,7 +1,6 @@
 /* stable-core-v94 — PHASE A single pull owner + quiet UI
- * STEP1-6: softRefresh/deferred/structSig/owner
- * STEP7 (5.14.18): unified applyRemote = full V5 merge
- * STEP8 (5.14.19): remove __tabletApplyCloud divert; bonus LWW + days[k].bonus aligned
+ * STEP8 (5.14.19): no tablet divert; bonus LWW
+ * STEP9 (5.14.21): sigOf streak/reset; play merge; empty theme/mascot
  */
 (function(){
   if(window.__stableCore94) return;
@@ -54,8 +53,9 @@
         +JSON.stringify(d.bonusLog||[])+'|'+JSON.stringify(d.play||{})+'|'
         +String(d.goal!=null?d.goal:'')+'|'
         +String(d.tomanPerStar!=null?d.tomanPerStar:'')+'|'+String(d.weekGoal!=null?d.weekGoal:'')+'|'
-        +String((d.theme||''))+'|'+String((d.mascot||''))+'|'+String((d.name||''))+'|'
-        +String((d.parentPin||''));
+        +String((d.theme!=null?d.theme:''))+'|'+String((d.mascot!=null?d.mascot:''))+'|'+String((d.name||''))+'|'
+        +String((d.parentPin||''))+'|'+String(d.streak!=null?d.streak:'')+'|'+String(d.lastActive||'')+'|'
+        +JSON.stringify(d._daysResetAt||{})+'|'+String(d._claimsResetAt!=null?d._claimsResetAt:'');
     }catch(e){ return String(Date.now()); }
   }
 
@@ -169,11 +169,14 @@
       if(Array.isArray(remote.healthItems)) S.healthItems = mhealth(remote.healthItems, S.healthItems, S._v5Tombstones);
       if(Array.isArray(remote.pendingChanges)) S.pendingChanges = mpend(remote.pendingChanges, S.pendingChanges||[]);
       if(remote.play&&typeof remote.play==='object'){
-        try{ S.play = JSON.parse(JSON.stringify(remote.play)); }catch(e){ S.play = remote.play; }
+        try{
+          var rp=JSON.parse(JSON.stringify(remote.play));
+          var lp=(S.play&&typeof S.play==='object')?S.play:{};
+          S.play=Object.assign({}, rp, lp);
+        }catch(e){ S.play=Object.assign({}, remote.play, S.play||{}); }
       }
       S.bonusMeta = S.bonusMeta || {};
       S.bonusByDay = S.bonusByDay || {};
-      /* Bonus LWW by at + eventId; keep bonusByDay and days[k].bonus aligned */
       if(eng && typeof eng.mergeMap==='function'){
         if(remote.bonusMeta&&typeof remote.bonusMeta==='object')
           S.bonusMeta = eng.mergeMap(remote.bonusMeta, S.bonusMeta||{});
@@ -210,8 +213,8 @@
       });
       if(Array.isArray(remote.bonusLog)) S.bonusLog = mbyid(remote.bonusLog, S.bonusLog||[]);
       if(remote.tomanPerStar!=null) S.tomanPerStar = remote.tomanPerStar;
-      if(remote.theme) S.theme = remote.theme;
-      if(remote.mascot) S.mascot = remote.mascot;
+      if(Object.prototype.hasOwnProperty.call(remote,'theme')) S.theme = remote.theme;
+      if(Object.prototype.hasOwnProperty.call(remote,'mascot')) S.mascot = remote.mascot;
       if(remote.name) S.name = remote.name;
       if(remote._updatedAt!=null) S._updatedAt = remote._updatedAt;
       try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
@@ -316,5 +319,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: single apply path (no tablet divert) + bonus LWW @'+PULL_MS+'ms');
+  console.log('stable-core-v94: sigOf+play merge+empty theme @'+PULL_MS+'ms');
 })();
