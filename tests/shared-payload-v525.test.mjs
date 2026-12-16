@@ -15,6 +15,11 @@ test('sharedPayload includes tomanPerStar theme mascot', () => {
 
 test('hardPush explicitly re-applies settings fields onto payload', () => {
   assert.match(src, /payload\.tomanPerStar=S\.tomanPerStar/);
-  assert.match(src, /payload\.theme=S\.theme/);
-  assert.match(src, /payload\.mascot=S\.mascot/);
+  assert.match(src, /payload\.theme=\(S\.theme!=null\)\?S\.theme:''/);
+  assert.match(src, /payload\.mascot=\(S\.mascot!=null\)\?S\.mascot:''/);
+});
+
+test('hardPush assigns theme/mascot even when empty string', () => {
+  assert.match(src, /payload\.theme=\(S\.theme!=null\)\?S\.theme:''/);
+  assert.match(src, /payload\.mascot=\(S\.mascot!=null\)\?S\.mascot:''/);
 });
