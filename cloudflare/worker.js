@@ -38,7 +38,6 @@ export function resolveRole(request, env) {
   const token = bearer(request);
   const parentToken = env.FAMILY_PARENT_TOKEN || '';
   const childToken = env.FAMILY_CHILD_TOKEN || '';
-  // Fail closed if credentials are missing, weak, or accidentally identical.
   if (parentToken.length < 48 || childToken.length < 48 || constantTimeEqual(parentToken, childToken)) return '';
   if (constantTimeEqual(token, parentToken)) return 'parent';
   if (constantTimeEqual(token, childToken)) return 'child';
@@ -76,17 +75,30 @@ export function isWorkerReady(state, env) {
 export function mergeRolePayload(current, incoming, role) {
   current = current || {};
   incoming = incoming || {};
+  const baseAt = Number(incoming._baseUpdatedAt);
+  const curAt = Number(current._updatedAt) || 0;
+  const race = Number.isFinite(baseAt) && curAt > 0 && baseAt !== curAt;
+
   if (role === 'child') {
     if (!Array.isArray(incoming.pendingChanges)) throw new Error('child devices may only submit pendingChanges');
-    return {
+    const out = {
       ...current,
       pendingChanges: mergePending(current.pendingChanges || [], incoming.pendingChanges),
-      _updatedAt: Date.now()
+      _updatedAt: Date.now(),
+      _serverVersion: (Number(current._serverVersion) || 0) + 1
     };
+    if (race) out._conflictResolved = true;
+    return out;
   }
   if (role !== 'parent') throw new Error('unauthorized');
-  const merged = mergeFamilyV5(current, incoming);
+  const clean = { ...incoming };
+  delete clean._baseUpdatedAt;
+  delete clean._conflictResolved;
+  const merged = mergeFamilyV5(current, clean);
   merged._updatedAt = Date.now();
+  merged._serverVersion = (Number(current._serverVersion) || 0) + 1;
+  if (race) merged._conflictResolved = true;
+  else delete merged._conflictResolved;
   return merged;
 }
 
@@ -131,41 +143,43 @@ export class SarinaFamily {
   }
 
   async importLegacyOnce() {
-    if (!this.env.SARINA_KV || this.getMeta('legacy_import_done') === '1') return;
+    if (this.getMeta('legacy_imported') === '1') return;
+    if (!this.env.SARINA_KV) {
+      this.sql.exec('INSERT INTO family_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'legacy_imported', '0');
+      return;
+    }
     const raw = await this.env.SARINA_KV.get(LEGACY_KEY);
-    this.ctx.storage.transactionSync(() => {
-      if (this.getMeta('legacy_import_done') === '1') return;
-      if (!this.getPayload() && raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') this.savePayload(parsed);
-        } catch (_) {
-          throw new Error('Legacy KV family/sarina is not valid JSON; import stopped without modifying it');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          parsed._updatedAt = Number(parsed._updatedAt) || Date.now();
+          parsed._serverVersion = Number(parsed._serverVersion) || 1;
+          this.savePayload(parsed);
         }
-      }
-      this.sql.exec(
-        'INSERT INTO family_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-        'legacy_import_done', '1'
-      );
-    });
+      } catch (_) {}
+    }
+    this.sql.exec('INSERT INTO family_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'legacy_imported', '1');
   }
 
   async fetch(request) {
     await this.ready;
     const url = new URL(request.url);
-    if (url.pathname === '/_internal/status') {
-      const state = this.getPayload();
-      return json({ ok: true, initialized: !!state, storage: 'durable-object-sqlite', legacyImported: this.getMeta('legacy_import_done') === '1' });
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (path === '/_internal/status') {
+      const current = this.getPayload();
+      return json({
+        initialized: !!current,
+        legacyImported: this.getMeta('legacy_imported') === '1',
+        updatedAt: current && current._updatedAt || null,
+        serverVersion: current && current._serverVersion || 0
+      });
     }
 
     if (request.method === 'GET') {
       const current = this.getPayload();
-      if (!current) {
-        if (!this.env.SARINA_KV && this.env.REQUIRE_LEGACY_IMPORT === 'true') {
-          return json({ error: 'legacy KV binding is required before first use; no family data has been imported' }, 503);
-        }
-        return json(null);
-      }
+      if (!current) return json(null);
       const role = request.headers.get('X-Sarina-Authorized-Role');
       return json(role === 'child' ? stripParentSecrets(current) : current);
     }
@@ -186,7 +200,7 @@ export class SarinaFamily {
         saved = mergeRolePayload(current, incoming, role);
         this.savePayload(saved);
       });
-      return json(role === 'child' ? { ok: true, pendingChanges: saved.pendingChanges, _updatedAt: saved._updatedAt } : saved);
+      return json(role === 'child' ? { ok: true, pendingChanges: saved.pendingChanges, _updatedAt: saved._updatedAt, _serverVersion: saved._serverVersion, _conflictResolved: !!saved._conflictResolved } : saved);
     }
 
     return json({ error: 'method not allowed' }, 405);
