@@ -226,8 +226,8 @@
         payload.bonusMeta=bp.meta;
         payload.pendingChanges=mergePending(remote.pendingChanges||[],payload.pendingChanges||[]);
         if(S.tomanPerStar!=null) payload.tomanPerStar=S.tomanPerStar;
-        if(S.theme) payload.theme=S.theme;
-        if(S.mascot) payload.mascot=S.mascot;
+        payload.theme=(S.theme!=null)?S.theme:'';
+        payload.mascot=(S.mascot!=null)?S.mascot:'';
         payload._updatedAt=Date.now();
         return fetch(url,{
           method:'PUT',
@@ -333,5 +333,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: baseUpdatedAt race-aware push');
+  console.log('sync-patch-v84: empty theme/mascot push + race-aware');
 })();
