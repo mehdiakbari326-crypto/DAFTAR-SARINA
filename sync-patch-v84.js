@@ -205,6 +205,7 @@
         setDot(true);
         remote=remote||{};
         var payload=sharedPayload();
+        payload._baseUpdatedAt=Number(remote._updatedAt)||0;
         payload._v5Tombstones=mergeTombstones(remote._v5Tombstones,payload._v5Tombstones);
         payload.tasks=mergeArray(remote.tasks,payload.tasks,payload._v5Tombstones,'tasks');
         payload.rewards=mergeArray(remote.rewards,payload.rewards,payload._v5Tombstones,'rewards');
@@ -242,6 +243,9 @@
             saved.bonusByDay=payload.bonusByDay;
             saved.bonusMeta=payload.bonusMeta;
             applyRemoteFixed(saved);
+            if(saved._conflictResolved){
+              try{ setTimeout(function(){ try{ hardPull(false); }catch(e){} }, 350); }catch(e){}
+            }
           }else applyRemoteFixed(payload);
           try{
             if(typeof window.refreshAfterCloud==='function') window.refreshAfterCloud('push-success');
@@ -329,5 +333,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: bonus LWW at+eventId + settings payload');
+  console.log('sync-patch-v84: baseUpdatedAt race-aware push');
 })();
