@@ -13,12 +13,11 @@ test('score-adjust setBonus writes eventId into bonusMeta and sticky', () => {
   assert.match(src, /function newEventId/);
 });
 
-test('client sends _baseServerVersion (sync-patch or fetch injector)', () => {
+test('client sends _baseServerVersion (sync-patch and single-PUT injector)', () => {
   const patch = readFileSync(join(root, 'sync-patch-v84.js'), 'utf8');
-  let injector = '';
-  try { injector = readFileSync(join(root, 'base-server-version-v529.js'), 'utf8'); } catch (e) {}
-  const ok = /_baseServerVersion/.test(patch) || /_baseServerVersion/.test(injector);
-  assert.equal(ok, true, 'expected _baseServerVersion in sync-patch-v84.js or base-server-version-v529.js');
+  assert.match(patch, /_baseServerVersion/);
+  const injector = readFileSync(join(root, 'base-server-version-v529.js'), 'utf8');
+  assert.doesNotMatch(injector, /var p = _fetch[\s\S]*return _fetch/);
 });
 
 test('worker race uses _serverVersion before _updatedAt', () => {
