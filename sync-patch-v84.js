@@ -57,6 +57,24 @@
     if(window.SarinaV5Merge) return window.SarinaV5Merge.mergeTombstones(remote||{},local||{});
     return Object.assign({},remote||{},local||{});
   }
+  function bonusClock(m){
+    if(!m||typeof m!=='object') return {at:0,eventId:''};
+    return {at:Number(m.at||m.updatedAt||0)||0, eventId:String(m.eventId||'')};
+  }
+  function pickBonusMeta(remoteMeta, localMeta, remoteVal, localVal){
+    var rm=remoteMeta;
+    var lm=localMeta;
+    if(!rm && remoteVal!=null) rm={v:Number(remoteVal)||0,at:0,eventId:''};
+    if(!lm && localVal!=null) lm={v:Number(localVal)||0,at:0,eventId:''};
+    if(!rm) return lm||null;
+    if(!lm) return rm;
+    var rc=bonusClock(rm), lc=bonusClock(lm);
+    if(lc.at>rc.at) return lm;
+    if(rc.at>lc.at) return rm;
+    if(lc.eventId>rc.eventId) return lm;
+    if(rc.eventId>lc.eventId) return rm;
+    return lm;
+  }
   function buildBonusPayload(remote){
     var bb={}, meta={};
     var rm=(remote&&remote.bonusMeta)||{}, lm=(S&&S.bonusMeta)||{};
@@ -64,19 +82,18 @@
     var ks={};
     [rm,lm,rb,lb].forEach(function(o){ Object.keys(o||{}).forEach(function(k){ks[k]=1;}); });
     Object.keys(ks).forEach(function(k){
-      var rAt=(rm[k]&&rm[k].at)||0, lAt=(lm[k]&&lm[k].at)||0;
-      if(lAt>=rAt && (lm[k]||lb[k]!=null)){
-        var lv=lm[k]?Number(lm[k].v):(Number(lb[k]||0)||0);
-        meta[k]={v:lv,at:lAt||Date.now()}; bb[k]=lv;
-      }else if(rm[k]||rb[k]!=null){
-        var rv=rm[k]?Number(rm[k].v):(Number(rb[k]||0)||0);
-        meta[k]={v:rv,at:rAt||0}; bb[k]=rv;
-      }
+      var picked=pickBonusMeta(rm[k], lm[k], rb[k], lb[k]);
+      if(!picked) return;
+      var v=Number(picked.v!=null?picked.v:(lb[k]!=null?lb[k]:rb[k]))||0;
+      var at=Number(picked.at||picked.updatedAt||0)||0;
+      var eventId=String(picked.eventId||'');
+      meta[k]={v:v,at:at,eventId:eventId}; bb[k]=v;
     });
     var sticky=window.__bonusSticky||{};
     Object.keys(sticky).forEach(function(k){
       if(sticky[k]&&sticky[k].until>Date.now()){
-        bb[k]=sticky[k].val; meta[k]={v:sticky[k].val,at:Date.now()};
+        bb[k]=sticky[k].val;
+        meta[k]={v:sticky[k].val,at:Date.now(),eventId:sticky[k].eventId||('sticky-'+k)};
       }
     });
     return {bb:bb, meta:meta};
@@ -103,19 +120,19 @@
     if(Array.isArray(r.negBehaviors)) S.negBehaviors=mergeArray(r.negBehaviors,S.negBehaviors,S._v5Tombstones,'negBehaviors');
     if(Array.isArray(r.healthItems)) S.healthItems=window.SarinaV5Merge&&window.SarinaV5Merge.mergeHealthItems?window.SarinaV5Merge.mergeHealthItems(r.healthItems,S.healthItems,S._v5Tombstones):mergeArray(r.healthItems,S.healthItems,S._v5Tombstones,'healthItems');
     if(Array.isArray(r.pendingChanges)) S.pendingChanges=mergePending(r.pendingChanges,S.pendingChanges||[]);
-    if(r.play&&typeof r.play==='object') S.play=clone(r.play);
+    if(r.play&&typeof r.play==='object') S.play=Object.assign({}, clone(r.play), S.play||{});
     S.bonusMeta=S.bonusMeta||{};
     S.bonusByDay=S.bonusByDay||{};
     if(r.bonusMeta&&typeof r.bonusMeta==='object'){
       Object.keys(r.bonusMeta).forEach(function(k){
-        var rm=r.bonusMeta[k], lm=S.bonusMeta[k];
-        if(!lm||((rm&&rm.at)||0)>=((lm&&lm.at)||0)) S.bonusMeta[k]=rm;
+        var picked=pickBonusMeta(r.bonusMeta[k], S.bonusMeta[k], null, null);
+        if(picked) S.bonusMeta[k]=picked;
       });
     }
     var sticky=window.__bonusSticky||{};
     Object.keys(sticky).forEach(function(k){
       if(sticky[k]&&sticky[k].until>Date.now())
-        S.bonusMeta[k]={v:sticky[k].val,at:Date.now()};
+        S.bonusMeta[k]={v:sticky[k].val,at:Date.now(),eventId:sticky[k].eventId||('sticky-'+k)};
     });
     Object.keys(S.bonusMeta).forEach(function(k){
       var m=S.bonusMeta[k]; if(!m) return;
@@ -126,8 +143,8 @@
     });
     if(Array.isArray(r.bonusLog)) S.bonusLog=r.bonusLog;
     if(r.tomanPerStar!=null) S.tomanPerStar=r.tomanPerStar;
-    if(r.theme) S.theme=r.theme;
-    if(r.mascot) S.mascot=r.mascot;
+    if(Object.prototype.hasOwnProperty.call(r,'theme')) S.theme=r.theme;
+    if(Object.prototype.hasOwnProperty.call(r,'mascot')) S.mascot=r.mascot;
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     return true;
@@ -312,5 +329,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: sharedPayload toman/theme/mascot + unified apply');
+  console.log('sync-patch-v84: bonus LWW at+eventId + settings payload');
 })();
