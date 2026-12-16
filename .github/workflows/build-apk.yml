@@ -47,8 +47,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2445
-          NAME="5.14.21"
+          CODE=2446
+          NAME="5.14.22"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -168,7 +168,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.21';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.22';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -223,6 +223,7 @@ jobs:
           node --test tests/integration-push-apply-v526.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           node --test cloudflare/tests/worker-do.test.mjs
+          node --test cloudflare/tests/race-put-v527.test.mjs
           echo UNIT_TESTS_OK
 
       - name: Install Capacitor
@@ -255,7 +256,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.21')
+          name = os.environ.get('APP_VERSION', '5.14.22')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
