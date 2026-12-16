@@ -77,7 +77,10 @@ export function mergeRolePayload(current, incoming, role) {
   incoming = incoming || {};
   const baseAt = Number(incoming._baseUpdatedAt);
   const curAt = Number(current._updatedAt) || 0;
-  const race = Number.isFinite(baseAt) && curAt > 0 && baseAt !== curAt;
+  const baseVer = Number(incoming._baseServerVersion);
+  const curVer = Number(current._serverVersion) || 0;
+  const race = (Number.isFinite(baseVer) && curVer > 0 && baseVer !== curVer)
+    || (!Number.isFinite(baseVer) && Number.isFinite(baseAt) && curAt > 0 && baseAt !== curAt);
 
   if (role === 'child') {
     if (!Array.isArray(incoming.pendingChanges)) throw new Error('child devices may only submit pendingChanges');
@@ -93,6 +96,7 @@ export function mergeRolePayload(current, incoming, role) {
   if (role !== 'parent') throw new Error('unauthorized');
   const clean = { ...incoming };
   delete clean._baseUpdatedAt;
+  delete clean._baseServerVersion;
   delete clean._conflictResolved;
   const merged = mergeFamilyV5(current, clean);
   merged._updatedAt = Date.now();
