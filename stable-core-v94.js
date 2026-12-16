@@ -1,11 +1,7 @@
 /* stable-core-v94 — PHASE A single pull owner + quiet UI
- * STEP1 (5.14.6): cloud pull updates memory only — NO full render()
- * STEP2 (5.14.7): softRefresh → smartRefresh partial UI
- * STEP3 (5.14.8): full render only when list structure changes
- * STEP4 (5.14.9): _updatedAt alone does not trigger softRefresh
- * STEP5 (5.14.10): single pull owner; foreign loops neutralized
- * STEP6 (5.14.17): deferred softRefresh when userUntil/isTyping blocks UI
- * STEP7 (5.14.18): unified applyRemote = full V5 merge (same as applyRemoteFixed)
+ * STEP1-6: softRefresh/deferred/structSig/owner
+ * STEP7 (5.14.18): unified applyRemote = full V5 merge
+ * STEP8 (5.14.19): remove __tabletApplyCloud divert; bonus LWW + days[k].bonus aligned
  */
 (function(){
   if(window.__stableCore94) return;
@@ -48,7 +44,6 @@
     return CLOUD;
   }
 
-  /** Content signature for change detection — no _updatedAt (STEP4); covers UI-affecting fields */
   function sigOf(d){
     try{
       return JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
@@ -65,8 +60,6 @@
   }
 
   var lastStructSig='';
-
-  /* Deferred UI refresh: if interaction gate blocks, retry after gate opens */
   var pendingSoftTimer=null;
   function scheduleSoftRefresh(delay){
     try{
@@ -133,11 +126,7 @@
 
   function applyRemote(remote){
     if(!remote||typeof remote!=='object') return false;
-    try{
-      if(window.__tabletApplyCloud && typeof window.__tabletApplyCloud==='function'){
-        return !!window.__tabletApplyCloud(remote);
-      }
-    }catch(e){}
+    /* v5.14.19: do NOT divert to __tabletApplyCloud — single merge path for all roles */
     if(typeof S==='undefined') return false;
     if(!remote.tasks&&!remote.days&&!remote._v5Tombstones) return false;
     try{
@@ -184,23 +173,38 @@
       }
       S.bonusMeta = S.bonusMeta || {};
       S.bonusByDay = S.bonusByDay || {};
-      if(remote.bonusMeta&&typeof remote.bonusMeta==='object'){
+      /* Bonus LWW by at + eventId; keep bonusByDay and days[k].bonus aligned */
+      if(eng && typeof eng.mergeMap==='function'){
+        if(remote.bonusMeta&&typeof remote.bonusMeta==='object')
+          S.bonusMeta = eng.mergeMap(remote.bonusMeta, S.bonusMeta||{});
+        if(remote.bonusByDay&&typeof remote.bonusByDay==='object')
+          S.bonusByDay = eng.mergeMap(remote.bonusByDay, S.bonusByDay||{});
+      }else if(remote.bonusMeta&&typeof remote.bonusMeta==='object'){
         Object.keys(remote.bonusMeta).forEach(function(k){
           var rm=remote.bonusMeta[k], lm=S.bonusMeta[k];
-          if(!lm||((rm&&rm.at)||0)>=((lm&&lm.at)||0)) S.bonusMeta[k]=rm;
+          var rAt=(rm&&(rm.at||rm.updatedAt))||0, lAt=(lm&&(lm.at||lm.updatedAt))||0;
+          var rEv=String((rm&&rm.eventId)||''), lEv=String((lm&&lm.eventId)||'');
+          if(!lm || rAt>lAt || (rAt===lAt && rEv>=lEv)) S.bonusMeta[k]=rm;
         });
       }
       try{
         var sticky=window.__bonusSticky||{};
         Object.keys(sticky).forEach(function(k){
           if(sticky[k]&&sticky[k].until>Date.now())
-            S.bonusMeta[k]={v:sticky[k].val,at:Date.now()};
+            S.bonusMeta[k]={v:sticky[k].val,at:Date.now(),eventId:sticky[k].eventId||('sticky-'+k)};
         });
       }catch(e){}
       Object.keys(S.bonusMeta).forEach(function(k){
         var m=S.bonusMeta[k]; if(!m) return;
         var v=Number(m.v)||0;
         S.bonusByDay[k]=v;
+        S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+        S.days[k].bonus=v;
+      });
+      Object.keys(S.bonusByDay||{}).forEach(function(k){
+        if(S.bonusMeta[k]) return;
+        var v=Number(S.bonusByDay[k])||0;
+        S.bonusMeta[k]={v:v,at:0};
         S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
         S.days[k].bonus=v;
       });
@@ -312,5 +316,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: unified applyRemote + deferred softRefresh @'+PULL_MS+'ms');
+  console.log('stable-core-v94: single apply path (no tablet divert) + bonus LWW @'+PULL_MS+'ms');
 })();
