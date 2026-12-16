@@ -85,6 +85,12 @@
   function applyRemoteFixed(r){
     if(!r||typeof r!=='object') return false;
     if(!r.tasks&&!r.days) return false;
+    /* P0: single apply path — prefer stable-core (safe-apply wraps it) */
+    try{
+      if(window.__stableCore94api && typeof window.__stableCore94api.applyRemote==='function'){
+        return !!window.__stableCore94api.applyRemote(r);
+      }
+    }catch(e){}
     var mergedDays=mergeDays(r.days||{}, (S&&S.days)||{});
     S.days=mergedDays;
     S._v5Tombstones=mergeTombstones(r._v5Tombstones,S._v5Tombstones||{});
@@ -120,6 +126,9 @@
       S.days[k].bonus=v;
     });
     if(Array.isArray(r.bonusLog)) S.bonusLog=r.bonusLog;
+    if(r.tomanPerStar!=null) S.tomanPerStar=r.tomanPerStar;
+    if(r.theme) S.theme=r.theme;
+    if(r.mascot) S.mascot=r.mascot;
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     return true;
@@ -294,10 +303,9 @@
     }
   }, true);
 
-  // v89: no parallel pull loop — only install hooks + export
   try{ window.__sarinaHardPull=hardPull; window.__sarinaHardPush=hardPush; }catch(e){}
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: refreshAfterCloud UI + child-aware install');
+  console.log('sync-patch-v84: unified applyRemote path + child-aware install');
 })();
