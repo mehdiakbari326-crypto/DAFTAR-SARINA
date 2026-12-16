@@ -28,7 +28,13 @@
     return out;
   }
   function applyCloud(remote){
+    /* v5.14.19: always use stable-core unified applyRemote (single merge logic) */
     if(!remote || typeof remote!=='object') return false;
+    try{
+      if(window.__stableCore94api && typeof window.__stableCore94api.applyRemote==='function'){
+        return !!window.__stableCore94api.applyRemote(remote);
+      }
+    }catch(e){}
     if(!remote.tasks && !remote.days) return false;
     if(typeof S==='undefined') return false;
 
@@ -44,26 +50,21 @@
     if(Array.isArray(remote.pendingChanges)) S.pendingChanges = (window.SarinaV5Merge ? window.SarinaV5Merge.mergePending(remote.pendingChanges,S.pendingChanges||[]) : mergeArray(S.pendingChanges,remote.pendingChanges));
     if(remote.play) S.play = Object.assign({},remote.play,S.play||{});
     if(Array.isArray(remote.parentTasks)) S.parentTasks = window.SarinaV5Merge ? window.SarinaV5Merge.mergeById(remote.parentTasks,S.parentTasks||[]) : mergeArray(S.parentTasks,remote.parentTasks);
-
-    S.bonusByDay = (remote.bonusByDay && typeof remote.bonusByDay==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusByDay,S.bonusByDay||{}) : Object.assign({},remote.bonusByDay,S.bonusByDay||{})) : (S.bonusByDay||{});
-    S.bonusMeta = (remote.bonusMeta && typeof remote.bonusMeta==='object') ? (window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusMeta,S.bonusMeta||{}) : Object.assign({},remote.bonusMeta,S.bonusMeta||{})) : (S.bonusMeta||{});
-    if(Array.isArray(remote.bonusLog)) S.bonusLog = mergeArray(S.bonusLog,remote.bonusLog);
-    try{
-      Object.keys(S.bonusByDay||{}).forEach(function(k){
-        S.days=S.days||{};
-        S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
-        if(S.days[k].bonus==null) S.days[k].bonus=Number(S.bonusByDay[k])||0;
-      });
-    }catch(e){}
-
-    if(remote.streak!=null) S.streak = remote.streak;
-    if(remote.lastActive) S.lastActive = remote.lastActive;
-    if(remote.name) S.name = remote.name;
-    if(remote.parentPin) S.parentPin = remote.parentPin;
-    // parentTasks already merged above via mergeById — do NOT blind-assign
-    if(remote._daysResetAt) S._daysResetAt = remote._daysResetAt;
-    if(remote._claimsResetAt!=null) S._claimsResetAt = remote._claimsResetAt;
-
+    if(remote.bonusMeta&&typeof remote.bonusMeta==='object'){
+      S.bonusMeta = window.SarinaV5Merge ? window.SarinaV5Merge.mergeMap(remote.bonusMeta,S.bonusMeta||{}) : Object.assign({},S.bonusMeta||{},remote.bonusMeta);
+    }
+    Object.keys(S.bonusMeta||{}).forEach(function(k){
+      var m=S.bonusMeta[k]; if(!m) return;
+      var v=Number(m.v)||0;
+      S.bonusByDay=S.bonusByDay||{};
+      S.bonusByDay[k]=v;
+      S.days=S.days||{};
+      S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+      S.days[k].bonus=v;
+    });
+    if(remote.tomanPerStar!=null) S.tomanPerStar=remote.tomanPerStar;
+    if(remote.theme) S.theme=remote.theme;
+    if(remote.mascot) S.mascot=remote.mascot;
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     return true;
@@ -81,42 +82,32 @@
     return fetch(url+(url.indexOf('?')>=0?'&':'?')+'t='+Date.now(),{
       method:'GET', headers:{'Accept':'application/json'}, cache:'no-store'
     }).then(function(res){
-      if(!res.ok) throw new Error('GET');
+      if(!res.ok) throw new Error('GET '+res.status);
       return res.json();
     }).then(function(remote){
-      remote = remote || {};
-      var body = Object.assign({}, remote);
-      body.pendingChanges = window.SarinaV5Merge
-        ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[], payload.pendingChanges||[])
-        : (payload.pendingChanges||[]).concat(remote.pendingChanges||[]);
-      body._updatedAt = Date.now();
-      body._from = 'child-pending';
+      remote=remote||{};
+      var body=Object.assign({}, remote, {
+        pendingChanges: window.SarinaV5Merge
+          ? window.SarinaV5Merge.mergePending(remote.pendingChanges||[], payload.pendingChanges||[])
+          : (payload.pendingChanges||[]),
+        _updatedAt: Date.now(),
+        _from: 'child-pending'
+      });
       return fetch(url,{
         method:'PUT',
         headers:{'Content-Type':'application/json','Accept':'application/json'},
         body:JSON.stringify(body)
-      }).then(function(res){ return res.ok; });
+      }).then(function(r){ return r.ok; });
     }).catch(function(){ return false; });
   }
 
   function neuterChildPush(){
     if(!isChild()) return;
     try{
-      // Always re-bind — other modules may periodically reclaim hardPush
-      window.__sarinaHardPush=function(){ return pushPendingOnly(); };
-      window.__sarinaHardPush.__v92=true;
-      window.__sarinaHardPush.__childPendingOnly=true;
-      if(window.__sarinaSync){
-        window.__sarinaSync.push=function(){ return pushPendingOnly(); };
-      }
-      if(window.__sarinaCoreSync){
-        window.__sarinaCoreSync.push=function(){ return pushPendingOnly(); };
-      }
-      try{
-        saveProfile=function(){
-          try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
-        };
-      }catch(e){}
+      window.__sarinaSync = window.__sarinaSync || {};
+      window.__sarinaSync.push = function(){ return pushPendingOnly(); };
+      if(window.__sarinaCoreSync) window.__sarinaCoreSync.push = function(){ return pushPendingOnly(); };
+      window.__sarinaHardPush = function(){ return pushPendingOnly(); };
     }catch(e){}
   }
 
@@ -124,5 +115,5 @@
   window.__tabletNeuterChildPush = neuterChildPush;
   setInterval(neuterChildPush, 5000);
   neuterChildPush();
-  console.log('tablet-sync-v92: PHASE A helpers only');
+  console.log('tablet-sync-v92: applyCloud delegates to stable-core');
 })();
