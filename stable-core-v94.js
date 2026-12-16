@@ -5,6 +5,7 @@
  * STEP4 (5.14.9): _updatedAt alone does not trigger softRefresh
  * STEP5 (5.14.10): single pull owner; foreign loops neutralized
  * STEP6 (5.14.17): deferred softRefresh when userUntil/isTyping blocks UI
+ * STEP7 (5.14.18): unified applyRemote = full V5 merge (same as applyRemoteFixed)
  */
 (function(){
   if(window.__stableCore94) return;
@@ -47,16 +48,19 @@
     return CLOUD;
   }
 
-  /** STEP4: content signature — _updatedAt alone must NOT count as change */
+  /** Content signature for change detection — no _updatedAt (STEP4); covers UI-affecting fields */
   function sigOf(d){
     try{
       return JSON.stringify(d.bonusByDay||{})+'|'+JSON.stringify(d.bonusMeta||{})+'|'
         +JSON.stringify(d.days||{})+'|'+JSON.stringify(d.tasks||[])+'|'+JSON.stringify(d.rewards||[])+'|'
         +JSON.stringify(d.posBehaviors||[])+'|'+JSON.stringify(d.negBehaviors||[])+'|'+JSON.stringify(d.healthItems||[])+'|'
         +JSON.stringify(d.parentTasks||[])+'|'+JSON.stringify(d._v5Tombstones||{})+'|'
-        +(d.pendingChanges||[]).length+'|'+(d.claims||[]).length+'|'
+        +JSON.stringify(d.pendingChanges||[])+'|'+JSON.stringify(d.claims||[])+'|'
+        +JSON.stringify(d.bonusLog||[])+'|'+JSON.stringify(d.play||{})+'|'
+        +String(d.goal!=null?d.goal:'')+'|'
         +String(d.tomanPerStar!=null?d.tomanPerStar:'')+'|'+String(d.weekGoal!=null?d.weekGoal:'')+'|'
-        +String((d.theme||''))+'|'+String((d.mascot||''));
+        +String((d.theme||''))+'|'+String((d.mascot||''))+'|'+String((d.name||''))+'|'
+        +String((d.parentPin||''));
     }catch(e){ return String(Date.now()); }
   }
 
@@ -106,7 +110,6 @@
       if(typeof window.smartRefresh==='function'){
         var ok=window.smartRefresh('cloud');
         if(ok) return true;
-        /* partial UI missed some nodes — retry once shortly */
         if(!fromPending) scheduleSoftRefresh(700);
       }
       try{
@@ -126,6 +129,8 @@
     }
   }
 
+  function mergeEng(){ return window.SarinaV5Merge || null; }
+
   function applyRemote(remote){
     if(!remote||typeof remote!=='object') return false;
     try{
@@ -134,32 +139,77 @@
       }
     }catch(e){}
     if(typeof S==='undefined') return false;
+    if(!remote.tasks&&!remote.days&&!remote._v5Tombstones) return false;
     try{
-      /* Prefer merge engines when present — never blind overwrite when possible */
-      if(window.SarinaV5Merge && typeof window.SarinaV5Merge.mergeDays==='function' && remote.days){
-        S.days=window.SarinaV5Merge.mergeDays(remote.days||{}, S.days||{});
-      }else if(remote.days){
-        S.days=remote.days;
+      var eng = mergeEng();
+      function mdays(a,b){
+        if(eng && typeof eng.mergeDays==='function') return eng.mergeDays(a||{}, b||{});
+        return Object.assign({}, a||{}, b||{});
       }
-      if(Array.isArray(remote.tasks)) S.tasks=remote.tasks;
-      if(Array.isArray(remote.rewards)) S.rewards=remote.rewards;
-      if(Array.isArray(remote.claims)) S.claims=remote.claims;
-      if(remote.goal!=null) S.goal=remote.goal;
-      if(Array.isArray(remote.parentTasks)) S.parentTasks=remote.parentTasks;
-      if(remote.parentPin) S.parentPin=remote.parentPin;
-      if(Array.isArray(remote.posBehaviors)) S.posBehaviors=remote.posBehaviors;
-      if(Array.isArray(remote.negBehaviors)) S.negBehaviors=remote.negBehaviors;
-      if(Array.isArray(remote.healthItems)) S.healthItems=remote.healthItems;
-      if(Array.isArray(remote.pendingChanges)) S.pendingChanges=remote.pendingChanges;
-      if(remote.play&&typeof remote.play==='object') S.play=remote.play;
-      if(remote.bonusByDay) S.bonusByDay=remote.bonusByDay;
-      if(remote.bonusMeta) S.bonusMeta=remote.bonusMeta;
-      if(Array.isArray(remote.bonusLog)) S.bonusLog=remote.bonusLog;
-      if(remote._v5Tombstones) S._v5Tombstones=remote._v5Tombstones;
-      if(remote.tomanPerStar!=null) S.tomanPerStar=remote.tomanPerStar;
-      if(remote.theme) S.theme=remote.theme;
-      if(remote.mascot) S.mascot=remote.mascot;
-      if(remote._updatedAt!=null) S._updatedAt=remote._updatedAt;
+      function marr(a,b,tombs,col){
+        if(eng && typeof eng.mergeArray==='function') return eng.mergeArray(a||[], b||[], tombs||{}, col);
+        return (b&&b.length?b:a)||[];
+      }
+      function mpend(a,b){
+        if(eng && typeof eng.mergePending==='function') return eng.mergePending(a||[], b||[]);
+        return (a||[]).concat(b||[]);
+      }
+      function mtomb(a,b){
+        if(eng && typeof eng.mergeTombstones==='function') return eng.mergeTombstones(a||{}, b||{});
+        return Object.assign({}, a||{}, b||{});
+      }
+      function mbyid(a,b){
+        if(eng && typeof eng.mergeById==='function') return eng.mergeById(a||[], b||[]);
+        return (b&&b.length?b:a)||[];
+      }
+      function mhealth(a,b,tombs){
+        if(eng && typeof eng.mergeHealthItems==='function') return eng.mergeHealthItems(a||[], b||[], tombs||{});
+        return marr(a,b,tombs,'healthItems');
+      }
+
+      S._v5Tombstones = mtomb(remote._v5Tombstones, S._v5Tombstones||{});
+      if(remote.days) S.days = mdays(remote.days||{}, S.days||{});
+      if(Array.isArray(remote.tasks)) S.tasks = marr(remote.tasks, S.tasks, S._v5Tombstones, 'tasks');
+      if(Array.isArray(remote.rewards)) S.rewards = marr(remote.rewards, S.rewards, S._v5Tombstones, 'rewards');
+      if(Array.isArray(remote.claims)) S.claims = marr(remote.claims, S.claims, S._v5Tombstones, 'claims');
+      if(remote.goal!=null) S.goal = remote.goal;
+      if(Array.isArray(remote.parentTasks)) S.parentTasks = mbyid(remote.parentTasks, S.parentTasks||[]);
+      if(remote.parentPin) S.parentPin = remote.parentPin;
+      if(Array.isArray(remote.posBehaviors)) S.posBehaviors = marr(remote.posBehaviors, S.posBehaviors, S._v5Tombstones, 'posBehaviors');
+      if(Array.isArray(remote.negBehaviors)) S.negBehaviors = marr(remote.negBehaviors, S.negBehaviors, S._v5Tombstones, 'negBehaviors');
+      if(Array.isArray(remote.healthItems)) S.healthItems = mhealth(remote.healthItems, S.healthItems, S._v5Tombstones);
+      if(Array.isArray(remote.pendingChanges)) S.pendingChanges = mpend(remote.pendingChanges, S.pendingChanges||[]);
+      if(remote.play&&typeof remote.play==='object'){
+        try{ S.play = JSON.parse(JSON.stringify(remote.play)); }catch(e){ S.play = remote.play; }
+      }
+      S.bonusMeta = S.bonusMeta || {};
+      S.bonusByDay = S.bonusByDay || {};
+      if(remote.bonusMeta&&typeof remote.bonusMeta==='object'){
+        Object.keys(remote.bonusMeta).forEach(function(k){
+          var rm=remote.bonusMeta[k], lm=S.bonusMeta[k];
+          if(!lm||((rm&&rm.at)||0)>=((lm&&lm.at)||0)) S.bonusMeta[k]=rm;
+        });
+      }
+      try{
+        var sticky=window.__bonusSticky||{};
+        Object.keys(sticky).forEach(function(k){
+          if(sticky[k]&&sticky[k].until>Date.now())
+            S.bonusMeta[k]={v:sticky[k].val,at:Date.now()};
+        });
+      }catch(e){}
+      Object.keys(S.bonusMeta).forEach(function(k){
+        var m=S.bonusMeta[k]; if(!m) return;
+        var v=Number(m.v)||0;
+        S.bonusByDay[k]=v;
+        S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
+        S.days[k].bonus=v;
+      });
+      if(Array.isArray(remote.bonusLog)) S.bonusLog = mbyid(remote.bonusLog, S.bonusLog||[]);
+      if(remote.tomanPerStar!=null) S.tomanPerStar = remote.tomanPerStar;
+      if(remote.theme) S.theme = remote.theme;
+      if(remote.mascot) S.mascot = remote.mascot;
+      if(remote.name) S.name = remote.name;
+      if(remote._updatedAt!=null) S._updatedAt = remote._updatedAt;
       try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
       try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
       return true;
@@ -262,5 +312,5 @@
     sigOf: sigOf
   };
 
-  console.log('stable-core-v94: STEP1-5 + deferred softRefresh @'+PULL_MS+'ms');
+  console.log('stable-core-v94: unified applyRemote + deferred softRefresh @'+PULL_MS+'ms');
 })();
