@@ -145,6 +145,9 @@
     if(r.tomanPerStar!=null) S.tomanPerStar=r.tomanPerStar;
     if(Object.prototype.hasOwnProperty.call(r,'theme')) S.theme=r.theme;
     if(Object.prototype.hasOwnProperty.call(r,'mascot')) S.mascot=r.mascot;
+    if(r._fieldMeta&&typeof r._fieldMeta==='object'){
+      S._fieldMeta=Object.assign({},S._fieldMeta||{},r._fieldMeta);
+    }
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
     return true;
@@ -165,7 +168,8 @@
       healthItems:clone(S.healthItems||[]), play:clone(S.play||{}),
       bonusByDay:clone(S.bonusByDay||{}), bonusMeta:clone(S.bonusMeta||{}),
       bonusLog:clone(S.bonusLog||[]),
-      _daysResetAt:clone(S._daysResetAt||{}), _claimsResetAt:S._claimsResetAt||0
+      _daysResetAt:clone(S._daysResetAt||{}), _claimsResetAt:S._claimsResetAt||0,
+      _fieldMeta:clone(S._fieldMeta||{})
     };
   }
 
@@ -334,5 +338,5 @@
   setInterval(install, 5000);
 
   var n=0;(function boot(){ n++; install(); if(n===2){ try{ window.__sarinaHardPull=hardPull; if(!isChildRole()) window.__sarinaHardPush=hardPush; }catch(e){} } if(n<12) setTimeout(boot,300); })();
-  console.log('sync-patch-v84: baseServerVersion + empty theme');
+  console.log('sync-patch-v84: fieldMeta + baseServerVersion');
 })();
