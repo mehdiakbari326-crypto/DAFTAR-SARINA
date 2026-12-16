@@ -86,6 +86,29 @@
   window.__sarinaTouchField = touch;
   window.__sarinaMergeFieldMeta = mergeScalars;
 
+  var _prev = {};
+  function watchScalars(){
+    if (typeof S === 'undefined') return;
+    ['goal','name','parentPin','tomanPerStar','theme','mascot','streak','lastActive'].forEach(function(k){
+      var cur = S[k];
+      var prev = _prev[k];
+      if (prev === undefined) { _prev[k] = cur; return; }
+      try {
+        var same = (typeof cur === 'object') ? JSON.stringify(cur) === JSON.stringify(prev) : cur === prev;
+        if (!same) {
+          touch(k);
+          _prev[k] = (typeof cur === 'object') ? JSON.parse(JSON.stringify(cur)) : cur;
+        }
+      } catch(e){ _prev[k] = cur; }
+    });
+    try {
+      var playCur = S.play ? JSON.stringify(S.play) : '';
+      if (_prev.__play === undefined) _prev.__play = playCur;
+      else if (_prev.__play !== playCur) { touch('play'); _prev.__play = playCur; }
+    } catch(e){}
+  }
+  setInterval(watchScalars, 1500);
+
   var n = 0;
   (function boot(){
     n++;
