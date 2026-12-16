@@ -16,20 +16,25 @@
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   }
 
+  function newEventId(){
+    return 'b-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  }
   function setBonus(k, val){
     if(typeof S==='undefined') return;
     k=k||today();
     val=Number(val)||0;
+    var at=Date.now();
+    var eventId=newEventId();
     S.bonusByDay=S.bonusByDay||{};
     S.bonusMeta=S.bonusMeta||{};
     S.days=S.days||{};
     S.bonusByDay[k]=val;
-    S.bonusMeta[k]={v:val, at:Date.now()};
+    S.bonusMeta[k]={v:val, at:at, eventId:eventId};
     S.days[k]=S.days[k]||{tasks:{},notes:[],behaviors:{}};
     S.days[k].bonus=val;
     try{
       window.__bonusSticky=window.__bonusSticky||{};
-      window.__bonusSticky[k]={val:val, until:Date.now()+120000, at:Date.now()};
+      window.__bonusSticky[k]={val:val, until:at+120000, at:at, eventId:eventId};
     }catch(e){}
     try{ localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); }catch(e){}
     try{ if(typeof lsSave==='function') lsSave(); }catch(e){}
