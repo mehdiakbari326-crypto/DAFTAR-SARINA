@@ -115,6 +115,39 @@ export function mergeHealthItems(left,right,tombstones={}){
  return out;
 }
 
+function fieldClock(meta){
+  meta = meta || {};
+  return { at: Number(meta.at || meta.updatedAt || 0) || 0, eventId: String(meta.eventId || '') };
+}
+/** Pick scalar by per-field meta (at, eventId); fallback to document LWW */
+export function pickScalarField(current, incoming, key){
+  current = current || {}; incoming = incoming || {};
+  const cm = fieldClock((current._fieldMeta || {})[key]);
+  const im = fieldClock((incoming._fieldMeta || {})[key]);
+  const hasC = Object.prototype.hasOwnProperty.call(current, key);
+  const hasI = Object.prototype.hasOwnProperty.call(incoming, key);
+  if (im.at > cm.at) return { value: hasI ? incoming[key] : current[key], meta: (incoming._fieldMeta || {})[key] || null };
+  if (cm.at > im.at) return { value: hasC ? current[key] : incoming[key], meta: (current._fieldMeta || {})[key] || null };
+  if (im.eventId && im.eventId > cm.eventId) return { value: hasI ? incoming[key] : current[key], meta: (incoming._fieldMeta || {})[key] || null };
+  if (cm.eventId && cm.eventId > im.eventId) return { value: hasC ? current[key] : incoming[key], meta: (current._fieldMeta || {})[key] || null };
+  const ca = Number(current._updatedAt || 0), ia = Number(incoming._updatedAt || 0);
+  if (hasI && (!hasC || ia >= ca)) return { value: incoming[key], meta: (incoming._fieldMeta || {})[key] || null };
+  if (hasC) return { value: current[key], meta: (current._fieldMeta || {})[key] || null };
+  return { value: undefined, meta: null };
+}
+
+export function mergeFieldMetaMaps(left, right){
+  const out = { ...(left || {}) };
+  const r = right || {};
+  for (const k of Object.keys(r)) {
+    const lc = fieldClock(out[k]);
+    const rc = fieldClock(r[k]);
+    if (rc.at > lc.at || (rc.at === lc.at && rc.eventId > lc.eventId)) out[k] = r[k];
+    else if (!out[k]) out[k] = r[k];
+  }
+  return out;
+}
+
 export function mergeFamily(current,incoming){
  current=current||{};incoming=incoming||{};
  const ca=Number(current._updatedAt||0),ia=Number(incoming._updatedAt||Date.now());
@@ -140,16 +173,40 @@ export function mergeFamily(current,incoming){
  const claims=icr>ccr?mergeArray([],incoming.claims,tombs,'claims')
   :ccr>icr?mergeArray([],current.claims,tombs,'claims')
   :mergeArray(current.claims,incoming.claims,tombs,'claims');
+ const nameP=pickScalarField(current,incoming,'name');
+ const goalP=pickScalarField(current,incoming,'goal');
+ const pinP=pickScalarField(current,incoming,'parentPin');
+ const tomanP=pickScalarField(current,incoming,'tomanPerStar');
+ const themeP=pickScalarField(current,incoming,'theme');
+ const mascotP=pickScalarField(current,incoming,'mascot');
+ const streakP=pickScalarField(current,incoming,'streak');
+ const lastP=pickScalarField(current,incoming,'lastActive');
+ const playP=pickScalarField(current,incoming,'play');
+ const fieldMeta=mergeFieldMetaMaps(current._fieldMeta,incoming._fieldMeta);
+ if(nameP.meta) fieldMeta.name=nameP.meta;
+ if(goalP.meta) fieldMeta.goal=goalP.meta;
+ if(pinP.meta) fieldMeta.parentPin=pinP.meta;
+ if(tomanP.meta) fieldMeta.tomanPerStar=tomanP.meta;
+ if(themeP.meta) fieldMeta.theme=themeP.meta;
+ if(mascotP.meta) fieldMeta.mascot=mascotP.meta;
+ if(streakP.meta) fieldMeta.streak=streakP.meta;
+ if(lastP.meta) fieldMeta.lastActive=lastP.meta;
+ if(playP.meta) fieldMeta.play=playP.meta;
  return {
   ...clone(older),...clone(newer),
-  name:newer.name||older.name||'سارینا',
+  name:(nameP.value!=null&&nameP.value!=='')?nameP.value:(newer.name||older.name||'سارینا'),
   tasks:mergeArray(current.tasks,incoming.tasks,tombs,'tasks'),
   days,
   rewards:mergeArray(current.rewards,incoming.rewards,tombs,'rewards'),
   claims,
-  goal:newer.goal!=null?newer.goal:(older.goal!=null?older.goal:15),
+  goal:goalP.value!=null?goalP.value:(newer.goal!=null?newer.goal:(older.goal!=null?older.goal:15)),
+  tomanPerStar:tomanP.value!=null?tomanP.value:(newer.tomanPerStar!=null?newer.tomanPerStar:older.tomanPerStar),
+  theme:themeP.value!=null?themeP.value:(Object.prototype.hasOwnProperty.call(newer,'theme')?newer.theme:older.theme),
+  mascot:mascotP.value!=null?mascotP.value:(Object.prototype.hasOwnProperty.call(newer,'mascot')?newer.mascot:older.mascot),
+  streak:streakP.value!=null?streakP.value:(newer.streak!=null?newer.streak:older.streak),
+  lastActive:lastP.value!=null?lastP.value:(newer.lastActive||older.lastActive||''),
   parentTasks:mergeArray(current.parentTasks,incoming.parentTasks,tombs,'parentTasks'),
-  parentPin:newer.parentPin||older.parentPin||'1234',
+  parentPin:pinP.value||newer.parentPin||older.parentPin||'1234',
   posBehaviors:mergeArray(current.posBehaviors,incoming.posBehaviors,tombs,'posBehaviors'),
   negBehaviors:mergeArray(current.negBehaviors,incoming.negBehaviors,tombs,'negBehaviors'),
   healthItems:mergeHealthItems(current.healthItems||[],incoming.healthItems||[],tombs),
@@ -157,7 +214,8 @@ export function mergeFamily(current,incoming){
   bonusLog:mergeById(current.bonusLog,incoming.bonusLog),
   bonusByDay:mergeMap(older.bonusByDay,newer.bonusByDay),
   bonusMeta:mergeMap(older.bonusMeta,newer.bonusMeta),
-  play:Object.assign({},current.play||{},incoming.play||{}),
+  play:playP.meta ? (playP.value && typeof playP.value==='object' ? playP.value : Object.assign({},current.play||{},incoming.play||{})) : Object.assign({},current.play||{},incoming.play||{}),
+  _fieldMeta:fieldMeta,
   _v5Tombstones:tombs,
   _daysResetAt:mergeMap(older._daysResetAt,newer._daysResetAt),
   _claimsResetAt:Math.max(ccr,icr)||undefined,
