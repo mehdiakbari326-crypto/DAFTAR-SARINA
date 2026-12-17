@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2451
-          NAME="5.14.26-lab"
+          CODE=2453
+          NAME="5.14.28-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -141,7 +141,7 @@ jobs:
                       p += 1
                       continue
                   if state == 'block':
-                      if c == '\n': state = 'code'
+                      if c == '*" and n == '/': state = 'code'
                       p += 1
                       continue
                   if c == '/' and n == '/': state = 'line'; p += 2; continue
@@ -179,7 +179,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.26-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.28-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -277,7 +277,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.26-lab')
+          name = os.environ.get('APP_VERSION', '5.14.28-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
@@ -328,7 +328,6 @@ jobs:
               if "applicationId" not in t and "defaultConfig" in t:
                   t = t.replace("defaultConfig {", f'defaultConfig {{\n        applicationId "{PKG}"')
               p.write_text(t, encoding="utf-8")
-              print(rel, [line.strip() for line in t.splitlines() if "applicationId" in line or "namespace" in line][:8])
           for rel in ["android/variables.gradle", "android/app/capacitor.build.gradle"]:
               p = Path(rel)
               if p.exists():
@@ -337,7 +336,6 @@ jobs:
                   t2 = re.sub(r'com\.sarina\.daftar\.lab', PKG, t2)
                   if t2 != t:
                       p.write_text(t2, encoding="utf-8")
-                      print(rel, "patched")
           sp = Path("android/app/src/main/res/values/strings.xml")
           if sp.exists():
               t = sp.read_text(encoding="utf-8")
@@ -346,14 +344,12 @@ jobs:
               t = re.sub(r'<string name="package_name">[^<]*</string>', f'<string name="package_name">{PKG}</string>', t)
               t = re.sub(r'<string name="custom_url_scheme">[^<]*</string>', f'<string name="custom_url_scheme">{PKG}</string>', t)
               sp.write_text(t, encoding="utf-8")
-              print("strings", t)
           mf = Path("android/app/src/main/AndroidManifest.xml")
           if mf.exists():
               t = mf.read_text(encoding="utf-8")
               t2 = re.sub(r'package="[^"]+"', f'package="{PKG}"', t)
               if t2 != t:
                   mf.write_text(t2, encoding="utf-8")
-                  print("manifest package set")
           PY
 
       - name: Build APK
@@ -380,20 +376,10 @@ jobs:
           unzip -t "$OUT" >/tmp/apk-test.txt
           mkdir -p dist
           cp "$OUT" "dist/daftar-sarina-lab-v${APP_VERSION}.apk"
-          python3 - <<'PY'
-          import os
-          apk = 'dist/daftar-sarina-lab-v' + os.environ['APP_VERSION'] + '.apk'
-          data = open(apk, 'rb').read()
-          if b'com.sarina.daftar.lab' not in data:
-              print('WARN: package string not obvious in APK binary')
-          else:
-              print('OK: com.sarina.daftar.lab found in APK')
-          PY
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: daftar-sarina-lab-v${{ steps.ver.outputs.name }}
-          path: dist/daftar-sarina-lab-v${{ steps.ver.outputs.name }}.apk
-          retention-days: 30
+          path: dist/*.apk
           if-no-files-found: error
