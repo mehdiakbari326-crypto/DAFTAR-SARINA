@@ -33,14 +33,17 @@
   function taskPct(k){return Math.min(100,Math.round(taskDone(k)/taskMax()*100))}
   function dayTotal(k){return score(dayStats(k))}
 
-  /* Robust totals – never silently zero when data exists */
+  /* Robust totals – net of redeemed rewards */
   function safeTotalScore(){
+    try{ if(typeof window.safeAvailable==='function') return window.safeAvailable()||0; }catch(e){}
     var t=0;
     try{
       var keys=Object.keys(S.days||{});
       keys.forEach(function(k){t+=score(dayStats(k))});
     }catch(e){}
-    return t;
+    var spent=0;
+    try{ (S.claims||[]).forEach(function(c){spent+=(c.c||0)}); }catch(e){}
+    return Math.max(0,t-spent);
   }
   function safeWeekScore(){
     var t=0;
@@ -54,7 +57,12 @@
     try{
       (S.claims||[]).forEach(function(c){spent+=(c.c||0)});
     }catch(e){}
-    return Math.max(0,safeTotalScore()-spent);
+    // gross lifetime for avail calc only
+    var gross=0;
+    try{
+      Object.keys(S.days||{}).forEach(function(k){gross+=score(dayStats(k))});
+    }catch(e){}
+    return Math.max(0,gross-spent);
   }
 
   var celebratedDays={};
@@ -145,7 +153,6 @@
   }
   if(typeof header==='function') header=funHeader;
 
-  /* ---- STAR BANK: clear scoring panel ---- */
   function starBank(k){
     k=k||curKey||todayKey();
     var st=dayStats(k);
@@ -160,7 +167,7 @@
     var h='<section class="star-bank">';
     h+='<p class="sb-title">⭐ بانک ستاره‌های سارینا</p>';
     h+='<div class="sb-big">';
-    h+='<div class="sb-cell gold"><div class="num">'+fa(life)+'</div><div class="lbl">کل ستاره‌ها</div></div>';
+    h+='<div class="sb-cell gold"><div class="num">'+fa(life)+'</div><div class="lbl">ستاره‌های فعلی</div></div>';
     h+='<div class="sb-cell pink"><div class="num">'+fa(avail)+'</div><div class="lbl">قابل خرج برای پاداش</div></div>';
     h+='</div>';
 
@@ -177,7 +184,7 @@
     h+='<div class="sb-bar"><i style="width:'+weekPct+'%"></i></div>';
     h+='</div>';
 
-    h+='<p class="sb-hint">فرمول: هر تسک ✓ و هر رفتار مثبت = ۱+ ستاره · منفی = ۱−</p>';
+    h+='<p class="sb-hint">با خرج کردن جایزه، ستاره‌های فعلی کم می‌شود</p>';
     h+='</section>';
     return h;
   }
@@ -209,6 +216,10 @@
     var dayPts=dayTotal(today);
     var weekPts=safeWeekScore();
     var monthPts=0;monthKeys.forEach(function(k){monthPts+=score(dayStats(k))});
+    try{
+      var allSpent=0;(S.claims||[]).forEach(function(c){allSpent+=Number(c.c)||0;});
+      monthPts=Math.max(0,monthPts-allSpent);
+    }catch(e){}
     var claims=S.claims||[];
     var dayClaims=claims.filter(function(c){return c.k===today});
     var weekClaims=claims.filter(function(c){return weekKeys.indexOf(c.k)>=0});
@@ -287,10 +298,8 @@
     todayView=function(){
       var html=_todayView();
       html=html.replace(/<div class="datebar">[\s\S]*?<\/div>/, prettyDatebar());
-      // inject star bank after calendar / near stats
       var bank=starBank(curKey);
       if(html.indexOf('star-bank')<0){
-        // after cal-card or after stats
         if(html.indexOf('class="stats"')>=0){
           html=html.replace(/(<div class="stats">[\s\S]*?<\/div>)/, function(m){return bank+m});
         }else if(html.indexOf('fun-cal')>=0){
@@ -392,5 +401,5 @@
   }
 
   setTimeout(function(){try{checkDayParty()}catch(e){}},600);
-  console.log('enhance.js scoring overhaul loaded');
+  console.log('enhance: net score after claims');
 })();
