@@ -1,6 +1,7 @@
 /* behavior-delete-v533: persist pos/neg behavior deletes via string tombstones
    v533.1: stable itemKey (no [object Object]); revive path for re-add after delete;
-           tomb LWW respects _deleted:false with newer at */
+           tomb LWW respects _deleted:false with newer at
+   v533.2: mergeBehaviorArray preserves object structure (not collapse to string key) */
 (function(){
   if(window.__behaviorDelete533) return;
   window.__behaviorDelete533 = true;
@@ -82,7 +83,12 @@
     });
   }
 
-  function mergeStringArray(left, right, tombstones, collection){
+  /**
+   * Merge behavior lists with tombstones.
+   * - string items stay strings
+   * - object items keep structure (id/t/title/...)
+   */
+  function mergeBehaviorArray(left, right, tombstones, collection){
     var dead = (tombstones||{})[collection]||{};
     var seen = Object.create(null);
     var out = [];
@@ -98,12 +104,20 @@
         }
       }
       seen[s]=1;
-      out.push(typeof x==='string' ? s : s);
+      if(typeof x==='string'){
+        out.push(s);
+      } else if(typeof x==='object'){
+        try { out.push(JSON.parse(JSON.stringify(x))); }
+        catch(e){ out.push(x); }
+      } else {
+        out.push(s);
+      }
     }
     (Array.isArray(right)?right:[]).forEach(add);
     (Array.isArray(left)?left:[]).forEach(add);
     return out;
   }
+  var mergeStringArray = mergeBehaviorArray;
 
   function patchMerge(){
     try{
@@ -113,16 +127,21 @@
       var orig = eng.mergeArray;
       eng.mergeArray = function(left, right, tombstones, collection){
         if(collection==='posBehaviors' || collection==='negBehaviors'){
-          return mergeStringArray(left, right, tombstones, collection);
+          return mergeBehaviorArray(left, right, tombstones, collection);
         }
         var sample = (Array.isArray(left)&&left[0])||(Array.isArray(right)&&right[0]);
         if(typeof sample==='string'){
-          return mergeStringArray(left, right, tombstones, collection||'strings');
+          return mergeBehaviorArray(left, right, tombstones, collection||'strings');
+        }
+        if(collection==='posBehaviors' || collection==='negBehaviors' ||
+           (sample && typeof sample==='object' && (sample.t||sample.title||sample.id))){
+          return mergeBehaviorArray(left, right, tombstones, collection||'posBehaviors');
         }
         return orig ? orig.apply(this, arguments) : (right||left||[]);
       };
       eng.mergeArray.__beh533 = true;
       eng.mergeStringArray = mergeStringArray;
+      eng.mergeBehaviorArray = mergeBehaviorArray;
       eng.itemKey = itemKey;
     }catch(e){}
   }
@@ -191,7 +210,7 @@
     var col = a==='del-pos-beh' ? 'posBehaviors' : 'negBehaviors';
     var i = +t.getAttribute('data-i');
     if(applyDelete(col, i)){
-      try{ if(typeof showToast==='function') showToast('حذف شد ✓'); }catch(err){}
+      try{ if(typeof showToast==='function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
       try{ if(typeof render==='function') render(); }catch(err){}
     }
   }, true);
@@ -239,8 +258,9 @@
     markRevived: markRevived,
     isTombstoned: isTombstoned,
     mergeStringArray: mergeStringArray,
+    mergeBehaviorArray: mergeBehaviorArray,
     applyDelete: applyDelete,
     applyAdd: applyAdd
   };
-  console.log('behavior-delete-v533 active (revive+stable-key)');
+  console.log('behavior-delete-v533 active (revive+object-preserve)');
 })();
