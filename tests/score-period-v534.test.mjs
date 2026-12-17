@@ -13,5 +13,5 @@ test('monthScore uses spentInDays not full spent', () => {
 
 test('bonus merge preserves eventId', () => {
   assert.match(src, /eventId/);
-  assert.match(src, /preserve eventId/);
+  assert.match(src, /chosen\.eventId|metaOut\[k\]\.eventId/);
 });
