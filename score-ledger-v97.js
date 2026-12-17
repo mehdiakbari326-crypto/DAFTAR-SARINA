@@ -73,10 +73,14 @@
   function patchGlobals(){
     window.dayTotal=dayScore;
     window.weekScore=function(){ return rangeScore(7); };
-    window.monthScore=function(){ return rangeScore(30); };
+    window.monthScore=function(){
+      // 30-day gross minus all redeemed claims so spending reduces the month box
+      return Math.max(0, rangeScore(30)-spent());
+    };
     window.availablePoints=available;
     window.safeWeekScore=window.weekScore;
-    window.safeTotalScore=lifetime;
+    window.lifetimeScore=lifetime;
+    window.safeTotalScore=available; // net after claims (spendable)
     window.safeAvailable=available;
   }
 
@@ -132,8 +136,8 @@
   setInterval(install,2000);
   window.__scoreLedger97={
     day:dayScore,week:function(){return rangeScore(7);},
-    month:function(){return rangeScore(30);},total:lifetime,
+    month:function(){return Math.max(0, rangeScore(30)-spent());},total:lifetime,
     spent:spent,available:available,bonus:bonus
   };
-  console.log('score-ledger-v97 active');
+  console.log('score-ledger-v97 active (net display)');
 })();
