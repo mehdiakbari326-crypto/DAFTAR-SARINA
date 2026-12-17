@@ -87,13 +87,12 @@
     window.dayTotal=dayScore;
     window.weekScore=function(){ return rangeScore(7); };
     window.monthScore=function(){
-      // 30-day gross minus claims whose claim-date falls inside the same 30 days
       return Math.max(0, rangeScore(30)-spentInDays(30));
     };
     window.availablePoints=available;
     window.safeWeekScore=window.weekScore;
     window.lifetimeScore=lifetime;
-    window.safeTotalScore=available; // net after claims (spendable)
+    window.safeTotalScore=available;
     window.safeAvailable=available;
   }
 
@@ -112,19 +111,24 @@
       var metaOut={}, values={};
       Object.keys(keys).forEach(function(k){
         var candidates=[];
-        if(rm[k]&&rm[k].v!=null) candidates.push({v:val(rm[k].v),at:val(rm[k].at),side:0});
-        else if(Object.prototype.hasOwnProperty.call(rb,k)) candidates.push({v:val(rb[k]),at:0,side:0});
-        else if(rd[k]&&rd[k].bonus!=null) candidates.push({v:val(rd[k].bonus),at:0,side:0});
-        if(lm[k]&&lm[k].v!=null) candidates.push({v:val(lm[k].v),at:val(lm[k].at),side:1});
-        else if(Object.prototype.hasOwnProperty.call(lb,k)) candidates.push({v:val(lb[k]),at:0,side:1});
-        else if(ld[k]&&ld[k].bonus!=null) candidates.push({v:val(ld[k].bonus),at:0,side:1});
+        if(rm[k]&&rm[k].v!=null) candidates.push({v:val(rm[k].v),at:val(rm[k].at),eventId:String(rm[k].eventId||''),side:0});
+        else if(Object.prototype.hasOwnProperty.call(rb,k)) candidates.push({v:val(rb[k]),at:0,eventId:'',side:0});
+        else if(rd[k]&&rd[k].bonus!=null) candidates.push({v:val(rd[k].bonus),at:0,eventId:'',side:0});
+        if(lm[k]&&lm[k].v!=null) candidates.push({v:val(lm[k].v),at:val(lm[k].at),eventId:String(lm[k].eventId||''),side:1});
+        else if(Object.prototype.hasOwnProperty.call(lb,k)) candidates.push({v:val(lb[k]),at:0,eventId:'',side:1});
+        else if(ld[k]&&ld[k].bonus!=null) candidates.push({v:val(ld[k].bonus),at:0,eventId:'',side:1});
         if(!candidates.length) return;
-        candidates.sort(function(a,b){ return a.at===b.at ? a.side-b.side : a.at-b.at; });
+        candidates.sort(function(a,b){
+          if(a.at!==b.at) return a.at-b.at;
+          var ae=String(a.eventId||''), be=String(b.eventId||'');
+          if(ae!==be) return ae<be ? -1 : 1;
+          return a.side-b.side;
+        });
         var chosen=candidates[candidates.length-1];
         values[k]=chosen.v;
         metaOut[k]={v:chosen.v,at:chosen.at};
-        // preserve eventId from winning side for LWW ties
-        try{
+        if(chosen.eventId) metaOut[k].eventId = chosen.eventId;
+        else try{
           var srcMeta = (chosen.side===1 ? lm[k] : rm[k]) || {};
           if(srcMeta.eventId) metaOut[k].eventId = srcMeta.eventId;
         }catch(e){}
