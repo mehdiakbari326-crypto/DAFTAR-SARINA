@@ -56,6 +56,19 @@
   function spent(){
     return (S.claims||[]).reduce(function(sum,c){ return sum+val(c&&c.c); },0);
   }
+  function spentInDays(n){
+    try{
+      var today = (typeof todayKey==='function') ? todayKey() : null;
+      if(!today || typeof addDays!=='function') return spent();
+      var keys={};
+      for(var i=0;i<n;i++) keys[addDays(today,-i)]=1;
+      return (S.claims||[]).reduce(function(sum,c){
+        var k = c && (c.k || c.day || c.date);
+        if(k && keys[k]) return sum+val(c&&c.c);
+        return sum;
+      },0);
+    }catch(e){ return spent(); }
+  }
   function available(){ return Math.max(0, lifetime()-spent()); }
 
   function patchStats(){
@@ -74,8 +87,8 @@
     window.dayTotal=dayScore;
     window.weekScore=function(){ return rangeScore(7); };
     window.monthScore=function(){
-      // 30-day gross minus all redeemed claims so spending reduces the month box
-      return Math.max(0, rangeScore(30)-spent());
+      // 30-day gross minus claims whose claim-date falls inside the same 30 days
+      return Math.max(0, rangeScore(30)-spentInDays(30));
     };
     window.availablePoints=available;
     window.safeWeekScore=window.weekScore;
@@ -110,6 +123,11 @@
         var chosen=candidates[candidates.length-1];
         values[k]=chosen.v;
         metaOut[k]={v:chosen.v,at:chosen.at};
+        // preserve eventId from winning side for LWW ties
+        try{
+          var srcMeta = (chosen.side===1 ? lm[k] : rm[k]) || {};
+          if(srcMeta.eventId) metaOut[k].eventId = srcMeta.eventId;
+        }catch(e){}
       });
       out.bonusByDay=values;
       out.bonusMeta=metaOut;
@@ -136,8 +154,8 @@
   setInterval(install,2000);
   window.__scoreLedger97={
     day:dayScore,week:function(){return rangeScore(7);},
-    month:function(){return Math.max(0, rangeScore(30)-spent());},total:lifetime,
-    spent:spent,available:available,bonus:bonus
+    month:function(){return Math.max(0, rangeScore(30)-spentInDays(30));},total:lifetime,
+    spent:spent,spentInDays:spentInDays,available:available,bonus:bonus
   };
   console.log('score-ledger-v97 active (net display)');
 })();
