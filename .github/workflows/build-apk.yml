@@ -47,8 +47,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2448
-          NAME="5.14.24"
+          CODE=2449
+          NAME="5.14.24-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -172,7 +172,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.24';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.24-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -263,11 +263,11 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.24')
+          name = os.environ.get('APP_VERSION', '5.14.24-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
-          t = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.daftar.roozane"', t)
+          t = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "com.daftar.roozane.lab"', t)
           if re.search(r'versionName\s+"[^"]*"', t):
               t = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', t)
           else:
@@ -290,10 +290,27 @@ jobs:
       - name: App icon
         run: |
           pip install pillow
-          python3 make_icons.py android/app/src/main/res
+          python3 make_icons.py android/app/src/main/res lab
 
       - name: Sync web files
         run: npx cap sync android
+
+      - name: Force lab app label
+        run: |
+          set -e
+          STR=android/app/src/main/res/values/strings.xml
+          if [ -f "$STR" ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/src/main/res/values/strings.xml')
+          t = p.read_text(encoding='utf-8')
+          t = re.sub(r'<string name="app_name">[^<]*</string>', '<string name="app_name">سارینا آزمایشی</string>', t)
+          t = re.sub(r'<string name="title_activity_main">[^<]*</string>', '<string name="title_activity_main">سارینا آزمایشی</string>', t)
+          p.write_text(t, encoding='utf-8')
+          print(p.read_text(encoding='utf-8'))
+          PY
+          fi
 
       - name: Build APK
         working-directory: android
@@ -313,17 +330,17 @@ jobs:
         run: |
           set -e
           SRC=android/app/build/outputs/apk/debug/app-debug.apk
-          OUT=android/app/build/outputs/apk/debug/daftar-sarina-v${APP_VERSION}.apk
+          OUT=android/app/build/outputs/apk/debug/daftar-sarina-lab-v${APP_VERSION}.apk
           test -f "$SRC"
           cp "$SRC" "$OUT"
           unzip -t "$OUT" >/tmp/apk-test.txt
           mkdir -p dist
-          cp "$OUT" "dist/daftar-sarina-v${APP_VERSION}.apk"
+          cp "$OUT" "dist/daftar-sarina-lab-v${APP_VERSION}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: daftar-sarina-v${{ steps.ver.outputs.name }}
-          path: dist/daftar-sarina-v${{ steps.ver.outputs.name }}.apk
+          name: daftar-sarina-lab-v${{ steps.ver.outputs.name }}
+          path: dist/daftar-sarina-lab-v${{ steps.ver.outputs.name }}.apk
           retention-days: 30
           if-no-files-found: error
