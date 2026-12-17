@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2453
-          NAME="5.14.28-lab"
+          CODE=2454
+          NAME="5.14.29-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -141,7 +141,11 @@ jobs:
                       p += 1
                       continue
                   if state == 'block':
-                      if c == '\n': state = 'code'
+                      # end multi-line comment only on */
+                      if c == '*' and n == '/':
+                          state = 'code'
+                          p += 2
+                          continue
                       p += 1
                       continue
                   if c == '/' and n == '/': state = 'line'; p += 2; continue
@@ -179,7 +183,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.28-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.29-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -242,6 +246,9 @@ jobs:
           node --test tests/behavior-delete-v533.test.mjs
           node --test tests/local-wins-v534.test.mjs
           node --test tests/score-period-v534.test.mjs
+          node --test tests/behavior-object-merge-v535.test.mjs
+          node --test tests/enhance-period-noloop-v535.test.mjs
+          node --test tests/bonus-tiebreak-v535.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           node --test cloudflare/tests/worker-do.test.mjs
           node --test cloudflare/tests/race-put-v527.test.mjs
@@ -277,7 +284,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.28-lab')
+          name = os.environ.get('APP_VERSION', '5.14.29-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
@@ -376,6 +383,16 @@ jobs:
           unzip -t "$OUT" >/tmp/apk-test.txt
           mkdir -p dist
           cp "$OUT" "dist/daftar-sarina-lab-v${APP_VERSION}.apk"
+          python3 - <<'PY'
+          import os, sys
+          apk = 'dist/daftar-sarina-lab-v' + os.environ['APP_VERSION'] + '.apk'
+          data = open(apk, 'rb').read()
+          pkg = b'com.sarina.daftar.lab'
+          if pkg not in data:
+              print('FAIL: package id com.sarina.daftar.lab not found in APK binary')
+              sys.exit(1)
+          print('OK: com.sarina.daftar.lab found in APK')
+          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
