@@ -1,4 +1,5 @@
-/* local-wins-v534 — snapshot scalars BEFORE applyRemote so Local-Wins cannot be overwritten */
+/* local-wins-v534 — snapshot scalars BEFORE applyRemote so Local-Wins cannot be overwritten
+   v534.1: re-persist after restore so values survive app restart (was only in-memory) */
 (function(){
   if (window.__localWins534) return;
   window.__localWins534 = true;
@@ -35,14 +36,23 @@
     return out;
   }
 
+  function persistLocal(){
+    if (typeof S === 'undefined') return;
+    try { localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); } catch(e){}
+    try { localStorage.setItem('daftar-sarina-backup-v9', JSON.stringify(S)); } catch(e){}
+    try { if (typeof lsSave === 'function') lsSave(); } catch(e){}
+  }
+
   function applyLocalWins(snap, remote){
-    if (!snap || typeof S === 'undefined' || !remote) return;
+    if (!snap || typeof S === 'undefined' || !remote) return false;
     var lm = snap.meta || {};
     var rm = remote._fieldMeta || {};
+    var restored = false;
     FIELDS.forEach(function(k){
       if (!Object.prototype.hasOwnProperty.call(remote, k) && !rm[k] && !lm[k]) return;
       var side = pick(rm[k], lm[k]);
       if (side === 'local' && Object.prototype.hasOwnProperty.call(snap.values, k)) {
+        if (S[k] !== snap.values[k]) restored = true;
         S[k] = snap.values[k];
         S._fieldMeta = S._fieldMeta || {};
         if (lm[k]) S._fieldMeta[k] = lm[k];
@@ -55,6 +65,9 @@
     if (remote.play && typeof remote.play === 'object') {
       var sideP = pick(rm.play, snap.playMeta || lm.play);
       if (sideP === 'local' && snap.play) {
+        try {
+          if (JSON.stringify(S.play) !== JSON.stringify(snap.play)) restored = true;
+        } catch(e){ restored = true; }
         S.play = snap.play;
         S._fieldMeta = S._fieldMeta || {};
         if (snap.playMeta) S._fieldMeta.play = snap.playMeta;
@@ -63,6 +76,7 @@
         if (rm.play) { S._fieldMeta = S._fieldMeta || {}; S._fieldMeta.play = rm.play; }
       }
     }
+    return restored;
   }
 
   function install(){
@@ -74,11 +88,25 @@
       api.applyRemote = function(remote){
         var snap = snapshot();
         var ok = orig(remote);
-        try { applyLocalWins(snap, remote); } catch(e){}
+        try {
+          var restored = applyLocalWins(snap, remote);
+          // core applyRemote already wrote remote values to localStorage;
+          // if we restored any local-wins, re-persist the final in-memory S
+          // so restart does not resurrect the overwritten remote values.
+          if (restored) {
+            persistLocal();
+            // queue a push so cloud also receives the winning local scalars + _fieldMeta
+            try {
+              if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') {
+                setTimeout(function(){ try { window.__sarinaSync.push(); } catch(e){} }, 1200);
+              }
+            } catch(e){}
+          }
+        } catch(e){}
         return ok;
       };
       api.applyRemote.__lw534 = true;
-      window.__localWins534api = { snapshot: snapshot, applyLocalWins: applyLocalWins, pick: pick };
+      window.__localWins534api = { snapshot: snapshot, applyLocalWins: applyLocalWins, pick: pick, persistLocal: persistLocal };
       return true;
     } catch(e){ return false; }
   }
@@ -89,5 +117,5 @@
     if (++n < 60) setTimeout(boot, 100);
   })();
   setInterval(install, 3000);
-  console.log('local-wins-v534 active');
+  console.log('local-wins-v534 active (persist-after-restore)');
 })();
