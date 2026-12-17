@@ -16,7 +16,7 @@ test('enhance monthPts subtracts claims', () => {
   assert.match(src, /monthPts=Math\.max\(0,monthPts-allSpent\)/);
 });
 
-test('stage prefers safeAvailable', () => {
+test('stage uses safeTotalScore (net via ledger)', () => {
   const src = readFileSync(join(root, 'stage-showcase-v72.js'), 'utf8');
-  assert.match(src, /safeAvailable/);
+  assert.match(src, /safeTotalScore/);
 });
