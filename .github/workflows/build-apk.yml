@@ -141,7 +141,7 @@ jobs:
                       p += 1
                       continue
                   if state == 'block':
-                      if c == '*" and n == '/': state = 'code'
+                      if c == '\n': state = 'code'
                       p += 1
                       continue
                   if c == '/' and n == '/': state = 'line'; p += 2; continue
