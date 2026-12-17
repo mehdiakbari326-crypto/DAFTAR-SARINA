@@ -39,7 +39,8 @@ test('signed daily, weekly and lifetime totals include bonus exactly once',()=>{
   const c=setup();
   assert.equal(c.dayTotal('2026-12-11'),4); // 2 + 1 - 1 + 2
   assert.equal(c.weekScore(),2); // day 11:4, day 10:-1, day 9:-1
-  assert.equal(c.safeTotalScore(),2); // 4 - 1 - 1
+  assert.equal(c.lifetimeScore(),2); // gross lifetime 4 - 1 - 1
+  assert.equal(c.safeTotalScore(),0); // net after claim cost 3
 });
 
 test('spendable score subtracts claims and never becomes negative',()=>{
