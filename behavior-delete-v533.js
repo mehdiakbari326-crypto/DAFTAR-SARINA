@@ -1,5 +1,6 @@
-/* behavior-delete-v533: string tombstones + object preserve + eventId comparator
-   v533.3: object conflict at then eventId; LWW vs tomb if item.at > tomb.at */
+/* behavior-delete-v533 v533.4: central queueBehaviorPush
+   Priority: __sarinaSync → __sarinaCoreSync → hardPush → stableCore.push
+   Tombstones + object preserve + eventId comparator + LWW vs tomb */
 (function(){
   if(window.__behaviorDelete533) return;
   window.__behaviorDelete533 = true;
@@ -40,7 +41,8 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(), at: Date.now(),
+      updatedAt: Date.now(),
+      at: Date.now(),
       eventId: 'del-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: true
     };
@@ -51,7 +53,8 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(), at: Date.now(),
+      updatedAt: Date.now(),
+      at: Date.now(),
       eventId: 'rev-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: false
     };
@@ -174,6 +177,29 @@
     }catch(e){}
   }
 
+  /** Central push: try all known sync paths so add/delete always leave the device. */
+  function queueBehaviorPush(){
+    try{
+      if(window.__sarinaSync && typeof window.__sarinaSync.push==='function'){
+        window.__sarinaSync.push();
+        return 'sarinaSync';
+      }
+      if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function'){
+        window.__sarinaCoreSync.push();
+        return 'sarinaCoreSync';
+      }
+      if(typeof hardPush==='function'){
+        hardPush();
+        return 'hardPush';
+      }
+      if(window.__stableCore94api && typeof window.__stableCore94api.push==='function'){
+        window.__stableCore94api.push();
+        return 'stableCore';
+      }
+    }catch(e){}
+    return null;
+  }
+
   function applyDelete(col, index){
     try{
       var key = col==='posBehaviors' ? 'posBehaviors' : 'negBehaviors';
@@ -184,12 +210,7 @@
       markDeleted(key, text);
       S[key] = list.filter(function(x){ return itemKey(x)!==text; });
       if(typeof saveProfile==='function') saveProfile();
-      try{
-        if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function')
-          window.__sarinaCoreSync.push();
-        else if(window.__sarinaSync && typeof window.__sarinaSync.push==='function')
-          window.__sarinaSync.push();
-      }catch(e){}
+      try{ queueBehaviorPush(); }catch(e){}
       return true;
     }catch(e){ return false; }
   }
@@ -203,10 +224,7 @@
     if(!list.some(function(x){ return itemKey(x)===text; })) list.push(text);
     S[key] = filterList(key, list);
     if(typeof saveProfile==='function') saveProfile();
-    try{
-      if(window.__sarinaSync && typeof window.__sarinaSync.push==='function')
-        window.__sarinaSync.push();
-    }catch(e){}
+    try{ queueBehaviorPush(); }catch(e){}
     return true;
   }
 
@@ -215,7 +233,8 @@
     if(!t) return;
     var a = t.getAttribute('data-act');
     if(a!=='del-pos-beh' && a!=='del-neg-beh') return;
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
     if(typeof e.stopImmediatePropagation==='function') e.stopImmediatePropagation();
     var col = a==='del-pos-beh' ? 'posBehaviors' : 'negBehaviors';
     var i = +t.getAttribute('data-i');
@@ -244,21 +263,32 @@
     wrapGetter('getNegBehaviors', 'negBehaviors');
     try{
       if(typeof S!=='undefined'){
-        if(Array.isArray(S.posBehaviors)) S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
-        if(Array.isArray(S.negBehaviors)) S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
+        if(Array.isArray(S.posBehaviors))
+          S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
+        if(Array.isArray(S.negBehaviors))
+          S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
       }
     }catch(e){}
   }
 
   install();
   var n=0;
-  (function boot(){ install(); if(++n<40) setTimeout(boot, 150); })();
+  (function boot(){
+    install();
+    if(++n<40) setTimeout(boot, 150);
+  })();
   setInterval(install, 5000);
 
   window.__behaviorDelete533api = {
-    itemKey: itemKey, markDeleted: markDeleted, markRevived: markRevived,
-    isTombstoned: isTombstoned, mergeStringArray: mergeStringArray,
-    mergeBehaviorArray: mergeBehaviorArray, applyDelete: applyDelete, applyAdd: applyAdd
+    queueBehaviorPush: queueBehaviorPush,
+    itemKey: itemKey,
+    markDeleted: markDeleted,
+    markRevived: markRevived,
+    isTombstoned: isTombstoned,
+    mergeStringArray: mergeStringArray,
+    mergeBehaviorArray: mergeBehaviorArray,
+    applyDelete: applyDelete,
+    applyAdd: applyAdd
   };
-  console.log('behavior-delete-v533 active (eventId-compare+tomb-lww)');
+  console.log('behavior-delete-v533 active (queueBehaviorPush)');
 })();
