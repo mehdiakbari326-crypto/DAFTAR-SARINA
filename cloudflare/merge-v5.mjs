@@ -4,11 +4,10 @@ function clock(x){
  return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
 }
 function compare(a,b){
- const ca=clock(a),cb=clock(b);
- if(ca!==cb)return ca>cb?1:-1;
- const ea=String(a&&a.eventId||''),eb=String(b&&b.eventId||'');
- if(ea!==eb)return ea>eb?1:-1;
- return 0;
+ const aa=clock(a),bb=clock(b);
+ if(aa!==bb)return aa>bb?1:-1;
+ const ae=String(a&&a.eventId||''),be=String(b&&b.eventId||'');
+ return ae===be?0:(ae>be?1:-1);
 }
 function keyOf(x){
  if(x&&x.id!=null)return String(x.id);
@@ -16,67 +15,65 @@ function keyOf(x){
  return '@json:'+JSON.stringify(x);
 }
 export function mergeById(left,right){
- const map=Object.create(null),order=[];
+ const map=new Map();
+ const order=[];
  function put(x){
   if(!x||typeof x!=='object')return;
   const id=keyOf(x);
-  if(!Object.prototype.hasOwnProperty.call(map,id)){map[id]=clone(x);order.push(id);return;}
-  const old=map[id],cmp=compare(x,old);
-  if(cmp>0)map[id]=Object.assign({},clone(old),clone(x));
-  else if(cmp===0)map[id]=Object.assign({},clone(old),clone(x));
+  if(!map.has(id)){map.set(id,clone(x));order.push(id);return;}
+  const old=map.get(id);const c=compare(x,old);
+  if(c>0)map.set(id,Object.assign({},clone(old),clone(x)));
+  else if(c===0)map.set(id,Object.assign({},clone(old),clone(x)));
  }
  (Array.isArray(left)?left:[]).forEach(put);
  (Array.isArray(right)?right:[]).forEach(put);
- return order.map(id=>map[id]);
+ return order.map(id=>map.get(id));
 }
 export function mergeMap(left,right){
- const out=Object.create(null),keys=Object.create(null);
- Object.keys(left||{}).forEach(k=>keys[k]=1);
- Object.keys(right||{}).forEach(k=>keys[k]=1);
- Object.keys(keys).forEach(k=>{
+ const out={};
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ for(const k of keys){
   const a=left&&left[k],b=right&&right[k];
   if(a==null)out[k]=clone(b);
   else if(b==null)out[k]=clone(a);
   else if(typeof a!=='object'||typeof b!=='object')out[k]=clone(b);
   else out[k]=clone(compare(b,a)>=0?b:a);
- });
+ }
  return out;
 }
 export function mergePending(left,right){
- const map=Object.create(null),order=[];
+ const map=new Map();const order=[];
  const terminal=x=>!!(x&&(x.status==='approved'||x.status==='rejected'));
  function put(x){
   if(!x||x.id==null)return;
   const id=String(x.id);
-  if(!Object.prototype.hasOwnProperty.call(map,id)){map[id]=clone(x);order.push(id);return;}
-  const old=map[id];
+  if(!map.has(id)){map.set(id,clone(x));order.push(id);return;}
+  const old=map.get(id);
   if(terminal(old)&&!terminal(x))return;
-  if(terminal(x)&&!terminal(old)){map[id]=clone(x);return;}
-  if(compare(x,old)>=0)map[id]=Object.assign({},clone(old),clone(x));
+  if(terminal(x)&&!terminal(old)){map.set(id,clone(x));return;}
+  if(compare(x,old)>=0)map.set(id,Object.assign({},clone(old),clone(x)));
  }
  (Array.isArray(left)?left:[]).forEach(put);
  (Array.isArray(right)?right:[]).forEach(put);
- return order.map(id=>map[id]);
+ return order.map(id=>map.get(id));
 }
 export function mergeTombstones(left,right){
- const out={},collections=Object.create(null);
- Object.keys(left||{}).forEach(k=>collections[k]=1);
- Object.keys(right||{}).forEach(k=>collections[k]=1);
- Object.keys(collections).forEach(k=>{
-  const a=(left||{})[k]||{},b=(right||{})[k]||{},ids=Object.create(null),m={};
-  Object.keys(a).forEach(id=>ids[id]=1);
-  Object.keys(b).forEach(id=>ids[id]=1);
-  Object.keys(ids).forEach(id=>{
+ const out={};const cols=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ for(const k of cols){
+  const a=(left||{})[k]||{},b=(right||{})[k]||{},m={};
+  const ids=new Set([...Object.keys(a),...Object.keys(b)]);
+  for(const id of ids){
    if(a[id]==null)m[id]=clone(b[id]);
    else if(b[id]==null)m[id]=clone(a[id]);
    else m[id]=compare(b[id],a[id])>=0?clone(b[id]):clone(a[id]);
-  });
+  }
   out[k]=m;
- });
+ }
  return out;
 }
 export function mergeArray(left,right,tombstones={},collection='items'){
- const arr=mergeById(left,right), dead=(tombstones||{})[collection]||{};
+ const arr=mergeById(left,right);
+ const dead=(tombstones||{})[collection]||{};
  return arr.filter(x=>{
   if(!x||x.id==null)return true;
   const tomb=dead[String(x.id)];
@@ -119,20 +116,19 @@ export function mergeHealthItems(left,right,tombstones={}){
  return out;
 }
 export function mergeDays(left,right){
- const out={},keys=Object.create(null);
- Object.keys(left||{}).forEach(k=>keys[k]=1);
- Object.keys(right||{}).forEach(k=>keys[k]=1);
- Object.keys(keys).forEach(k=>{
+ const out={};
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ for(const k of keys){
   const a=(left&&left[k])||{},b=(right&&right[k])||{},d={};
-  Object.keys(a).forEach(p=>{
+  for(const p of Object.keys(a)){
    if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p))d[p]=clone(a[p]);
-  });
-  Object.keys(b).forEach(p=>{
+  }
+  for(const p of Object.keys(b)){
    if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p)){
     if(a[p]==null)d[p]=clone(b[p]);
    }
-  });
-  const wa=Number(a.weightAt)||0, wb=Number(b.weightAt)||0;
+  }
+  const wa=Number(a.weightAt)||0,wb=Number(b.weightAt)||0;
   const bWeightWins=b.weight!=null&&(a.weight==null||wb>wa||(wb===wa&&String(b.weightEventId||'')>String(a.weightEventId||'')));
   if(bWeightWins){d.weight=b.weight;d.weightAt=wb;d.weightEventId=b.weightEventId||'';}
   else if(a.weight!=null){d.weight=a.weight;d.weightAt=wa;d.weightEventId=a.weightEventId||'';}
@@ -144,26 +140,42 @@ export function mergeDays(left,right){
   const nt=Object.create(null),tt=Object.create(null);
   d.noteTombstones.forEach(x=>{if(x&&x._deleted)nt[keyOf(x)]=x;});
   d.taskTombstones.forEach(x=>{if(x&&x._deleted&&x.id!=null)tt[String(x.id)]=x;});
-  d.notes=d.notes.filter(n=>{
-   const tomb=nt[keyOf(n)];
-   return !tomb||compare(tomb,n)<0;
-  });
-  Object.keys(d.tasks).forEach(id=>{
-   const tomb=tt[id];
-   if(tomb&&compare(tomb,d.tasks[id])>=0)delete d.tasks[id];
-  });
+  d.notes=d.notes.filter(n=>{const tomb=nt[keyOf(n)];return !tomb||compare(tomb,n)<0;});
+  Object.keys(d.tasks).forEach(id=>{const tomb=tt[id];if(tomb&&compare(tomb,d.tasks[id])>=0)delete d.tasks[id];});
   out[k]=d;
- });
+ }
  return out;
 }
-function fieldClock(meta){
-  meta = meta || {};
-  return { at: Number(meta.at || meta.updatedAt || 0) || 0, eventId: String(meta.eventId || '') };
+function metaAt(m){return Number((m&&m.at)||(m&&m.updatedAt)||0)||0;}
+function metaId(m){return String((m&&m.eventId)||'');}
+function pickMeta(a,b){
+ if(!a)return clone(b);
+ if(!b)return clone(a);
+ const aa=metaAt(a),bb=metaAt(b);
+ if(bb>aa)return clone(b);
+ if(aa>bb)return clone(a);
+ return metaId(b)>=metaId(a)?clone(b):clone(a);
+}
+export function mergeFieldMeta(left,right){
+ const out={};
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ for(const k of keys) out[k]=pickMeta(left&&left[k],right&&right[k]);
+ return out;
 }
 export function mergeFamily(current,incoming){
-  current=current||{}; incoming=incoming||{};
-  const tombs=mergeTombstones(current._v5Tombstones,incoming._v5Tombstones);
-  return {
+ current=current||{};incoming=incoming||{};
+ const tombs=mergeTombstones(current._v5Tombstones,incoming._v5Tombstones);
+ const fieldMeta=mergeFieldMeta(current._fieldMeta,incoming._fieldMeta);
+ // scalars with field meta: prefer side with higher meta clock for goal
+ let goal=current.goal;
+ const gm=fieldMeta.goal;
+ if(incoming.goal!=null){
+  const ia=metaAt(incoming._fieldMeta&&incoming._fieldMeta.goal);
+  const ca=metaAt(current._fieldMeta&&current._fieldMeta.goal);
+  if(ia>ca||(ia===ca&&incoming.goal!=null)) goal=incoming.goal;
+  else if(current.goal==null) goal=incoming.goal;
+ }
+ return {
   days:mergeDays(current.days||{},incoming.days||{}),
   tasks:mergeArray(current.tasks||[],incoming.tasks||[],tombs,'tasks'),
   rewards:mergeArray(current.rewards||[],incoming.rewards||[],tombs,'rewards'),
@@ -173,13 +185,13 @@ export function mergeFamily(current,incoming){
   negBehaviors:mergeArray(current.negBehaviors||[],incoming.negBehaviors||[],tombs,'negBehaviors'),
   healthItems:mergeHealthItems(current.healthItems||[],incoming.healthItems||[],tombs),
   pendingChanges:mergePending(current.pendingChanges||[],incoming.pendingChanges||[]),
-  goal:incoming.goal!=null?incoming.goal:current.goal,
+  goal:goal,
   parentPin:incoming.parentPin||current.parentPin,
   play:Object.assign({},current.play||{},incoming.play||{}),
   bonusMeta:Object.assign({},current.bonusMeta||{},incoming.bonusMeta||{}),
   bonusByDay:Object.assign({},current.bonusByDay||{},incoming.bonusByDay||{}),
   _v5Tombstones:tombs,
-  _fieldMeta:Object.assign({},current._fieldMeta||{},incoming._fieldMeta||{}),
+  _fieldMeta:fieldMeta,
   _pendingClosed:Object.assign({},current._pendingClosed||{},incoming._pendingClosed||{})
  };
 }
