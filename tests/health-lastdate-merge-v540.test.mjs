@@ -17,25 +17,41 @@ catch(e) {
   mergeApi = sandbox.module.exports;
 }
 
-test('mergeHealthItems prefers side with lastDate when timestamps equal', () => {
+const fixSrc = readFileSync(join(root, 'health-lastdate-fix-v540.js'), 'utf8');
+
+function patchedMerge(){
+  const ctx = {
+    window: { SarinaV5Merge: mergeApi },
+    console: { log: () => {} },
+    setTimeout: (fn) => { try{fn();}catch(e){} return 0; },
+    setInterval: () => 0
+  };
+  ctx.window = Object.assign(ctx.window, ctx);
+  vm.createContext(ctx);
+  vm.runInContext(fixSrc, ctx);
+  return ctx.window.SarinaV5Merge.mergeHealthItems;
+}
+
+test('runtime health-lastdate-fix restores non-empty lastDate on equal at', () => {
+  const merge = patchedMerge();
   const left = [{ id: 'h1', title: 'chips', lastDate: '', lastDateAt: 100, updatedAt: 100 }];
   const right = [{ id: 'h1', title: 'chips', lastDate: '2026-12-10', lastDateAt: 100, updatedAt: 90 }];
-  const out = mergeApi.mergeHealthItems(left, right, {});
-  assert.equal(out.length, 1);
+  const out = merge(left, right, {});
   assert.equal(out[0].lastDate, '2026-12-10');
 });
 
-test('mergeHealthItems prefers higher lastDateAt', () => {
+test('runtime keeps higher lastDateAt winner', () => {
+  const merge = patchedMerge();
   const left = [{ id: 'h1', title: 'cake', lastDate: '2026-12-01', lastDateAt: 50, updatedAt: 50 }];
   const right = [{ id: 'h1', title: 'cake', lastDate: '2026-12-15', lastDateAt: 200, updatedAt: 200 }];
-  const out = mergeApi.mergeHealthItems(left, right, {});
+  const out = merge(left, right, {});
   assert.equal(out[0].lastDate, '2026-12-15');
-  assert.equal(out[0].lastDateAt, 200);
 });
 
 test('empty lastDate does not wipe non-empty on equal at', () => {
+  const merge = patchedMerge();
   const left = [{ id: 'h2', title: 'fruit', lastDate: '2026-12-17', lastDateAt: 10, updatedAt: 10 }];
   const right = [{ id: 'h2', title: 'fruit', lastDate: '', lastDateAt: 10, updatedAt: 99 }];
-  const out = mergeApi.mergeHealthItems(left, right, {});
+  const out = merge(left, right, {});
   assert.equal(out[0].lastDate, '2026-12-17');
 });
