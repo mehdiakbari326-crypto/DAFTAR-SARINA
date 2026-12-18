@@ -1,4 +1,4 @@
-/* behavior-delete-v533 v533.4: central queueBehaviorPush
+/* behavior-delete-v533 v533.5: queueBehaviorPush + 400ms coalesce against duplicate push
    Priority: __sarinaSync → __sarinaCoreSync → hardPush → stableCore.push
    Tombstones + object preserve + eventId comparator + LWW vs tomb */
 (function(){
@@ -41,8 +41,7 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(),
-      at: Date.now(),
+      updatedAt: Date.now(), at: Date.now(),
       eventId: 'del-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: true
     };
@@ -53,8 +52,7 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(),
-      at: Date.now(),
+      updatedAt: Date.now(), at: Date.now(),
       eventId: 'rev-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: false
     };
@@ -177,27 +175,37 @@
     }catch(e){}
   }
 
-  /** Central push: try all known sync paths so add/delete always leave the device. */
-  function queueBehaviorPush(){
+  var _behPushTimer = null;
+  var _behPushLastAt = 0;
+  var _behPushLastPath = null;
+  var BEH_PUSH_COALESCE_MS = 400;
+
+  function queueBehaviorPush(force){
     try{
+      var now = Date.now();
+      if(!force && _behPushLastAt && (now - _behPushLastAt) < BEH_PUSH_COALESCE_MS){
+        if(!_behPushTimer){
+          _behPushTimer = setTimeout(function(){
+            _behPushTimer = null;
+            queueBehaviorPush(true);
+          }, BEH_PUSH_COALESCE_MS);
+        }
+        return 'coalesced';
+      }
+      if(_behPushTimer){ try{ clearTimeout(_behPushTimer); }catch(e){} _behPushTimer = null; }
+      var path = null;
       if(window.__sarinaSync && typeof window.__sarinaSync.push==='function'){
-        window.__sarinaSync.push();
-        return 'sarinaSync';
+        window.__sarinaSync.push(); path = 'sarinaSync';
+      } else if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function'){
+        window.__sarinaCoreSync.push(); path = 'sarinaCoreSync';
+      } else if(typeof hardPush==='function'){
+        hardPush(); path = 'hardPush';
+      } else if(window.__stableCore94api && typeof window.__stableCore94api.push==='function'){
+        window.__stableCore94api.push(); path = 'stableCore';
       }
-      if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function'){
-        window.__sarinaCoreSync.push();
-        return 'sarinaCoreSync';
-      }
-      if(typeof hardPush==='function'){
-        hardPush();
-        return 'hardPush';
-      }
-      if(window.__stableCore94api && typeof window.__stableCore94api.push==='function'){
-        window.__stableCore94api.push();
-        return 'stableCore';
-      }
-    }catch(e){}
-    return null;
+      if(path){ _behPushLastAt = now; _behPushLastPath = path; }
+      return path;
+    }catch(e){ return null; }
   }
 
   function applyDelete(col, index){
@@ -263,20 +271,15 @@
     wrapGetter('getNegBehaviors', 'negBehaviors');
     try{
       if(typeof S!=='undefined'){
-        if(Array.isArray(S.posBehaviors))
-          S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
-        if(Array.isArray(S.negBehaviors))
-          S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
+        if(Array.isArray(S.posBehaviors)) S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
+        if(Array.isArray(S.negBehaviors)) S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
       }
     }catch(e){}
   }
 
   install();
   var n=0;
-  (function boot(){
-    install();
-    if(++n<40) setTimeout(boot, 150);
-  })();
+  (function boot(){ install(); if(++n<40) setTimeout(boot, 150); })();
   setInterval(install, 5000);
 
   window.__behaviorDelete533api = {
@@ -290,5 +293,5 @@
     applyDelete: applyDelete,
     applyAdd: applyAdd
   };
-  console.log('behavior-delete-v533 active (queueBehaviorPush)');
+  console.log('behavior-delete-v533 active (queueBehaviorPush+coalesce)');
 })();
