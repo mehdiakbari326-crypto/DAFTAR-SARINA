@@ -1,10 +1,14 @@
 /* local-wins-v534 — snapshot scalars BEFORE applyRemote so Local-Wins cannot be overwritten
-   v534.1: re-persist after restore so values survive app restart (was only in-memory) */
+   v534.1: re-persist after restore so values survive app restart (was only in-memory)
+   v534.2: always persist final S+_fieldMeta after local-wins; expose restart-safe hydrate;
+           mark sync dirty so cloud receives winning scalars */
 (function(){
   if (window.__localWins534) return;
   window.__localWins534 = true;
 
   var FIELDS = ['goal','name','parentPin','tomanPerStar','theme','mascot','streak','lastActive'];
+  var STORE_KEY = 'daftar-sarina-v9';
+  var BACKUP_KEY = 'daftar-sarina-backup-v9';
 
   function pick(remoteMeta, localMeta){
     remoteMeta = remoteMeta || {};
@@ -37,10 +41,35 @@
   }
 
   function persistLocal(){
-    if (typeof S === 'undefined') return;
-    try { localStorage.setItem('daftar-sarina-v9', JSON.stringify(S)); } catch(e){}
-    try { localStorage.setItem('daftar-sarina-backup-v9', JSON.stringify(S)); } catch(e){}
+    if (typeof S === 'undefined') return false;
+    var ok = false;
+    try {
+      var payload = JSON.stringify(S);
+      localStorage.setItem(STORE_KEY, payload);
+      localStorage.setItem(BACKUP_KEY, payload);
+      ok = true;
+    } catch(e){}
     try { if (typeof lsSave === 'function') lsSave(); } catch(e){}
+    return ok;
+  }
+
+  /** Load S-like object from storage (restart simulation / recovery). */
+  function loadFromStorage(){
+    try {
+      var raw = localStorage.getItem(STORE_KEY) || localStorage.getItem(BACKUP_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch(e){ return null; }
+  }
+
+  function markSyncDirty(){
+    try {
+      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') {
+        setTimeout(function(){ try { window.__sarinaSync.push(); } catch(e){} }, 1200);
+      } else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') {
+        setTimeout(function(){ try { window.__sarinaCoreSync.push(); } catch(e){} }, 1200);
+      }
+    } catch(e){}
   }
 
   function applyLocalWins(snap, remote){
@@ -90,23 +119,23 @@
         var ok = orig(remote);
         try {
           var restored = applyLocalWins(snap, remote);
-          // core applyRemote already wrote remote values to localStorage;
-          // if we restored any local-wins, re-persist the final in-memory S
-          // so restart does not resurrect the overwritten remote values.
           if (restored) {
             persistLocal();
-            // queue a push so cloud also receives the winning local scalars + _fieldMeta
-            try {
-              if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') {
-                setTimeout(function(){ try { window.__sarinaSync.push(); } catch(e){} }, 1200);
-              }
-            } catch(e){}
+            markSyncDirty();
           }
         } catch(e){}
         return ok;
       };
       api.applyRemote.__lw534 = true;
-      window.__localWins534api = { snapshot: snapshot, applyLocalWins: applyLocalWins, pick: pick, persistLocal: persistLocal };
+      window.__localWins534api = {
+        snapshot: snapshot,
+        applyLocalWins: applyLocalWins,
+        pick: pick,
+        persistLocal: persistLocal,
+        loadFromStorage: loadFromStorage,
+        FIELDS: FIELDS.slice(),
+        STORE_KEY: STORE_KEY
+      };
       return true;
     } catch(e){ return false; }
   }
@@ -117,5 +146,5 @@
     if (++n < 60) setTimeout(boot, 100);
   })();
   setInterval(install, 3000);
-  console.log('local-wins-v534 active (persist-after-restore)');
+  console.log('local-wins-v534 active (persist+restart-safe)');
 })();
