@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2454
-          NAME="5.14.29-lab"
+          CODE=2455
+          NAME="5.14.30-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -141,7 +141,6 @@ jobs:
                       p += 1
                       continue
                   if state == 'block':
-                      # end multi-line comment only on */
                       if c == '*' and n == '/':
                           state = 'code'
                           p += 2
@@ -183,7 +182,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.29-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.30-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -249,6 +248,9 @@ jobs:
           node --test tests/behavior-object-merge-v535.test.mjs
           node --test tests/enhance-period-noloop-v535.test.mjs
           node --test tests/bonus-tiebreak-v535.test.mjs
+          node --test tests/local-wins-restart-v536.test.mjs
+          node --test tests/behavior-object-conflict-v536.test.mjs
+          node --test tests/three-device-sync-v536.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           node --test cloudflare/tests/worker-do.test.mjs
           node --test cloudflare/tests/race-put-v527.test.mjs
@@ -284,7 +286,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.29-lab')
+          name = os.environ.get('APP_VERSION', '5.14.30-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
