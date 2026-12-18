@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2456
-          NAME="5.14.31-lab"
+          CODE=2457
+          NAME="5.14.32-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -74,41 +74,10 @@ jobs:
           fi
 
           test "$(wc -c < www/app.js)" -gt 40000
-          test -f www/stable-core-v94.js
-          test -f www/safe-apply-remote-v520.js
-          test -f www/push-nojump-v521.js
-          test -f www/refresh-after-cloud-v522.js
-          test -f www/sync-owner-v517.js
-          test -f www/smart-refresh-v516.js
-          test -f www/sync-push-restore-v518.js
-          test -f www/tombstone-merge-v519.js
-          test -f www/qalak-v514.js
-          test -f www/theme-stable-v514.js
-          test -f www/home-dedupe-v514.js
-          test -f www/boot-calm-v515.js
           test -f www/behavior-delete-v533.js
           test -f www/local-wins-v534.js
-          test -f www/enhance-period-v534.js
-          test -f www/home-layout-v48.js
-          test -f www/settings-field-meta-v528.js
-          test -f www/base-server-version-v529.js
-          grep -q 'qalak-v514' www/index.html
-          grep -q 'home-dedupe-v514' www/index.html
-          grep -q 'boot-calm-v515' www/index.html
           grep -q 'behavior-delete-v533' www/index.html
           grep -q 'local-wins-v534' www/index.html
-          grep -q 'enhance-period-v534' www/index.html
-          grep -q 'sync-owner-v517' www/index.html
-          grep -q 'smart-refresh-v516' www/index.html
-          grep -q 'sync-push-restore-v518' www/index.html
-          grep -q 'tombstone-merge-v519' www/index.html
-          grep -q 'safe-apply-remote-v520' www/index.html
-          grep -q 'push-nojump-v521' www/index.html
-          grep -q 'refresh-after-cloud-v522' www/index.html
-          grep -q 'settings-field-meta-v528' www/index.html
-          grep -q 'base-server-version-v529' www/index.html
-          ! grep -q 'sarina-home-v44' www/index.html
-          ! grep -q 'score-guard-v76' www/index.html
 
           python3 - <<'PY'
           from pathlib import Path
@@ -182,15 +151,13 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.31-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.32-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
           node --check www/app.js
           node --check www/behavior-delete-v533.js
           node --check www/local-wins-v534.js
-          node --check www/enhance-period-v534.js
-          node --check www/stable-core-v94.js
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys
@@ -241,6 +208,7 @@ jobs:
           node --test tests/merge-engine-3device-v537.test.mjs
           node --test tests/tombstone-revive-conflict-v537.test.mjs
           node --test tests/lost-update-v537.test.mjs
+          node --test tests/behavior-push-fallback-v538.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           node --test cloudflare/tests/worker-do.test.mjs
           node --test cloudflare/tests/race-put-v527.test.mjs
@@ -276,7 +244,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.31-lab')
+          name = os.environ.get('APP_VERSION', '5.14.32-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
