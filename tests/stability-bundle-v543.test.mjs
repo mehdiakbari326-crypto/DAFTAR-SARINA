@@ -20,14 +20,12 @@ catch {
 
 const lifeSrc = readFileSync(join(root, 'item-lifecycle-v541.js'), 'utf8');
 const closedSrc = readFileSync(join(root, 'pending-closed-v540.js'), 'utf8');
+const healthFixSrc = readFileSync(join(root, 'health-lastdate-fix-v540.js'), 'utf8');
 
 function bootRuntime(seedLs){
   const S = {
-    tasks: [],
-    healthItems: [],
-    pendingChanges: [],
-    _pendingClosed: {},
-    _v5Tombstones: {}
+    tasks: [], healthItems: [], pendingChanges: [],
+    _pendingClosed: {}, _v5Tombstones: {}
   };
   const ls = seedLs ? { ...seedLs } : {};
   const ctx = {
@@ -88,8 +86,18 @@ test('pendingClosed + restart blocks reopened mark', () => {
   assert.equal(out.length, 0);
 });
 
-test('client health merge prefers non-empty lastDate on equal at', () => {
-  const out = mergeApi.mergeHealthItems(
+test('health lastDate runtime fix prefers non-empty on equal at', () => {
+  const ctx = {
+    window: { SarinaV5Merge: mergeApi },
+    console: { log: () => {} },
+    setTimeout: (fn) => { try{fn();}catch(e){} return 0; },
+    setInterval: () => 0
+  };
+  ctx.window = Object.assign(ctx.window, ctx);
+  vm.createContext(ctx);
+  vm.runInContext(healthFixSrc, ctx);
+  const merge = ctx.window.SarinaV5Merge.mergeHealthItems;
+  const out = merge(
     [{ id: 'h1', title: 'x', lastDate: '', lastDateAt: 50, updatedAt: 50 }],
     [{ id: 'h1', title: 'x', lastDate: '2026-12-01', lastDateAt: 50, updatedAt: 40 }],
     {}
