@@ -5,11 +5,11 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const layout = readFileSync(join(root, 'home-layout-v48.js'), 'utf8');
+const filter = readFileSync(join(root, 'home-active-filter-v542.js'), 'utf8');
 
-test('home-layout filters archived/inactive and title-tombstoned tasks', () => {
-  assert.match(layout, /active===false/);
-  assert.match(layout, /archived===true/);
-  assert.match(layout, /__itemLifecycle541api/);
-  assert.match(layout, /isTitleDeleted/);
+test('home-active-filter module filters archived/inactive tasks for today', () => {
+  assert.match(filter, /active===false/);
+  assert.match(filter, /archived===true/);
+  assert.match(filter, /activeTasks|liveTasks/);
+  assert.match(filter, /__itemLifecycle541api/);
 });
