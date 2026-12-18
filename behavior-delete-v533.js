@@ -1,7 +1,7 @@
 /* behavior-delete-v533: persist pos/neg behavior deletes via string tombstones
-   v533.1: stable itemKey (no [object Object]); revive path for re-add after delete;
-           tomb LWW respects _deleted:false with newer at
-   v533.2: mergeBehaviorArray preserves object structure (not collapse to string key) */
+   v533.1: stable itemKey; revive; tomb LWW _deleted:false
+   v533.2: mergeBehaviorArray preserves object structure
+   v533.3: object conflict — prefer object over string; among objects prefer higher at */
 (function(){
   if(window.__behaviorDelete533) return;
   window.__behaviorDelete533 = true;
@@ -83,19 +83,21 @@
     });
   }
 
-  /**
-   * Merge behavior lists with tombstones.
-   * - string items stay strings
-   * - object items keep structure (id/t/title/...)
-   */
   function mergeBehaviorArray(left, right, tombstones, collection){
     var dead = (tombstones||{})[collection]||{};
     var seen = Object.create(null);
     var out = [];
+    function cloneObj(x){
+      try { return JSON.parse(JSON.stringify(x)); } catch(e){ return x; }
+    }
+    function objRank(x){
+      if(!x || typeof x!=='object') return 0;
+      return Number(x.at || x.updatedAt || x.ts || 0) || 0;
+    }
     function add(x){
       if(x==null) return;
       var s = itemKey(x);
-      if(!s || seen[s]) return;
+      if(!s) return;
       var tomb = dead[s];
       if(tomb){
         if(tomb._deleted === false){
@@ -103,12 +105,21 @@
           return;
         }
       }
-      seen[s]=1;
+      if(seen[s]){
+        var idx = seen[s]-1;
+        var cur = out[idx];
+        if(typeof x==='object' && typeof cur==='string'){
+          out[idx] = cloneObj(x);
+        } else if(typeof x==='object' && typeof cur==='object'){
+          if(objRank(x) >= objRank(cur)) out[idx] = cloneObj(x);
+        }
+        return;
+      }
+      seen[s]=out.length+1;
       if(typeof x==='string'){
         out.push(s);
       } else if(typeof x==='object'){
-        try { out.push(JSON.parse(JSON.stringify(x))); }
-        catch(e){ out.push(x); }
+        out.push(cloneObj(x));
       } else {
         out.push(s);
       }
@@ -262,5 +273,5 @@
     applyDelete: applyDelete,
     applyAdd: applyAdd
   };
-  console.log('behavior-delete-v533 active (revive+object-preserve)');
+  console.log('behavior-delete-v533 active (object-conflict+revive)');
 })();
