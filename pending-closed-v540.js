@@ -1,4 +1,4 @@
-/* pending-closed-v540: logicalKey closed-ledger so approved/rejected cannot resurrect via new id */
+/* pending-closed-v540.1: closed-ledger + localStorage persist across restart */
 (function(){
   if(window.__pendingClosed540) return;
   window.__pendingClosed540 = true;
@@ -23,6 +23,22 @@
     }catch(e){ return {}; }
   }
 
+  var CLOSED_LS_KEY='daftar-pending-closed-v9';
+  function persistClosed(){
+    try{
+      var c=ensureClosed();
+      localStorage.setItem(CLOSED_LS_KEY, JSON.stringify(c));
+    }catch(e){}
+  }
+  function restoreClosed(){
+    try{
+      var raw=localStorage.getItem(CLOSED_LS_KEY);
+      if(!raw) return;
+      var data=JSON.parse(raw);
+      if(data && typeof data==='object') mergeClosed(data);
+    }catch(e){}
+  }
+
   function markClosed(p, status){
     if(!p) return;
     var lk = logicalKey(p) || ('id|'+(p.id||''));
@@ -36,6 +52,7 @@
       id: p.id || '',
       eventId: 'closed-'+ts.toString(36)+'-'+Math.random().toString(36).slice(2,7)
     };
+    try{ persistClosed(); }catch(e){}
   }
 
   function isClosed(p){
@@ -62,6 +79,7 @@
           local[k] = { status:r.status, ts:Number(r.ts)||0, id:r.id||'', eventId:r.eventId||'' };
         }
       });
+      try{ persistClosed(); }catch(e){}
     }catch(e){}
   }
 
@@ -157,6 +175,7 @@
   }
 
   function install(){
+    try{ restoreClosed(); }catch(e){}
     wrapNormalize();
     wrapApproveReject();
     wrapApplyRemote();
@@ -170,6 +189,6 @@
   var n=0;
   (function boot(){ install(); if(++n<50) setTimeout(boot, 120); })();
   setInterval(install, 3000);
-  window.__pendingClosed540api = { logicalKey:logicalKey, markClosed:markClosed, isClosed:isClosed, filterClosed:filterClosed, mergeClosed:mergeClosed };
+  window.__pendingClosed540api = { logicalKey:logicalKey, markClosed:markClosed, isClosed:isClosed, filterClosed:filterClosed, mergeClosed:mergeClosed, persistClosed:persistClosed, restoreClosed:restoreClosed };
   console.log('pending-closed-v540 active');
 })();
