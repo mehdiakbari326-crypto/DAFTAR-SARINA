@@ -1,7 +1,7 @@
 /* local-wins-v534 — snapshot scalars BEFORE applyRemote so Local-Wins cannot be overwritten
-   v534.1: re-persist after restore so values survive app restart (was only in-memory)
-   v534.2: always persist final S+_fieldMeta after local-wins; expose restart-safe hydrate;
-           mark sync dirty so cloud receives winning scalars */
+   v534.1: re-persist after restore so values survive app restart
+   v534.2: persist final S+_fieldMeta; loadFromStorage; mark sync dirty
+   v534.3: metadata-only change detection — restore when meta wins even if value equal */
 (function(){
   if (window.__localWins534) return;
   window.__localWins534 = true;
@@ -22,6 +22,24 @@
     if (lEv > rEv) return 'local';
     if (rEv > lEv) return 'remote';
     return 'local';
+  }
+
+  function metaEqual(a, b){
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    var aAt = Number(a.at) || 0;
+    var bAt = Number(b.at) || 0;
+    if (aAt !== bAt) return false;
+    return String(a.eventId || '') === String(b.eventId || '');
+  }
+
+  function valuesEqual(a, b){
+    if (a === b) return true;
+    if (a == null || b == null) return a == b;
+    if (typeof a === 'object' || typeof b === 'object') {
+      try { return JSON.stringify(a) === JSON.stringify(b); } catch(e){ return false; }
+    }
+    return String(a) === String(b);
   }
 
   function snapshot(){
@@ -53,7 +71,6 @@
     return ok;
   }
 
-  /** Load S-like object from storage (restart simulation / recovery). */
   function loadFromStorage(){
     try {
       var raw = localStorage.getItem(STORE_KEY) || localStorage.getItem(BACKUP_KEY);
@@ -77,32 +94,34 @@
     var lm = snap.meta || {};
     var rm = remote._fieldMeta || {};
     var restored = false;
+    S._fieldMeta = S._fieldMeta || {};
+
     FIELDS.forEach(function(k){
       if (!Object.prototype.hasOwnProperty.call(remote, k) && !rm[k] && !lm[k]) return;
       var side = pick(rm[k], lm[k]);
       if (side === 'local' && Object.prototype.hasOwnProperty.call(snap.values, k)) {
-        if (S[k] !== snap.values[k]) restored = true;
+        if (!valuesEqual(S[k], snap.values[k])) restored = true;
+        if (lm[k] && !metaEqual(S._fieldMeta[k], lm[k])) restored = true;
         S[k] = snap.values[k];
-        S._fieldMeta = S._fieldMeta || {};
         if (lm[k]) S._fieldMeta[k] = lm[k];
       } else if (side === 'remote' && Object.prototype.hasOwnProperty.call(remote, k)) {
         S[k] = remote[k];
-        S._fieldMeta = S._fieldMeta || {};
         if (rm[k]) S._fieldMeta[k] = rm[k];
       }
     });
+
     if (remote.play && typeof remote.play === 'object') {
       var sideP = pick(rm.play, snap.playMeta || lm.play);
       if (sideP === 'local' && snap.play) {
         try {
-          if (JSON.stringify(S.play) !== JSON.stringify(snap.play)) restored = true;
+          if (!valuesEqual(S.play, snap.play)) restored = true;
         } catch(e){ restored = true; }
+        if (snap.playMeta && !metaEqual(S._fieldMeta.play, snap.playMeta)) restored = true;
         S.play = snap.play;
-        S._fieldMeta = S._fieldMeta || {};
         if (snap.playMeta) S._fieldMeta.play = snap.playMeta;
       } else if (sideP === 'remote') {
         try { S.play = JSON.parse(JSON.stringify(remote.play)); } catch(e){ S.play = remote.play; }
-        if (rm.play) { S._fieldMeta = S._fieldMeta || {}; S._fieldMeta.play = rm.play; }
+        if (rm.play) S._fieldMeta.play = rm.play;
       }
     }
     return restored;
@@ -131,6 +150,8 @@
         snapshot: snapshot,
         applyLocalWins: applyLocalWins,
         pick: pick,
+        metaEqual: metaEqual,
+        valuesEqual: valuesEqual,
         persistLocal: persistLocal,
         loadFromStorage: loadFromStorage,
         FIELDS: FIELDS.slice(),
@@ -146,5 +167,5 @@
     if (++n < 60) setTimeout(boot, 100);
   })();
   setInterval(install, 3000);
-  console.log('local-wins-v534 active (persist+restart-safe)');
+  console.log('local-wins-v534 active (meta-detect+persist)');
 })();
