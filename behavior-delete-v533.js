@@ -1,7 +1,5 @@
-/* behavior-delete-v533: persist pos/neg behavior deletes via string tombstones
-   v533.1: stable itemKey; revive; tomb LWW _deleted:false
-   v533.2: mergeBehaviorArray preserves object structure
-   v533.3: object conflict — prefer object over string; among objects prefer higher at */
+/* behavior-delete-v533: string tombstones + object preserve + eventId comparator
+   v533.3: object conflict at then eventId; LWW vs tomb if item.at > tomb.at */
 (function(){
   if(window.__behaviorDelete533) return;
   window.__behaviorDelete533 = true;
@@ -42,8 +40,7 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(),
-      at: Date.now(),
+      updatedAt: Date.now(), at: Date.now(),
       eventId: 'del-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: true
     };
@@ -54,8 +51,7 @@
     if(!text) return;
     var dead = ensureTombs(col);
     dead[text] = {
-      updatedAt: Date.now(),
-      at: Date.now(),
+      updatedAt: Date.now(), at: Date.now(),
       eventId: 'rev-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
       _deleted: false
     };
@@ -94,6 +90,17 @@
       if(!x || typeof x!=='object') return 0;
       return Number(x.at || x.updatedAt || x.ts || 0) || 0;
     }
+    function objEvent(x){
+      if(!x || typeof x!=='object') return '';
+      return String(x.eventId || x._eventId || '');
+    }
+    function objPrefer(a, b){
+      var ra = objRank(a), rb = objRank(b);
+      if (ra !== rb) return ra > rb;
+      var ea = objEvent(a), eb = objEvent(b);
+      if (ea !== eb) return ea > eb;
+      return true;
+    }
     function add(x){
       if(x==null) return;
       var s = itemKey(x);
@@ -102,7 +109,9 @@
       if(tomb){
         if(tomb._deleted === false){
         } else if(tomb._deleted || tomb.updatedAt || tomb.at){
-          return;
+          var itemAt = (typeof x==='object') ? objRank(x) : 0;
+          var tombAt = Number(tomb.at || tomb.updatedAt || 0) || 0;
+          if (!(itemAt > tombAt)) return;
         }
       }
       if(seen[s]){
@@ -111,18 +120,14 @@
         if(typeof x==='object' && typeof cur==='string'){
           out[idx] = cloneObj(x);
         } else if(typeof x==='object' && typeof cur==='object'){
-          if(objRank(x) >= objRank(cur)) out[idx] = cloneObj(x);
+          if(objPrefer(x, cur)) out[idx] = cloneObj(x);
         }
         return;
       }
       seen[s]=out.length+1;
-      if(typeof x==='string'){
-        out.push(s);
-      } else if(typeof x==='object'){
-        out.push(cloneObj(x));
-      } else {
-        out.push(s);
-      }
+      if(typeof x==='string') out.push(s);
+      else if(typeof x==='object') out.push(cloneObj(x));
+      else out.push(s);
     }
     (Array.isArray(right)?right:[]).forEach(add);
     (Array.isArray(left)?left:[]).forEach(add);
@@ -144,8 +149,7 @@
         if(typeof sample==='string'){
           return mergeBehaviorArray(left, right, tombstones, collection||'strings');
         }
-        if(collection==='posBehaviors' || collection==='negBehaviors' ||
-           (sample && typeof sample==='object' && (sample.t||sample.title||sample.id))){
+        if(sample && typeof sample==='object' && (sample.t||sample.title||sample.id)){
           return mergeBehaviorArray(left, right, tombstones, collection||'posBehaviors');
         }
         return orig ? orig.apply(this, arguments) : (right||left||[]);
@@ -185,7 +189,6 @@
           window.__sarinaCoreSync.push();
         else if(window.__sarinaSync && typeof window.__sarinaSync.push==='function')
           window.__sarinaSync.push();
-        else if(typeof hardPush==='function') hardPush();
       }catch(e){}
       return true;
     }catch(e){ return false; }
@@ -197,15 +200,12 @@
     var key = col==='posBehaviors' ? 'posBehaviors' : 'negBehaviors';
     markRevived(key, text);
     var list = Array.isArray(S[key]) ? S[key].slice() : [];
-    var exists = list.some(function(x){ return itemKey(x)===text; });
-    if(!exists) list.push(text);
+    if(!list.some(function(x){ return itemKey(x)===text; })) list.push(text);
     S[key] = filterList(key, list);
     if(typeof saveProfile==='function') saveProfile();
     try{
       if(window.__sarinaSync && typeof window.__sarinaSync.push==='function')
         window.__sarinaSync.push();
-      else if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function')
-        window.__sarinaCoreSync.push();
     }catch(e){}
     return true;
   }
@@ -215,13 +215,12 @@
     if(!t) return;
     var a = t.getAttribute('data-act');
     if(a!=='del-pos-beh' && a!=='del-neg-beh') return;
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     if(typeof e.stopImmediatePropagation==='function') e.stopImmediatePropagation();
     var col = a==='del-pos-beh' ? 'posBehaviors' : 'negBehaviors';
     var i = +t.getAttribute('data-i');
     if(applyDelete(col, i)){
-      try{ if(typeof showToast==='function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
+      try{ if(typeof showToast==='function') showToast('\u062d\u0630\u0641 \u0634\u062f'); }catch(err){}
       try{ if(typeof render==='function') render(); }catch(err){}
     }
   }, true);
@@ -231,13 +230,11 @@
     if(!form || !form.id) return;
     if(form.id==='posBehForm'){
       var v = (document.getElementById('posBehIn') && document.getElementById('posBehIn').value || '').trim();
-      if(!v) return;
-      markRevived('posBehaviors', v);
+      if(v) markRevived('posBehaviors', v);
     }
     if(form.id==='negBehForm'){
       var v2 = (document.getElementById('negBehIn') && document.getElementById('negBehIn').value || '').trim();
-      if(!v2) return;
-      markRevived('negBehaviors', v2);
+      if(v2) markRevived('negBehaviors', v2);
     }
   }, true);
 
@@ -247,31 +244,21 @@
     wrapGetter('getNegBehaviors', 'negBehaviors');
     try{
       if(typeof S!=='undefined'){
-        if(Array.isArray(S.posBehaviors))
-          S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
-        if(Array.isArray(S.negBehaviors))
-          S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
+        if(Array.isArray(S.posBehaviors)) S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
+        if(Array.isArray(S.negBehaviors)) S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
       }
     }catch(e){}
   }
 
   install();
   var n=0;
-  (function boot(){
-    install();
-    if(++n<40) setTimeout(boot, 150);
-  })();
+  (function boot(){ install(); if(++n<40) setTimeout(boot, 150); })();
   setInterval(install, 5000);
 
   window.__behaviorDelete533api = {
-    itemKey: itemKey,
-    markDeleted: markDeleted,
-    markRevived: markRevived,
-    isTombstoned: isTombstoned,
-    mergeStringArray: mergeStringArray,
-    mergeBehaviorArray: mergeBehaviorArray,
-    applyDelete: applyDelete,
-    applyAdd: applyAdd
+    itemKey: itemKey, markDeleted: markDeleted, markRevived: markRevived,
+    isTombstoned: isTombstoned, mergeStringArray: mergeStringArray,
+    mergeBehaviorArray: mergeBehaviorArray, applyDelete: applyDelete, applyAdd: applyAdd
   };
-  console.log('behavior-delete-v533 active (object-conflict+revive)');
+  console.log('behavior-delete-v533 active (eventId-compare+tomb-lww)');
 })();
