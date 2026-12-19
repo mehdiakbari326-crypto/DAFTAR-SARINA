@@ -9,12 +9,17 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hubSrc = readFileSync(join(root, 'theme-hub-v546.js'), 'utf8');
 const claim = readFileSync(join(root, 'theme-claim-v47.js'), 'utf8');
 const mgr = readFileSync(join(root, 'theme-manager-v554.js'), 'utf8');
+const effects = readFileSync(join(root, 'theme-effects-v558.js'), 'utf8');
+const index = readFileSync(join(root, 'index.html'), 'utf8');
 
-test('hub defines applyEffects and DECOR_BG', () => {
-  assert.match(hubSrc, /function applyEffects/);
-  assert.match(hubSrc, /DECOR_BG/);
-  assert.match(hubSrc, /theme-decor[\s\S]{0,120}applyEffects\(\)/);
-  assert.match(hubSrc, /theme-anim[\s\S]{0,120}applyEffects\(\)/);
+test('effects module or hub defines applyEffects', () => {
+  assert.match(index, /theme-effects-v558\.js/);
+  assert.match(effects, /function applyEffects/);
+  assert.match(effects, /DECOR_BG/);
+  assert.match(effects, /theme-decor/);
+  assert.match(effects, /theme-anim/);
+  const hasHub = /function applyEffects/.test(hubSrc);
+  assert.ok(hasHub || /theme-effects-v558/.test(index));
 });
 
 test('claim has no mascot vars or theme grid', () => {
@@ -61,18 +66,21 @@ test('applyEffects sets body attrs and decor layer (vm)', () => {
   ctx.window.document = ctx.document;
   ctx.window.S = ctx.S;
   vm.createContext(ctx);
-  vm.runInContext(hubSrc, ctx);
-  const api = ctx.window.__themeHub546api;
-  assert.ok(api.applyEffects);
-  api.applyEffects();
-  assert.ok(attrs['data-anim'] === 'low' || attrs['data-anim'] === undefined || attrs['data-anim'] === 'low');
+  vm.runInContext(effects, ctx);
+  const api = ctx.window.__themeEffects558api;
+  assert.ok(api && api.applyEffects);
+  api.applyEffects('stars', 'high');
+  assert.equal(attrs['data-decor'], 'stars');
+  assert.equal(attrs['data-anim'], 'high');
+  assert.equal(store['sarina-theme-decor'], 'stars');
+  assert.equal(ctx.S.themePrefs.decor, 'stars');
 });
 
 test('decor change writes S.themePrefs and localStorage', () => {
-  assert.match(hubSrc, /S\.themePrefs\.decor/);
-  assert.match(hubSrc, /S\.themePrefs\.anim/);
-  assert.match(hubSrc, /localStorage\.setItem\('sarina-theme-decor'/);
-  assert.match(hubSrc, /_fieldMeta\.themePrefs/);
+  assert.match(effects, /S\.themePrefs\.decor/);
+  assert.match(effects, /S\.themePrefs\.anim/);
+  assert.match(effects, /localStorage\.setItem\('sarina-theme-decor'/);
+  assert.match(effects, /_fieldMeta\.themePrefs/);
 });
 
 test('sole open owner is manager', () => {
