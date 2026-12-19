@@ -1,4 +1,4 @@
-/* home-layout-v48: cal+mood+prizes + health + rewards + tasks + good beh */
+/* home-layout-v48: cal+mood+prizes + health + rewards + tasks + good beh (no mascot UI) */
 (function(){
   function isChild(){
     try{
@@ -193,19 +193,10 @@
     return h;
   }
 
-  function getMascot(){
-    try{
-      var m=localStorage.getItem('sarina-mascot-v1');
-      if(m) return m;
-    }catch(e){}
-    return '🦄';
-  }
-
   function buildHomeV48(){
     try{ document.body.classList.add('sh-child','sh-hide-weight'); }catch(e){}
     var k=(typeof todayKey==='function')?todayKey():'';
     var name=(S&&S.name)||'سارینا';
-    var mascot=getMascot();
     var done=ptsDone(k);
     var maxP=ptsMax();
     var pct=Math.min(100, Math.round((done/maxP)*100));
@@ -215,7 +206,7 @@
     h+='<section class="sh-hero"><div class="row"><div>';
     h+='<p class="sh-hello">سلام '+esc(name)+' 💜</p>';
     h+='<p class="sh-sub">امروز ستاره‌هات رو جمع کن!</p></div>';
-    h+='<div class="sh-mascot" id="shMascotBtn">'+mascot+'</div></div>';
+    h+='</div>';
     h+='<div class="sh-stars"><div class="lab">ستاره‌های امروز (کارهای انجام‌شده)</div>';
     h+='<div class="num">⭐ <span dir="ltr">'+done+' / '+maxP+'</span></div>';
     h+='<div class="sh-bar"><i style="width:'+pct+'%"></i></div></div></section>';
@@ -257,10 +248,8 @@
     h+='<section class="sh-card"><div class="sh-mini">';
     h+='<button type="button" id="shThemeOpen"><span class="ic">🎨</span>تم من</button>';
     h+='<button type="button" data-act="view" data-v="health"><span class="ic">🥗</span>سلامتی</button>';
-    h+='<button type="button" id="shMascotOpen"><span class="ic">'+mascot+'</span>ماسکوت</button>';
     h+='</div>';
     h+='<div id="shThemePanel" style="display:none;margin-top:12px"></div>';
-    h+='<div id="shMascotPanel" style="display:none;margin-top:12px"></div>';
     h+='</section></div>';
     return h;
   }
@@ -278,5 +267,5 @@
   patch();
   setTimeout(patch,400);
   setTimeout(patch,1200);
-  console.log('home-layout-v48 active (cal+prizes)');
+  console.log('home-layout-v48 active (no mascot UI)');
 })();
