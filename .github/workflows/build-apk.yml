@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2474
-          NAME="5.14.49-lab"
+          CODE=2475
+          NAME="5.14.50-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -148,12 +148,13 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.49-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.50-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
           node --check www/app.js
           node --check www/theme-manager-v554.js
+          node --check www/theme-hub-v546.js
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys
@@ -187,6 +188,7 @@ jobs:
           node --test tests/item-lifecycle-v541.test.mjs
           node --test tests/item-purge-v552.test.mjs
           node --test tests/theme-manager-v554.test.mjs
+          node --test tests/theme-sole-open-v555.test.mjs
           node --test tests/pending-closed-persist-v542.test.mjs
           node --test tests/home-active-tasks-v542.test.mjs
           node --test tests/stability-bundle-v543.test.mjs
@@ -238,7 +240,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.49-lab')
+          name = os.environ.get('APP_VERSION', '5.14.50-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
