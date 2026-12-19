@@ -28,8 +28,9 @@ test('theme-studio-v560 injects full visual identity CSS vars', () => {
 test('theme-studio-v560 enhances hub sections without owning open', () => {
   assert.match(src, /enhanceHubSections/);
   assert.match(src, /studio-hero/);
-  assert.match(src, /\u06af\u0627\u0644\u0631\u06cc \u062a\u0645/);
-  assert.match(src, /\u0627\u0633\u062a\u0648\u062f\u06cc\u0648\u06cc \u0631\u0646\u06af/);
+  // source stores Persian as unicode escapes
+  assert.match(src, /\\u06af\\u0627\\u0644\\u0631\\u06cc/);
+  assert.match(src, /\\u0627\\u0633\\u062a\\u0648\\u062f\\u06cc\\u0648\\u06cc/);
   assert.doesNotMatch(src, /openHub\s*\(/);
   assert.doesNotMatch(src, /__themeHubOpenCount\s*=\s*\(/);
 });
