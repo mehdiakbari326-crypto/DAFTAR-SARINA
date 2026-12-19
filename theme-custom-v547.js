@@ -1,7 +1,7 @@
-/* theme-custom-v547.3: no observer loop, debounced atomic save, device-local prefs */
+/* theme-custom-v547.4: scoped observer, debounced save, device-local, save report */
 (function(){
-  if (window.__themeCustom547v3) return;
-  window.__themeCustom547v3 = true;
+  if (window.__themeCustom547v4) return;
+  window.__themeCustom547v4 = true;
   window.__themeCustom547 = true;
 
   var ACCENT_CHIPS = ['#FF6BCB','#A78BFA','#F472B6','#34D399','#0EA5E9','#FB7185','#38BDF8','#FB923C','#FBBF24','#14B8A6'];
@@ -75,9 +75,19 @@
       localStorage.setItem('sarina-theme-anim', p.anim||'low');
     }catch(e){}
     if (opts.save) {
+      var saveErr = null;
       try{
         if (typeof saveProfile === 'function') saveProfile();
         else if (typeof lsSave === 'function') lsSave();
+        else saveErr = new Error('no saveProfile/lsSave');
+      }catch(e){ saveErr = e; }
+      try{
+        if (saveErr) {
+          console.warn('themePrefs save failed', saveErr && (saveErr.message || saveErr));
+          window.__themePrefsLastSave = { ok: false, at: Date.now(), error: String(saveErr && (saveErr.message || saveErr)) };
+        } else {
+          window.__themePrefsLastSave = { ok: true, at: Date.now() };
+        }
       }catch(e){}
     }
   }
@@ -104,12 +114,8 @@
     p = p || readPrefs();
     try{
       var css = '';
-      if (p.accent) {
-        css += 'html,html[data-theme],body,body[data-theme]{--accent:'+p.accent+'!important;--accent-soft:'+p.accent+'33!important;}';
-      }
-      if (p.bg) {
-        css += 'html,html[data-theme],body,body[data-theme]{--bg:'+p.bg+'!important;background:'+p.bg+'!important;}';
-      }
+      if (p.accent) css += 'html,html[data-theme],body,body[data-theme]{--accent:'+p.accent+'!important;--accent-soft:'+p.accent+'33!important;}';
+      if (p.bg) css += 'html,html[data-theme],body,body[data-theme]{--bg:'+p.bg+'!important;background:'+p.bg+'!important;}';
       css += 'html{--radius:'+(p.radius||16)+'px!important;}';
       css += '.card,.panel,.sheet,.sb-cell,.task-card,.sh-card,button{border-radius:var(--radius,16px)!important;}';
       css += 'body[data-anim="low"] .bounce,body[data-anim="low"] .pulse{animation-duration:2.4s!important;}';
@@ -137,7 +143,6 @@
     var key = prefsKey(p);
     var sec = hub.querySelector('[data-custom547]');
     if (!force && sec && lastRenderKey === key) return;
-
     rendering = true;
     try{
       if (!sec) {
@@ -219,11 +224,27 @@
     try{
       if (obs) return;
       if (typeof MutationObserver === 'undefined') return;
-      obs = new MutationObserver(function(){
+      var host = document.getElementById('app') || document.body;
+      if (!host) return;
+      obs = new MutationObserver(function(muts){
         if (rendering) return;
-        onDomMut();
+        var relevant = false;
+        for (var i=0;i<muts.length;i++){
+          var m = muts[i];
+          var nodes = [];
+          if (m.addedNodes) for (var a=0;a<m.addedNodes.length;a++) nodes.push(m.addedNodes[a]);
+          if (m.removedNodes) for (var r=0;r<m.removedNodes.length;r++) nodes.push(m.removedNodes[r]);
+          for (var j=0;j<nodes.length;j++){
+            var n = nodes[j];
+            if (!n || n.nodeType !== 1) continue;
+            if (n.id === 'themeHub546' || n.id === 'themeHubHost546' || n.id === 'shThemePanel') { relevant = true; break; }
+            if (n.querySelector && (n.querySelector('#themeHub546') || n.querySelector('#themeHubHost546') || n.querySelector('#shThemePanel'))) { relevant = true; break; }
+          }
+          if (relevant) break;
+        }
+        if (relevant) onDomMut();
       });
-      obs.observe(document.documentElement, { childList: true, subtree: true });
+      obs.observe(host, { childList: true, subtree: true });
     }catch(e){}
   }
 
@@ -256,5 +277,5 @@
     render: function(){ renderCustomSection(true); },
     _test: { prefsKey: prefsKey, schedulePersist: schedulePersist }
   };
-  console.log('theme-custom-v547.3 active (no observer loop, debounced save)');
+  console.log('theme-custom-v547.4 active (no observer loop, debounced save)');
 })();
