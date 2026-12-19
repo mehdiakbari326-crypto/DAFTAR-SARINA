@@ -1,4 +1,9 @@
 function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
+function isDangerousKey(k){
+ k=String(k);
+ return k==='__proto__'||k==='constructor'||k==='prototype';
+}
+function safeKey(k){ return isDangerousKey(k)?null:String(k); }
 function clock(x){
  if(!x||typeof x!=='object')return 0;
  return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
@@ -31,7 +36,7 @@ export function mergeById(left,right){
 }
 export function mergeMap(left,right){
  const out={};
- const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})].filter(k=>!isDangerousKey(k)));
  for(const k of keys){
   const a=left&&left[k],b=right&&right[k];
   if(a==null)out[k]=clone(b);
@@ -58,10 +63,10 @@ export function mergePending(left,right){
  return order.map(id=>map.get(id));
 }
 export function mergeTombstones(left,right){
- const out={};const cols=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ const out={};const cols=new Set([...Object.keys(left||{}),...Object.keys(right||{})].filter(k=>!isDangerousKey(k)));
  for(const k of cols){
   const a=(left||{})[k]||{},b=(right||{})[k]||{},m={};
-  const ids=new Set([...Object.keys(a),...Object.keys(b)]);
+  const ids=new Set([...Object.keys(a),...Object.keys(b)].filter(id=>!isDangerousKey(id)));
   for(const id of ids){
    if(a[id]==null)m[id]=clone(b[id]);
    else if(b[id]==null)m[id]=clone(a[id]);
@@ -104,9 +109,9 @@ export function mergeHealthItems(left,right,tombstones={}){
     else dateSource=compare(b,a)>=0?b:a;
   }
   if(dateSource&&(dateSource.lastDateAt!=null||Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))){
-   if(dateSource.lastDate!=null && String(dateSource.lastDate).trim()!=='')
-     merged.lastDate=dateSource.lastDate;
-   else if(merged.lastDate==null) merged.lastDate='';
+   // Intentional clear: newer lastDateAt with empty lastDate must win
+   if(Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))
+     merged.lastDate = dateSource.lastDate==null ? '' : String(dateSource.lastDate);
    if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
   }
   merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
@@ -116,8 +121,8 @@ export function mergeHealthItems(left,right,tombstones={}){
  return out;
 }
 export function mergeDays(left,right){
- const out={};
- const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ const out=Object.create(null);
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})].filter(k=>!isDangerousKey(k)));
  for(const k of keys){
   const a=(left&&left[k])||{},b=(right&&right[k])||{},d={};
   for(const p of Object.keys(a)){
@@ -157,8 +162,8 @@ function pickMeta(a,b){
  return metaId(b)>=metaId(a)?clone(b):clone(a);
 }
 export function mergeFieldMeta(left,right){
- const out={};
- const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
+ const out=Object.create(null);
+ const keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})].filter(k=>!isDangerousKey(k)));
  for(const k of keys) out[k]=pickMeta(left&&left[k],right&&right[k]);
  return out;
 }
@@ -166,14 +171,22 @@ export function mergeFamily(current,incoming){
  current=current||{};incoming=incoming||{};
  const tombs=mergeTombstones(current._v5Tombstones,incoming._v5Tombstones);
  const fieldMeta=mergeFieldMeta(current._fieldMeta,incoming._fieldMeta);
- // scalars with field meta: prefer side with higher meta clock for goal
+ // goal value + metadata win together (at, then eventId)
  let goal=current.goal;
- const gm=fieldMeta.goal;
- if(incoming.goal!=null){
-  const ia=metaAt(incoming._fieldMeta&&incoming._fieldMeta.goal);
-  const ca=metaAt(current._fieldMeta&&current._fieldMeta.goal);
-  if(ia>ca||(ia===ca&&incoming.goal!=null)) goal=incoming.goal;
-  else if(current.goal==null) goal=incoming.goal;
+ const cMeta=current._fieldMeta&&current._fieldMeta.goal;
+ const iMeta=incoming._fieldMeta&&incoming._fieldMeta.goal;
+ if(iMeta||incoming.goal!=null){
+  const ca=metaAt(cMeta), ia=metaAt(iMeta);
+  const ce=metaId(cMeta), ie=metaId(iMeta);
+  let incomingWins=false;
+  if(ia>ca) incomingWins=true;
+  else if(ia===ca){
+    if(ie&&ce) incomingWins = ie>=ce;
+    else if(ie&&!ce) incomingWins=true;
+    else if(!ie&&!ce && incoming.goal!=null) incomingWins=true;
+  }
+  if(incomingWins) goal = incoming.goal!=null ? incoming.goal : current.goal;
+  else if(current.goal==null && incoming.goal!=null) goal=incoming.goal;
  }
  return {
   days:mergeDays(current.days||{},incoming.days||{}),
