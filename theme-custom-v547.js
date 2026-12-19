@@ -1,7 +1,7 @@
-/* theme-custom-v547.4: sole visual engine; decor/anim via setPref; z-index 0 */
+/* theme-custom-v547.5: sole visual engine; preserve extended themePrefs fields */
 (function(){
-  if (window.__themeCustom547v5) return;
-  window.__themeCustom547v5 = true;
+  if (window.__themeCustom547v6) return;
+  window.__themeCustom547v6 = true;
   window.__themeCustom547 = true;
 
   var ACCENT_CHIPS = ['#FF6BCB','#A78BFA','#F472B6','#34D399','#0EA5E9','#FB7185','#38BDF8','#FB923C','#FBBF24','#14B8A6'];
@@ -50,13 +50,18 @@
     opts = opts || {};
     try{
       if (typeof S !== 'undefined' && S) {
-        S.themePrefs = {
-          accent: p.accent || '',
-          bg: p.bg || '',
-          radius: Number(p.radius) || 16,
-          decor: p.decor || 'none',
-          anim: p.anim || 'low'
-        };
+        // Preserve extended fields written by unify/personal (cardOpacity, cardShadow, fx, ...)
+        var prev = (S.themePrefs && typeof S.themePrefs === 'object') ? S.themePrefs : {};
+        var next = {};
+        try{
+          Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
+        }catch(e0){}
+        next.accent = p.accent || '';
+        next.bg = p.bg || '';
+        next.radius = Number(p.radius) || 16;
+        next.decor = p.decor || 'none';
+        next.anim = p.anim || 'low';
+        S.themePrefs = next;
         S.updatedAt = Date.now();
         S._fieldMeta = S._fieldMeta || {};
         S._fieldMeta.themePrefs = { at: Date.now(), eventId: 'tp-'+Date.now().toString(36) };
@@ -240,5 +245,5 @@
     render: function(){ renderCustomSection(true); },
     _test: { prefsKey: prefsKey, schedulePersist: schedulePersist }
   };
-  console.log('theme-custom-v547.4 active (sole visual engine)');
+  console.log('theme-custom-v547.5 active (preserve extended themePrefs)');
 })();
