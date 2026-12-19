@@ -33,7 +33,7 @@
     if (!remote || typeof S === 'undefined') return;
     var lm = S._fieldMeta || {};
     var rm = remote._fieldMeta || {};
-    ['goal','name','parentPin','tomanPerStar','theme','themePrefs','mascot','streak','lastActive'].forEach(function(k){
+    ['goal','name','parentPin','tomanPerStar','theme','mascot','streak','lastActive'].forEach(function(k){
       if (!Object.prototype.hasOwnProperty.call(remote, k) && !rm[k]) return;
       var side = pick(rm[k], lm[k]);
       if (side === 'remote' && Object.prototype.hasOwnProperty.call(remote, k)) {
@@ -41,6 +41,7 @@
         if (rm[k]) { S._fieldMeta = S._fieldMeta || {}; S._fieldMeta[k] = rm[k]; }
       }
     });
+    // themePrefs is device-local: never overwrite from remote after Local-Wins
     if (remote.play && typeof remote.play === 'object') {
       var sideP = pick(rm.play, lm.play);
       if (sideP === 'remote') {
@@ -83,25 +84,37 @@
     }
   }, true);
 
+  window.__sarinaTouchField = touch;
+  window.__sarinaMergeFieldMeta = mergeScalars;
+
   var _prev = {};
-  setInterval(function(){
-    if (typeof S === 'undefined' || !S) return;
-    try{
-      ['goal','name','parentPin','tomanPerStar','theme','themePrefs','mascot','streak','lastActive'].forEach(function(k){
-        var cur = (typeof S[k] === 'object' && S[k] != null) ? JSON.stringify(S[k]) : String(S[k]);
-        if (_prev[k] === undefined) _prev[k] = cur;
-        else if (_prev[k] !== cur) {
+  function watchScalars(){
+    if (typeof S === 'undefined') return;
+    ['goal','name','parentPin','tomanPerStar','theme','mascot','streak','lastActive'].forEach(function(k){
+      var cur = S[k];
+      var prev = _prev[k];
+      if (prev === undefined) { _prev[k] = cur; return; }
+      try {
+        var same = (typeof cur === 'object') ? JSON.stringify(cur) === JSON.stringify(prev) : cur === prev;
+        if (!same) {
           touch(k);
-          _prev[k] = cur;
+          _prev[k] = (typeof cur === 'object') ? JSON.parse(JSON.stringify(cur)) : cur;
         }
-      });
+      } catch(e){ _prev[k] = cur; }
+    });
+    try {
       var playCur = S.play ? JSON.stringify(S.play) : '';
       if (_prev.__play === undefined) _prev.__play = playCur;
       else if (_prev.__play !== playCur) { touch('play'); _prev.__play = playCur; }
-    }catch(e){}
-  }, 2000);
+    } catch(e){}
+  }
+  setInterval(watchScalars, 1500);
 
-  var n=0;
-  (function boot(){ if(install()) return; if(++n<30) setTimeout(boot, 200); })();
+  var n = 0;
+  (function boot(){
+    n++;
+    if (install()) return;
+    if (n < 40) setTimeout(boot, 100);
+  })();
   console.log('settings-field-meta-v528 active');
 })();
