@@ -1,24 +1,30 @@
-/* theme-panel-bus-v563: single event bus for theme hub open/refresh
- * Replaces independent setInterval polling in studio/unify/personal.
+/* theme-panel-bus-v563.2: single emit path via onHub only (no dual document events)
+ * Only wraps manager openHubOnce; hub.open is called by manager so not double-wrapped.
  */
 (function(){
-  if (window.__themePanelBus563) return;
+  if (window.__themePanelBus563v2) return;
+  window.__themePanelBus563v2 = true;
   window.__themePanelBus563 = true;
 
   var listeners = [];
   var lastOpen = 0;
+  var emitLock = false;
 
   function emit(kind, detail){
+    // debounce: one emit per open cycle
+    if (emitLock) return;
+    emitLock = true;
+    setTimeout(function(){ emitLock = false; }, 350);
+
     var payload = detail || {};
     payload.kind = kind || 'open';
     payload.at = Date.now();
     payload.openCount = window.__themeHubOpenCount || 0;
+    lastOpen = payload.openCount;
     for (var i = 0; i < listeners.length; i++) {
       try { listeners[i](payload); } catch (e) {}
     }
-    try {
-      document.dispatchEvent(new CustomEvent('sarina-theme-hub', { detail: payload }));
-    } catch (e) {}
+    // NOTE: intentionally NO document.dispatchEvent — consumers must use onHub only
   }
 
   function onHub(fn){
@@ -30,10 +36,10 @@
     };
   }
 
-  // Wrap manager openHubOnce so open increments also notify subscribers
+  // Sole open path: manager.openHubOnce (which calls hub.open internally)
   try {
     var api = window.__themeManager554api;
-    if (api && typeof api.openHubOnce === 'function' && !api.openHubOnce.__bus563) {
+    if (api && typeof api.openHubOnce === 'function' && !api.openHubOnce.__bus563v2) {
       var _open = api.openHubOnce;
       api.openHubOnce = function(){
         var before = window.__themeHubOpenCount || 0;
@@ -41,53 +47,31 @@
         setTimeout(function(){
           var after = window.__themeHubOpenCount || 0;
           if (after !== before || after !== lastOpen) {
-            lastOpen = after;
             emit('open');
           }
-        }, 30);
+        }, 40);
         return out;
       };
-      api.openHubOnce.__bus563 = true;
+      api.openHubOnce.__bus563v2 = true;
     }
   } catch (e) {}
 
-  // Also wrap hub api.open if present
-  try {
-    var hub = window.__themeHub546api;
-    if (hub && typeof hub.open === 'function' && !hub.open.__bus563) {
-      var _hopen = hub.open;
-      hub.open = function(){
-        var out = _hopen.apply(this, arguments);
-        setTimeout(function(){ emit('open'); }, 40);
-        return out;
-      };
-      hub.open.__bus563 = true;
-    }
-  } catch (e) {}
-
-  // One lightweight check only while document visible — not every module
-  var tickTimer = null;
-  function scheduleWatch(){
-    if (tickTimer) return;
-    tickTimer = setTimeout(function(){
-      tickTimer = null;
-      try {
-        var c = window.__themeHubOpenCount || 0;
-        if (c !== lastOpen) {
-          lastOpen = c;
-          emit('open');
-        }
-      } catch (e) {}
-    }, 120);
-  }
+  // Fallback watch only if manager not present
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('[data-special="theme"], #shThemeOpen');
-    if (t) scheduleWatch();
+    if (!t) return;
+    setTimeout(function(){
+      try {
+        var c = window.__themeHubOpenCount || 0;
+        if (c !== lastOpen) emit('open');
+      } catch (err) {}
+    }, 80);
   }, true);
 
   window.__themePanelBus563api = {
     onHub: onHub,
-    emit: emit
+    emit: emit,
+    _test: { listeners: function(){ return listeners.length; }, lastOpen: function(){ return lastOpen; } }
   };
-  console.log('theme-panel-bus-v563 active (single hub event bus)');
+  console.log('theme-panel-bus-v563.2 active (single onHub emit, debounced)');
 })();
