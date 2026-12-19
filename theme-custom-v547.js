@@ -1,4 +1,4 @@
-/* theme-custom-v547.5: sole-owner decor/anim external, scoped observer, save report */
+/* theme-custom-v547.4: sole visual engine; decor/anim via setPref; z-index 0 */
 (function(){
   if (window.__themeCustom547v5) return;
   window.__themeCustom547v5 = true;
@@ -114,8 +114,12 @@
     p = p || readPrefs();
     try{
       var css = '';
-      if (p.accent) css += 'html,html[data-theme],body,body[data-theme]{--accent:'+p.accent+'!important;--accent-soft:'+p.accent+'33!important;}';
-      if (p.bg) css += 'html,html[data-theme],body,body[data-theme]{--bg:'+p.bg+'!important;background:'+p.bg+'!important;}';
+      if (p.accent) {
+        css += 'html,html[data-theme],body,body[data-theme]{--accent:'+p.accent+'!important;--accent-soft:'+p.accent+'33!important;}';
+      }
+      if (p.bg) {
+        css += 'html,html[data-theme],body,body[data-theme]{--bg:'+p.bg+'!important;background:'+p.bg+'!important;}';
+      }
       css += 'html{--radius:'+(p.radius||16)+'px!important;}';
       css += '.card,.panel,.sheet,.sb-cell,.task-card,.sh-card,button{border-radius:var(--radius,16px)!important;}';
       css += 'body[data-anim="low"] .bounce,body[data-anim="low"] .pulse{animation-duration:2.4s!important;}';
@@ -123,12 +127,16 @@
       css += 'body[data-anim="high"] .bounce,body[data-anim="high"] .pulse{animation-duration:.8s!important;}';
       ensureCssRoot().textContent = css;
       document.body.setAttribute('data-anim', p.anim || 'low');
+      document.body.setAttribute('data-decor', p.decor || 'none');
       var layer = document.getElementById('themeDecorLayer');
       if (!layer) {
         layer = document.createElement('div');
         layer.id = 'themeDecorLayer';
-        layer.style.cssText = 'pointer-events:none;position:fixed;inset:0;z-index:1;opacity:.5';
-        document.body.appendChild(layer);
+        // behind main content (#app), only decorate background
+        layer.style.cssText = 'pointer-events:none;position:fixed;inset:0;z-index:0;opacity:.35';
+        var app = document.getElementById('app');
+        if (app && app.parentNode) app.parentNode.insertBefore(layer, app);
+        else document.body.insertBefore(layer, document.body.firstChild);
       }
       var pat = DECOR_BG[p.decor] || '';
       layer.style.backgroundImage = pat || 'none';
@@ -143,6 +151,7 @@
     var key = prefsKey(p);
     var sec = hub.querySelector('[data-custom547]');
     if (!force && sec && lastRenderKey === key) return;
+
     rendering = true;
     try{
       if (!sec) {
@@ -154,28 +163,25 @@
         else hub.appendChild(sec);
       }
       var h = '<h3>\u06f2. \u0633\u0627\u062e\u062a \u062a\u0645 \u0634\u062e\u0635\u06cc</h3>';
-      h += '<div style="font-size:12px;margin-bottom:6px">\u0631\u0646\u06af \u0627\u0635\u0644\u06cc</div><div class="th-row">';
+      h += '<div style="font-size:12px;margin-bottom:8px">\u0631\u0646\u06af \u0627\u0635\u0644\u06cc</div><div class="th-row">';
       ACCENT_CHIPS.forEach(function(c){
-        var on = p.accent === c;
-        h += '<button type="button" data-act="c547-accent" data-c="'+c+'" style="width:28px;height:28px;border-radius:99px;border:2px solid #fff;box-shadow:0 0 0 '+(on?'2px var(--accent,#9B6DFF)':'1px #ddd')+';background:'+c+'"></button>';
+        h += '<button type="button" class="th-chip'+(p.accent===c?' on':'')+'" data-act="c547-accent" data-c="'+c+'" style="background:'+c+';width:28px;height:28px;padding:0"></button>';
       });
-      h += '<button type="button" class="th-chip" data-act="c547-accent-clear">\u067e\u06cc\u0634\u200c\u0641\u0631\u0636</button></div>';
-      h += '<div style="font-size:12px;margin:10px 0 6px">\u067e\u0633\u200c\u0632\u0645\u06cc\u0646\u0647</div><div class="th-row">';
+      h += '<button type="button" class="th-chip" data-act="c547-accent-clear">\u067e\u0627\u06a9</button></div>';
+      h += '<div style="font-size:12px;margin:10px 0 8px">\u067e\u0633\u200c\u0632\u0645\u06cc\u0646\u0647</div><div class="th-row">';
       BG_CHIPS.forEach(function(c){
-        var on = p.bg === c;
-        h += '<button type="button" data-act="c547-bg" data-c="'+c+'" style="width:28px;height:28px;border-radius:99px;border:2px solid #fff;box-shadow:0 0 0 '+(on?'2px var(--accent,#9B6DFF)':'1px #ddd')+';background:'+c+'"></button>';
+        h += '<button type="button" class="th-chip'+(p.bg===c?' on':'')+'" data-act="c547-bg" data-c="'+c+'" style="background:'+c+';width:28px;height:28px;padding:0;border:1px solid #ddd"></button>';
       });
-      h += '<button type="button" class="th-chip" data-act="c547-bg-clear">\u067e\u06cc\u0634\u200c\u0641\u0631\u0636</button></div>';
-      h += '<div style="font-size:12px;margin:10px 0 6px">\u06af\u0631\u062f\u06cc \u06af\u0648\u0634\u0647\u200c\u0647\u0627</div><div class="th-row">';
-      [12,16,22].forEach(function(r){
-        h += '<button type="button" class="th-chip'+(p.radius===r?' on':'')+'" data-act="c547-radius" data-r="'+r+'">'+r+'px</button>';
+      h += '<button type="button" class="th-chip" data-act="c547-bg-clear">\u067e\u0627\u06a9</button></div>';
+      h += '<div style="font-size:12px;margin:10px 0 8px">\u06af\u0648\u0634\u0647</div><div class="th-row">';
+      [12,16,20,24].forEach(function(r){
+        h += '<button type="button" class="th-chip'+(Number(p.radius)===r?' on':'')+'" data-act="c547-radius" data-r="'+r+'">'+r+'</button>';
       });
       h += '</div>';
       sec.innerHTML = h;
       lastRenderKey = key;
-    }finally{
-      setTimeout(function(){ rendering = false; }, 0);
-    }
+    }catch(e){}
+    rendering = false;
   }
 
   function setPref(key, val){
@@ -196,7 +202,16 @@
     if (act === 'c547-bg') { e.preventDefault(); e.stopPropagation(); setPref('bg', t.getAttribute('data-c') || ''); return; }
     if (act === 'c547-bg-clear') { e.preventDefault(); e.stopPropagation(); setPref('bg', ''); return; }
     if (act === 'c547-radius') { e.preventDefault(); e.stopPropagation(); setPref('radius', Number(t.getAttribute('data-r')) || 16); return; }
-    // theme-decor / theme-anim owned solely by theme-hub-patch-v550
+    if (act === 'theme-decor') {
+      e.preventDefault(); e.stopPropagation();
+      setPref('decor', t.getAttribute('data-d') || 'none');
+      return;
+    }
+    if (act === 'theme-anim') {
+      e.preventDefault(); e.stopPropagation();
+      setPref('anim', t.getAttribute('data-a') || 'low');
+      return;
+    }
     if (act === 'theme-save') {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       writePrefs(readPrefs(), { save: true });
@@ -204,77 +219,26 @@
     }
   }, true);
 
-  var obs;
-  function onDomMut(){
-    if (rendering) return;
-    var hub = document.getElementById('themeHub546');
-    var open = !!hub;
-    if (open && !lastHubSeen) {
-      lastHubSeen = true;
-      lastRenderKey = '';
-      renderCustomSection(true);
-      applyVisual(readPrefs());
-    } else if (!open && lastHubSeen) {
-      lastHubSeen = false;
-    }
-  }
-
-  function watchHub(){
-    try{
-      if (obs) return;
-      if (typeof MutationObserver === 'undefined') return;
-      var host = document.getElementById('app') || document.body;
-      if (!host) return;
-      obs = new MutationObserver(function(muts){
-        if (rendering) return;
-        var relevant = false;
-        for (var i=0;i<muts.length;i++){
-          var m = muts[i];
-          var nodes = [];
-          if (m.addedNodes) for (var a=0;a<m.addedNodes.length;a++) nodes.push(m.addedNodes[a]);
-          if (m.removedNodes) for (var r=0;r<m.removedNodes.length;r++) nodes.push(m.removedNodes[r]);
-          for (var j=0;j<nodes.length;j++){
-            var n = nodes[j];
-            if (!n || n.nodeType !== 1) continue;
-            if (n.id === 'themeHub546' || n.id === 'themeHubHost546' || n.id === 'shThemePanel') { relevant = true; break; }
-            if (n.querySelector && (n.querySelector('#themeHub546') || n.querySelector('#themeHubHost546') || n.querySelector('#shThemePanel'))) { relevant = true; break; }
-          }
-          if (relevant) break;
-        }
-        if (relevant) onDomMut();
-      });
-      obs.observe(host, { childList: true, subtree: true });
-    }catch(e){}
-  }
-
   function boot(){
-    applyVisual(readPrefs());
-    onDomMut();
-    watchHub();
-  }
-
-  document.addEventListener('sarina:soft-refresh', function(){
     try{ applyVisual(readPrefs()); }catch(e){}
-  }, false);
-
-  try{
-    document.addEventListener('visibilitychange', function(){
-      if (document.visibilityState === 'hidden' && saveTimer) {
-        clearTimeout(saveTimer); saveTimer = null;
-        writePrefs(readPrefs(), { save: true });
-      }
-    });
-  }catch(e){}
+  }
 
   var n = 0;
   (function tick(){ boot(); if (++n < 6) setTimeout(tick, 300); })();
 
-  window.__themeCustom547api = {
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'hidden' && saveTimer) {
+      clearTimeout(saveTimer); saveTimer = null;
+      writePrefs(readPrefs(), { save: true });
+    }
+  });
+
+  window.__themeCustom547api = { applyVisual: applyVisual, setPref: setPref,
     apply: function(){ applyVisual(readPrefs()); },
     readPrefs: readPrefs,
     writePrefs: writePrefs,
     render: function(){ renderCustomSection(true); },
     _test: { prefsKey: prefsKey, schedulePersist: schedulePersist }
   };
-  console.log('theme-custom-v547.5 active (sole-owner decor/anim external)');
+  console.log('theme-custom-v547.4 active (sole visual engine)');
 })();
