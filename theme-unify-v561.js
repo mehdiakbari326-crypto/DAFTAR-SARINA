@@ -53,7 +53,6 @@
         var api = window.__themeCustom547api;
         if (api && typeof api.writePrefs === 'function' && typeof api.readPrefs === 'function') {
           var p = api.readPrefs();
-          // merge card fields into S before save path
           api.writePrefs(p, { save: true });
         } else if (typeof saveProfile === 'function') {
           saveProfile();
@@ -79,7 +78,6 @@
     var cp = readCardPrefs();
     var alpha = Math.max(0.5, Math.min(1, (cp.opacity || 100) / 100));
     var sh = shadowCss(cp.shadow);
-    // Broad surface selectors: today tasks, health cards, rewards, settings panels
     var surfaces = [
       '.card', '.sh-card', '.panel', '.sheet', '.sb-cell', '.task-card',
       '.health-card', '.hx-card', '.reward-card', '.rw-card', '.claim-card',
@@ -91,12 +89,10 @@
     if (alpha < 0.999) {
       css += surfaces + '{background-color:rgba(255,255,255,'+alpha+')!important;}';
     }
-    // Accent-driven interactive states across app
     css += '.ok.on,.btn.on,[data-act="done"].on,.nav button.active{background:var(--accent-soft,var(--accent))!important;color:var(--accent-deep,var(--ink))!important;}';
     css += '.badge-star,.star-pill,.score-chip{background:var(--accent-soft)!important;color:var(--accent-deep)!important;border-color:var(--line)!important;}';
     css += '.progress-bar > span,.bar-fill{background:var(--accent)!important;}';
     css += '.health-card .val,.hx-val,.stat-val{color:var(--accent-deep,var(--ink))!important;}';
-    // Live preview inside hub
     css += '#themePreview546.th-preview-live{transition:background .2s ease,box-shadow .2s ease}';
     css += '#themePreview546 .mini-card{transition:background .2s ease,border-radius .2s ease}';
     css += '#themeHub546 [data-card561] .th-chip.on{background:var(--accent-soft);border-color:var(--accent)}';
@@ -115,15 +111,18 @@
         : (document.documentElement.getAttribute('data-theme') || 'princess');
       var studio = window.__themeStudio560api;
       var meta = (studio && studio.byId && studio.byId[id]) || { name: id, emoji: '\ud83c\udfa8', sub: '' };
-      var accent = prefs.accent || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#E85A9B';
+      var accent = prefs.accent || '';
+      try{
+        if (!accent) accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      }catch(e0){}
+      if (!accent) accent = '#E85A9B';
       var radius = Number(prefs.radius) || 16;
       if (!prev.classList.contains('th-preview-live')) prev.classList.add('th-preview-live');
       prev.style.borderRadius = Math.max(16, radius) + 'px';
+      var miniStyle = 'border-radius:'+radius+'px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.22)';
       prev.innerHTML =
         '<div>'+meta.emoji+' \u062a\u0645: '+(meta.name||id)+'</div>'+
-        '<div class="mini-card" style="border-radius:'+radius+'px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.22)">'+'
-        '\u06a9\u0627\u0631\u062a \u00b7 \u0634\u0641\u0627\u0641\u06cc\u062a '+cp.opacity+'% \u00b7 \u0633\u0627\u06cc\u0647 '+(cp.shadow)+'
-        '</div>'+
+        '<div class="mini-card" style="'+miniStyle+'">\u06a9\u0627\u0631\u062a \u00b7 \u0634\u0641\u0627\u0641\u06cc\u062a '+cp.opacity+'% \u00b7 \u0633\u0627\u06cc\u0647 '+cp.shadow+'</div>'+
         '<div style="font-size:11px;opacity:.9;margin-top:4px">accent: <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:'+accent+';vertical-align:middle"></span></div>';
     }catch(e){}
   }
@@ -140,7 +139,6 @@
         sec = document.createElement('div');
         sec.className = 'th-sec';
         sec.setAttribute('data-card561', '1');
-        // insert before preview/save section if possible
         var secs = hub.querySelectorAll('.th-sec');
         var target = null;
         for (var i = 0; i < secs.length; i++) {
@@ -166,17 +164,16 @@
     }catch(e){}
   }
 
-  // Patch custom setPref to refresh live preview + card section
   try{
-    var api = window.__themeCustom547api;
-    if (api && typeof api.setPref === 'function' && !api.setPref.__unify561) {
-      var _set = api.setPref;
-      api.setPref = function(key, val){
+    var api0 = window.__themeCustom547api;
+    if (api0 && typeof api0.setPref === 'function' && !api0.setPref.__unify561) {
+      var _set = api0.setPref;
+      api0.setPref = function(key, val){
         var out = _set.apply(this, arguments);
         setTimeout(function(){ ensureUnifyCss(); refreshLivePreview(); renderCardSection(true); }, 20);
         return out;
       };
-      api.setPref.__unify561 = true;
+      api0.setPref.__unify561 = true;
     }
   }catch(e){}
 
@@ -192,7 +189,6 @@
       ensureUnifyCss();
       renderCardSection(true);
       refreshLivePreview();
-      // debounce persist via custom path
       clearTimeout(window.__unify561SaveT);
       window.__unify561SaveT = setTimeout(function(){ writeCardPrefs(readCardPrefs(), true); }, 280);
       return;
@@ -227,7 +223,6 @@
     }
   });
 
-  // After hub opens, inject card section once
   var lastOpen = 0;
   setInterval(function(){
     try{
