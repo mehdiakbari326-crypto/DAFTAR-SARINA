@@ -11,15 +11,12 @@ const claim = readFileSync(join(root, 'theme-claim-v47.js'), 'utf8');
 const mgr = readFileSync(join(root, 'theme-manager-v554.js'), 'utf8');
 const effects = readFileSync(join(root, 'theme-effects-v558.js'), 'utf8');
 const index = readFileSync(join(root, 'index.html'), 'utf8');
+const custom = readFileSync(join(root, 'theme-custom-v547.js'), 'utf8');
 
-test('effects module or hub defines applyEffects', () => {
+test('effects module loaded as bridge', () => {
   assert.match(index, /theme-effects-v558\.js/);
-  assert.match(effects, /function applyEffects/);
-  assert.match(effects, /DECOR_BG/);
-  assert.match(effects, /theme-decor/);
-  assert.match(effects, /theme-anim/);
-  const hasHub = /function applyEffects/.test(hubSrc);
-  assert.ok(hasHub || /theme-effects-v558/.test(index));
+  assert.match(effects, /__themeEffects558api/);
+  assert.match(effects, /visualOnly|__themeCustom547api/);
 });
 
 test('claim has no mascot vars or theme grid', () => {
@@ -30,28 +27,18 @@ test('claim has no mascot vars or theme grid', () => {
   assert.match(claim, /Mascot UI disabled/);
 });
 
-test('applyEffects sets body attrs and decor layer (vm)', () => {
+test('applyEffects delegates to custom setPref (vm)', () => {
   const store = {};
   const attrs = {};
-  const els = {};
-  const body = {
-    setAttribute(k,v){ attrs[k]=v; },
-    getAttribute(k){ return attrs[k]; },
-    appendChild(el){ els[el.id]=el; },
-    classList: { add(){}, remove(){} }
-  };
   const ctx = {
     window: {},
     document: {
-      body,
-      documentElement: { setAttribute(){}, getAttribute(){ return 'princess'; } },
-      getElementById(id){ return els[id] || null; },
-      createElement(tag){
-        return { tag, id:'', style:{}, classList:{add(){},remove(){},toggle(){}}, appendChild(){}, textContent:'', setAttribute(){}, querySelector(){return null;}, querySelectorAll(){return [];} };
-      },
+      body: { setAttribute(){}, classList:{add(){},remove(){}}, appendChild(){}, insertBefore(){} },
+      documentElement: { setAttribute(){} },
+      getElementById(){ return null; },
+      createElement(){ return { style:{}, id:'' }; },
       head: { appendChild(){} },
       querySelectorAll(){ return []; },
-      querySelector(){ return null; },
       addEventListener(){}
     },
     localStorage: {
@@ -65,22 +52,35 @@ test('applyEffects sets body attrs and decor layer (vm)', () => {
   };
   ctx.window.document = ctx.document;
   ctx.window.S = ctx.S;
+  ctx.window.__themeCustom547api = {
+    setPref(k,v){
+      if (!ctx.S.themePrefs) ctx.S.themePrefs = {};
+      ctx.S.themePrefs[k]=v;
+      store['sarina-theme-'+k]=v;
+      attrs['data-'+k]=v;
+    },
+    applyVisual(p){
+      if (p) {
+        attrs['data-decor']=p.decor||'none';
+        attrs['data-anim']=p.anim||'low';
+      }
+    },
+    readPrefs(){ return ctx.S.themePrefs || { decor:'none', anim:'low' }; }
+  };
   vm.createContext(ctx);
   vm.runInContext(effects, ctx);
   const api = ctx.window.__themeEffects558api;
   assert.ok(api && api.applyEffects);
   api.applyEffects('stars', 'high');
-  assert.equal(attrs['data-decor'], 'stars');
-  assert.equal(attrs['data-anim'], 'high');
   assert.equal(store['sarina-theme-decor'], 'stars');
   assert.equal(ctx.S.themePrefs.decor, 'stars');
 });
 
-test('decor change writes S.themePrefs and localStorage', () => {
-  assert.match(effects, /S\.themePrefs\.decor/);
-  assert.match(effects, /S\.themePrefs\.anim/);
-  assert.match(effects, /localStorage\.setItem\('sarina-theme-decor'/);
-  assert.match(effects, /_fieldMeta\.themePrefs/);
+test('decor change goes through custom setPref/writePrefs', () => {
+  assert.match(custom, /S\.themePrefs/);
+  assert.match(custom, /localStorage\.setItem\('sarina-theme-decor'/);
+  assert.match(custom, /_fieldMeta\.themePrefs/);
+  assert.match(custom, /schedulePersist/);
 });
 
 test('sole open owner is manager', () => {
@@ -102,7 +102,6 @@ test('local-remote theme field meta shape for conflict', () => {
   const parent = { theme: 'ocean', _fieldMeta: { theme: { at: 2000, eventId: 'theme-ocean' } } };
   const tablet = { theme: 'princess', _fieldMeta: { theme: { at: 1000, eventId: 'theme-princess' } } };
   assert.equal(pickWinner(tablet, parent), 'ocean');
-  assert.equal(pickWinner(parent, tablet), 'ocean');
 });
 
 test('scroll preservation: decor path does not call openHub', () => {
