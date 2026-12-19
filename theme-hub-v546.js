@@ -193,14 +193,8 @@
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
-    if (t.id === 'shMascotOpen' || t.id === 'shMascotBtn' || (t.classList && t.classList.contains('sh-mascot')) ||
-        t.getAttribute('data-special') === 'mascot' || t.getAttribute('data-act') === 'mascot') {
-      e.preventDefault(); e.stopPropagation(); hideMascotUi(); return;
-    }
-    if (t.id === 'shThemeOpen' || (t.getAttribute('data-act') === 'view' && t.getAttribute('data-v') === 'theme') ||
-        t.getAttribute('data-special') === 'theme') {
-      e.preventDefault(); e.stopPropagation(); openHub(); return;
-    }
+    // Mascot UI owned by theme-manager — hub no longer intercepts
+    // External theme open owned solely by theme-manager-v554 (do not openHub here)
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick') {
       e.preventDefault(); e.stopPropagation();
@@ -238,7 +232,6 @@
       e.preventDefault(); e.stopPropagation();
       var tid = t.getAttribute('data-t');
       if (tid && ALLOW[tid]) applyThemeLocal(tid, { save: true });
-      else openHub();
       return;
     }
   }, true);
@@ -271,8 +264,7 @@
 
   var n = 0;
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
-  setInterval(hideMascotUi, 5000);
 
   window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId };
-  console.log('theme-hub-v546 active (8 presets, no mascot UI)');
+  console.log('theme-hub-v546 active (8 presets; open owned by manager)');
 })();
