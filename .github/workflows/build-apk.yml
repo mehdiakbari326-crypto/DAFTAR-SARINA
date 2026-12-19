@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2477
-          NAME="5.14.52-lab"
+          CODE=2478
+          NAME="5.14.53-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -62,7 +62,7 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sync-owner-v517.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js health-lastdate-fix-v540.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js task-sync-v56.js sync-pull-v56.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js themes-world-v61.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js pending-closed-v540.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v87.js nav-inplace-v88.js tablet-sync-v92.js score-cloud-v93.js smart-refresh-v516.js stable-core-v94.js safe-apply-remote-v520.js push-nojump-v521.js sync-push-restore-v518.js tombstone-merge-v519.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js qalak-v514.js theme-stable-v514.js theme-hub-v546.js theme-custom-v547.js theme-hub-patch-v550.js theme-manager-v554.js theme-hub-guard-v556.js home-dedupe-v514.js boot-calm-v515.js behavior-delete-v533.js item-lifecycle-v541.js item-purge-v552.js home-active-filter-v542.js local-wins-v534.js enhance-period-v534.js refresh-after-cloud-v522.js settings-field-meta-v528.js base-server-version-v529.js sync-v5-merge.js sync-v5-adapter.js; do
+          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sync-owner-v517.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js health-lastdate-fix-v540.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js task-sync-v56.js sync-pull-v56.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js themes-world-v61.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js pending-closed-v540.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v87.js nav-inplace-v88.js tablet-sync-v92.js score-cloud-v93.js smart-refresh-v516.js stable-core-v94.js safe-apply-remote-v520.js push-nojump-v521.js sync-push-restore-v518.js tombstone-merge-v519.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js qalak-v514.js theme-stable-v514.js theme-hub-v546.js theme-custom-v547.js theme-hub-patch-v550.js theme-manager-v554.js theme-hub-guard-v556.js theme-effects-v558.js home-dedupe-v514.js boot-calm-v515.js behavior-delete-v533.js item-lifecycle-v541.js item-purge-v552.js home-active-filter-v542.js local-wins-v534.js enhance-period-v534.js refresh-after-cloud-v522.js settings-field-meta-v528.js base-server-version-v529.js sync-v5-merge.js sync-v5-adapter.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; fi
           done
 
@@ -76,8 +76,10 @@ jobs:
           test "$(wc -c < www/app.js)" -gt 40000
           test -f www/theme-manager-v554.js
           test -f www/theme-hub-guard-v556.js
+          test -f www/theme-effects-v558.js
           grep -q 'theme-manager-v554' www/index.html
           grep -q 'theme-hub-guard-v556' www/index.html
+          grep -q 'theme-effects-v558' www/index.html
           ! grep -q 'mascot-kawaii-v60' www/index.html
 
           python3 - <<'PY'
@@ -150,7 +152,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.52-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.53-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -158,6 +160,7 @@ jobs:
           node --check www/theme-manager-v554.js
           node --check www/theme-hub-v546.js
           node --check www/theme-hub-guard-v556.js
+          node --check www/theme-effects-v558.js
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys
@@ -194,6 +197,7 @@ jobs:
           node --test tests/theme-sole-open-v555.test.mjs
           node --test tests/theme-hub-no-rebuild-v556.test.mjs
           node --test tests/theme-hub-integrated-v557.test.mjs
+          node --test tests/theme-effects-v558.test.mjs
           node --test tests/pending-closed-persist-v542.test.mjs
           node --test tests/home-active-tasks-v542.test.mjs
           node --test tests/stability-bundle-v543.test.mjs
@@ -245,7 +249,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.52-lab')
+          name = os.environ.get('APP_VERSION', '5.14.53-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
