@@ -1,9 +1,9 @@
-/* theme-personal-v562.2: device-local named slots + fx + atomic reset
- * slots and fx never go into S / mergeFamily.
+/* theme-personal-v562.3: personal slots are pure deviceAppearance
+ * applySnapshot / save slot NEVER call saveProfile or write S.themePrefs.
  */
 (function(){
-  if (window.__themePersonal562v2) return;
-  window.__themePersonal562v2 = true;
+  if (window.__themePersonal562v3) return;
+  window.__themePersonal562v3 = true;
   window.__themePersonal562 = true;
 
   var MAX_SLOTS = 4;
@@ -14,13 +14,25 @@
     { id: 'high', label: '\u0632\u06cc\u0627\u062f', decorOp: 0.48 }
   ];
 
+  function statusLabel(){
+    try{
+      var st = window.__themeDevice564api && window.__themeDevice564api.readStatus
+        ? window.__themeDevice564api.readStatus() : null;
+      if (!st) return '';
+      if (st.code === 'save_ok') return '\u2705 \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f';
+      if (st.code === 'save_fail') return '\u274c \u0630\u062e\u06cc\u0631\u0647 \u0646\u0627\u0645\u0648\u0641\u0642';
+      if (st.code === 'load_ok') return '\u2705 \u0628\u0627\u0632\u06cc\u0627\u0628\u06cc';
+      if (st.code === 'load_fail') return '\u274c \u0628\u0627\u0632\u06cc\u0627\u0628\u06cc \u0646\u0627\u0645\u0648\u0641\u0642';
+    }catch(e){}
+    return '';
+  }
+
   function readSlots(){
     var list = [];
     try{
       var raw = localStorage.getItem('sarina-device-personal-slots');
       if (raw) list = JSON.parse(raw) || [];
     }catch(e){}
-    // migrate old key once
     if (!list.length) {
       try{
         var old = localStorage.getItem('sarina-theme-personal-slots');
@@ -30,7 +42,6 @@
         }
       }catch(e){}
     }
-    // strip shared copies
     try{
       if (typeof S !== 'undefined' && S && S.themePersonalSlots) delete S.themePersonalSlots;
     }catch(e){}
@@ -40,7 +51,14 @@
 
   function writeSlots(list){
     list = (list || []).slice(0, MAX_SLOTS);
-    try{ localStorage.setItem('sarina-device-personal-slots', JSON.stringify(list)); }catch(e){}
+    try{
+      localStorage.setItem('sarina-device-personal-slots', JSON.stringify(list));
+      if (window.__themeDevice564api && window.__themeDevice564api.setStatus)
+        window.__themeDevice564api.setStatus('save_ok', 'slots');
+    }catch(e){
+      if (window.__themeDevice564api && window.__themeDevice564api.setStatus)
+        window.__themeDevice564api.setStatus('save_fail', String(e && e.message || e));
+    }
     try{
       if (typeof S !== 'undefined' && S && S.themePersonalSlots) delete S.themePersonalSlots;
     }catch(e){}
@@ -51,10 +69,6 @@
     try{
       var ls = localStorage.getItem('sarina-device-fx');
       if (ls) id = ls;
-      else {
-        var old = localStorage.getItem('sarina-theme-fx');
-        if (old) { id = old; localStorage.setItem('sarina-device-fx', id); }
-      }
     }catch(e){}
     try{
       if (typeof S !== 'undefined' && S && S.themePrefs && 'fx' in S.themePrefs) delete S.themePrefs.fx;
@@ -105,89 +119,83 @@
   }
 
   function snapshotCurrent(){
-    var prefs = { accent:'', bg:'', radius:16, decor:'none', anim:'low' };
+    // Prefer pure device capture
     try{
-      var api = window.__themeCustom547api;
-      if (api && api.readPrefs) prefs = api.readPrefs();
+      if (window.__themeDevice564api && window.__themeDevice564api.captureFromDom) {
+        var d = window.__themeDevice564api.captureFromDom();
+        return {
+          id: 'ps-'+Date.now().toString(36),
+          name: '',
+          at: Date.now(),
+          themeId: d.themeId || DEFAULT_THEME,
+          prefs: {
+            accent: d.accent || '',
+            bg: d.bg || '',
+            radius: Number(d.radius) || 16,
+            decor: d.decor || 'none',
+            anim: d.anim || 'low'
+          },
+          card: { opacity: d.cardOpacity || 100, shadow: d.cardShadow || 'mid' },
+          fx: d.fx || readFx()
+        };
+      }
     }catch(e){}
-    var card = { opacity:100, shadow:'mid' };
-    try{
-      if (window.__themeUnify561api && window.__themeUnify561api.readCardPrefs)
-        card = window.__themeUnify561api.readCardPrefs();
-    }catch(e){}
-    var themeId = DEFAULT_THEME;
-    try{
-      if (window.__themeHub546api && window.__themeHub546api.getThemeId)
-        themeId = window.__themeHub546api.getThemeId();
-      else themeId = document.documentElement.getAttribute('data-theme') || DEFAULT_THEME;
-    }catch(e){}
+    // fallback
     return {
       id: 'ps-'+Date.now().toString(36),
       name: '',
       at: Date.now(),
-      themeId: themeId,
-      prefs: {
-        accent: prefs.accent || '',
-        bg: prefs.bg || '',
-        radius: Number(prefs.radius) || 16,
-        decor: prefs.decor || 'none',
-        anim: prefs.anim || 'low'
-      },
-      card: { opacity: card.opacity || 100, shadow: card.shadow || 'mid' },
+      themeId: document.documentElement.getAttribute('data-theme') || DEFAULT_THEME,
+      prefs: { accent:'', bg:'', radius:16, decor:'none', anim:'low' },
+      card: { opacity:100, shadow:'mid' },
       fx: readFx()
     };
   }
 
   function applySnapshot(slot){
     if (!slot || !slot.prefs) return;
-    // Apply all memory changes first, single shared save at end
+    // DEVICE ONLY — never writePrefs(save:true), never saveProfile, never S.theme
+    var appearance = {
+      themeId: slot.themeId || '',
+      accent: slot.prefs.accent || '',
+      bg: slot.prefs.bg || '',
+      radius: Number(slot.prefs.radius) || 16,
+      decor: slot.prefs.decor || 'none',
+      anim: slot.prefs.anim || 'low',
+      cardOpacity: (slot.card && slot.card.opacity) || 100,
+      cardShadow: (slot.card && slot.card.shadow) || 'mid',
+      fx: slot.fx || 'low',
+      v: 1
+    };
     try{
-      var api = window.__themeCustom547api;
-      if (api && api.writePrefs && api.applyVisual) {
-        var p = {
-          accent: slot.prefs.accent || '',
-          bg: slot.prefs.bg || '',
-          radius: Number(slot.prefs.radius) || 16,
-          decor: slot.prefs.decor || 'none',
-          anim: slot.prefs.anim || 'low'
-        };
-        api.writePrefs(p, { save: false });
-        api.applyVisual(p);
-        if (typeof api.render === 'function') api.render();
+      if (window.__themeDevice564api) {
+        window.__themeDevice564api.write(appearance);
+        window.__themeDevice564api.applyVisualOnly(appearance);
+        window.__themeDevice564api.setStatus('load_ok', slot.name || '');
+      } else {
+        // minimal fallback visual only
+        var api = window.__themeCustom547api;
+        if (api && api.applyVisual) {
+          api.applyVisual({
+            accent: appearance.accent,
+            bg: appearance.bg,
+            radius: appearance.radius,
+            decor: appearance.decor,
+            anim: appearance.anim
+          });
+        }
+        if (appearance.themeId) {
+          document.documentElement.setAttribute('data-theme', appearance.themeId);
+          document.body.setAttribute('data-theme', appearance.themeId);
+        }
+        writeFx(appearance.fx);
+        applyFx(appearance.fx);
       }
-    }catch(e){}
-    try{
-      if (slot.themeId && window.__themeHub546api && typeof window.__themeHub546api.apply === 'function') {
-        window.__themeHub546api.apply(slot.themeId, { save: false });
-      } else if (slot.themeId && window.__themeHub546api && typeof window.__themeHub546api.setTheme === 'function') {
-        window.__themeHub546api.setTheme(slot.themeId);
-      } else if (slot.themeId) {
-        document.documentElement.setAttribute('data-theme', slot.themeId);
-        document.body.setAttribute('data-theme', slot.themeId);
-        try{ if (typeof S !== 'undefined' && S) S.theme = slot.themeId; }catch(e0){}
-        try{ localStorage.setItem('sarina-theme', slot.themeId); }catch(e0){}
-      }
-    }catch(e){}
-    try{
-      if (slot.card && window.__themeUnify561api && window.__themeUnify561api.writeCardPrefs) {
-        window.__themeUnify561api.writeCardPrefs({
-          opacity: Number(slot.card.opacity) || 100,
-          shadow: slot.card.shadow || 'mid'
-        });
-        if (window.__themeUnify561api.ensureUnifyCss) window.__themeUnify561api.ensureUnifyCss();
-      }
-    }catch(e){}
-    if (slot.fx) {
-      writeFx(slot.fx);
-      applyFx(slot.fx);
+    }catch(e){
+      try{
+        if (window.__themeDevice564api) window.__themeDevice564api.setStatus('load_fail', String(e && e.message || e));
+      }catch(e2){}
     }
-    // single persist for shared theme fields only
-    try{
-      var api2 = window.__themeCustom547api;
-      if (api2 && api2.writePrefs && api2.readPrefs) api2.writePrefs(api2.readPrefs(), { save: true });
-      else if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
-    }catch(e){}
     try{
       if (window.__themeStudio560api && window.__themeStudio560api.refreshPreview)
         window.__themeStudio560api.refreshPreview();
@@ -197,48 +205,32 @@
   }
 
   function resetDefaults(){
-    // Atomic: all in-memory, then one shared save
+    // Reset DEVICE appearance only — does not rewrite family themePrefs via saveProfile
+    var appearance = {
+      themeId: DEFAULT_THEME,
+      accent: '',
+      bg: '',
+      radius: 16,
+      decor: 'none',
+      anim: 'low',
+      cardOpacity: 100,
+      cardShadow: 'mid',
+      fx: 'low',
+      v: 1
+    };
     try{
-      var api = window.__themeCustom547api;
-      if (api && api.writePrefs && api.applyVisual) {
-        var p = { accent:'', bg:'', radius:16, decor:'none', anim:'low' };
-        api.writePrefs(p, { save: false });
-        api.applyVisual(p);
-        if (typeof api.render === 'function') api.render();
-      }
-    }catch(e){}
-    // Reset themeId to default
-    try{
-      if (window.__themeHub546api && typeof window.__themeHub546api.apply === 'function') {
-        window.__themeHub546api.apply(DEFAULT_THEME, { save: false });
+      if (window.__themeDevice564api) {
+        window.__themeDevice564api.write(appearance);
+        window.__themeDevice564api.applyVisualOnly(appearance);
+        window.__themeDevice564api.setStatus('save_ok', 'reset');
       } else {
         document.documentElement.setAttribute('data-theme', DEFAULT_THEME);
         document.body.setAttribute('data-theme', DEFAULT_THEME);
-        try{ if (typeof S !== 'undefined' && S) S.theme = DEFAULT_THEME; }catch(e0){}
-        try{ localStorage.setItem('sarina-theme', DEFAULT_THEME); }catch(e0){}
+        writeFx('low');
+        applyFx('low');
       }
     }catch(e){}
-    try{
-      if (window.__themeUnify561api && window.__themeUnify561api.writeCardPrefs) {
-        window.__themeUnify561api.writeCardPrefs({ opacity:100, shadow:'mid' });
-        if (window.__themeUnify561api.ensureUnifyCss) window.__themeUnify561api.ensureUnifyCss();
-      }
-    }catch(e){}
-    writeFx('low');
-    applyFx('low');
-    // one shared save
-    try{
-      var api2 = window.__themeCustom547api;
-      if (api2 && api2.writePrefs && api2.readPrefs) api2.writePrefs(api2.readPrefs(), { save: true });
-      else if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
-    }catch(e){}
-    try{
-      if (window.__themeUnify561api && window.__themeUnify561api.refreshLivePreview)
-        window.__themeUnify561api.refreshLivePreview();
-      if (window.__themeStudio560api && window.__themeStudio560api.refreshPreview)
-        window.__themeStudio560api.refreshPreview();
-    }catch(e){}
+    // Clear device visual overlay markers only — family S.theme left untouched
     renderSection(true);
   }
 
@@ -248,7 +240,7 @@
     var sec = hub.querySelector('[data-personal562]');
     var slots = readSlots();
     var fx = readFx();
-    var key = fx + '|' + slots.map(function(s){ return s.id; }).join(',');
+    var key = fx + '|' + slots.map(function(s){ return s.id; }).join(',') + '|' + statusLabel();
     if (!force && sec && sec.dataset.key === key) return;
     try{
       if (!sec) {
@@ -265,7 +257,10 @@
         else hub.appendChild(sec);
       }
       var h = '<h3><span class="badge">P</span> \u062a\u0645 \u0634\u062e\u0635\u06cc \u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647</h3>';
-      h += '<div style="font-size:12px;margin-bottom:6px">\u0634\u062f\u062a \u062c\u0644\u0648\u0647 (\u0641\u0642\u0637 \u0645\u062d\u0644\u06cc)</div><div class="th-row">';
+      h += '<div style="font-size:11px;opacity:.75;margin-bottom:8px">\u0641\u0642\u0637 \u0645\u062d\u0644\u06cc \u2014 \u0628\u062f\u0648\u0646 Sync \u062e\u0627\u0646\u0648\u0627\u062f\u06af\u06cc</div>';
+      var sl = statusLabel();
+      if (sl) h += '<div style="font-size:12px;margin-bottom:8px">'+sl+'</div>';
+      h += '<div style="font-size:12px;margin-bottom:6px">\u0634\u062f\u062a \u062c\u0644\u0648\u0647</div><div class="th-row">';
       FX_LEVELS.forEach(function(lv){
         h += '<button type="button" class="th-chip'+(fx===lv.id?' on':'')+'" data-act="p562-fx" data-v="'+lv.id+'">'+lv.label+'</button>';
       });
@@ -285,7 +280,7 @@
         h += '</div>';
       }
       h += '<div class="th-row" style="margin-top:12px">';
-      h += '<button type="button" class="th-chip" data-act="p562-reset" style="border:1px solid #fca5a5;color:#b91c1c">\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u067e\u06cc\u0634\u200c\u0641\u0631\u0636 (\u067e\u0631\u0646\u0633\u0633\u06cc)</button>';
+      h += '<button type="button" class="th-chip" data-act="p562-reset" style="border:1px solid #fca5a5;color:#b91c1c">\u0628\u0627\u0632\u06af\u0634\u062a \u0638\u0627\u0647\u0631 \u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647</button>';
       h += '</div>';
       sec.innerHTML = h;
       sec.dataset.key = key;
@@ -307,6 +302,14 @@
       var v = t.getAttribute('data-v') || 'low';
       writeFx(v);
       applyFx(v);
+      // persist into device appearance
+      try{
+        if (window.__themeDevice564api) {
+          var d = window.__themeDevice564api.read();
+          d.fx = v;
+          window.__themeDevice564api.write(d);
+        }
+      }catch(e0){}
       renderSection(true);
       return;
     }
@@ -320,6 +323,23 @@
       var list = readSlots().filter(function(x){ return x.name !== slot.name; });
       list.unshift(slot);
       writeSlots(list.slice(0, MAX_SLOTS));
+      // also store as current device appearance
+      try{
+        if (window.__themeDevice564api) {
+          window.__themeDevice564api.write({
+            themeId: slot.themeId || '',
+            accent: slot.prefs.accent || '',
+            bg: slot.prefs.bg || '',
+            radius: Number(slot.prefs.radius) || 16,
+            decor: slot.prefs.decor || 'none',
+            anim: slot.prefs.anim || 'low',
+            cardOpacity: (slot.card && slot.card.opacity) || 100,
+            cardShadow: (slot.card && slot.card.shadow) || 'mid',
+            fx: slot.fx || 'low',
+            v: 1
+          });
+        }
+      }catch(e0){}
       if (input) input.value = '';
       renderSection(true);
       return;
@@ -346,11 +366,11 @@
     }
   }, true);
 
+  // Single subscribe path
   try{
     if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
       window.__themePanelBus563api.onHub(function(){ renderSection(true); applyFx(readFx()); });
     }
-    document.addEventListener('sarina-theme-hub', function(){ renderSection(true); applyFx(readFx()); });
   }catch(e){}
 
   applyFx(readFx());
@@ -368,5 +388,5 @@
     renderSection: renderSection,
     DEFAULT_THEME: DEFAULT_THEME
   };
-  console.log('theme-personal-v562.2 active (device-local + atomic reset)');
+  console.log('theme-personal-v562.3 active (deviceAppearance only, no saveProfile)');
 })();
