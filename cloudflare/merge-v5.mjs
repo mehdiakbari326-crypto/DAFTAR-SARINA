@@ -3,7 +3,6 @@ function isDangerousKey(k){
  k=String(k);
  return k==='__proto__'||k==='constructor'||k==='prototype';
 }
-function safeKey(k){ return isDangerousKey(k)?null:String(k); }
 function clock(x){
  if(!x||typeof x!=='object')return 0;
  return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
@@ -202,6 +201,22 @@ export function mergeFamily(current,incoming){
   if(win) theme = incoming.theme!=null ? incoming.theme : current.theme;
   else if(current.theme==null && incoming.theme!=null) theme=incoming.theme;
  }
+ let themePrefs=current.themePrefs;
+ const ctp=current._fieldMeta&&current._fieldMeta.themePrefs;
+ const itp=incoming._fieldMeta&&incoming._fieldMeta.themePrefs;
+ if(itp||incoming.themePrefs!=null){
+  const ca=metaAt(ctp), ia=metaAt(itp);
+  const ce=metaId(ctp), ie=metaId(itp);
+  let win=false;
+  if(ia>ca) win=true;
+  else if(ia===ca){
+    if(ie&&ce) win=ie>=ce;
+    else if(ie&&!ce) win=true;
+    else if(!ie&&!ce && incoming.themePrefs!=null) win=true;
+  }
+  if(win) themePrefs = incoming.themePrefs!=null ? clone(incoming.themePrefs) : current.themePrefs;
+  else if(current.themePrefs==null && incoming.themePrefs!=null) themePrefs=clone(incoming.themePrefs);
+ }
  return {
   days:mergeDays(current.days||{},incoming.days||{}),
   tasks:mergeArray(current.tasks||[],incoming.tasks||[],tombs,'tasks'),
@@ -214,6 +229,7 @@ export function mergeFamily(current,incoming){
   pendingChanges:mergePending(current.pendingChanges||[],incoming.pendingChanges||[]),
   goal:goal,
   theme:theme,
+  themePrefs:themePrefs,
   parentPin:incoming.parentPin||current.parentPin,
   play:Object.assign({},current.play||{},incoming.play||{}),
   bonusMeta:Object.assign({},current.bonusMeta||{},incoming.bonusMeta||{}),
