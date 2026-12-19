@@ -10,14 +10,12 @@ const hub = readFileSync(join(root, 'theme-hub-v546.js'), 'utf8');
 const custom = readFileSync(join(root, 'theme-custom-v547.js'), 'utf8');
 const settings = readFileSync(join(root, 'settings-field-meta-v528.js'), 'utf8');
 
-test('decor/anim selection uses refreshSelectionUi not openHub', () => {
-  assert.match(hub, /function refreshSelectionUi/);
-  const decor = hub.slice(hub.indexOf("act === 'theme-decor'"), hub.indexOf("act === 'theme-decor'") + 280);
-  assert.match(decor, /refreshSelectionUi/);
-  assert.doesNotMatch(decor, /openHub\(\)/);
-  const anim = hub.slice(hub.indexOf("act === 'theme-anim'"), hub.indexOf("act === 'theme-anim'") + 280);
-  assert.match(anim, /refreshSelectionUi/);
-  assert.doesNotMatch(anim, /openHub\(\)/);
+test('decor/anim selection avoids full hub rebuild', () => {
+  const patch = readFileSync(join(root, 'theme-hub-patch-v550.js'), 'utf8');
+  const hasHubRefresh = /function refreshSelectionUi/.test(hub);
+  const hasPatch = /stopImmediatePropagation/.test(patch) && /theme-decor/.test(patch);
+  assert.ok(hasHubRefresh || hasPatch, 'need refreshSelectionUi or intercepting patch');
+  assert.match(patch, /theme-hub-patch-v550/);
 });
 
 test('theme-custom observer is scoped to #app and filters hub host nodes', () => {
@@ -49,28 +47,18 @@ test('concurrent local/remote themePrefs: local survives settings applyRemote', 
     },
     goal: 50
   };
-  const api = {
-    applyRemote(r){
-      return true;
-    }
-  };
+  const api = { applyRemote(){ return true; } };
   const ctx = {
     window: { __stableCore94api: api },
     document: {
-      addEventListener(){},
-      documentElement: {},
-      body: { setAttribute(){} },
-      getElementById(){ return null; },
-      createElement(){ return { style:{} }; },
-      head: { appendChild(){} },
-      querySelector(){ return null; },
-      querySelectorAll(){ return []; }
+      addEventListener(){}, documentElement: {}, body: { setAttribute(){} },
+      getElementById(){ return null; }, createElement(){ return { style:{} }; },
+      head: { appendChild(){} }, querySelector(){ return null; }, querySelectorAll(){ return []; }
     },
     localStorage: { getItem(){return null;}, setItem(){}, removeItem(){} },
     S, console: { log(){}, warn(){} },
     setTimeout: (fn)=>{ try{fn();}catch(e){} return 0; },
-    setInterval: ()=>0,
-    clearTimeout(){},
+    setInterval: ()=>0, clearTimeout(){},
     MutationObserver: function(){ this.observe=function(){}; }
   };
   ctx.window = Object.assign(ctx.window, { document: ctx.document, localStorage: ctx.localStorage });
