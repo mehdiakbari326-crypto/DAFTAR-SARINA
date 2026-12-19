@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2478
-          NAME="5.14.53-lab"
+          CODE=2479
+          NAME="5.14.54-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -152,7 +152,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.53-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.54-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -198,6 +198,7 @@ jobs:
           node --test tests/theme-hub-no-rebuild-v556.test.mjs
           node --test tests/theme-hub-integrated-v557.test.mjs
           node --test tests/theme-effects-v558.test.mjs
+          node --test tests/theme-effects-v559.test.mjs
           node --test tests/pending-closed-persist-v542.test.mjs
           node --test tests/home-active-tasks-v542.test.mjs
           node --test tests/stability-bundle-v543.test.mjs
@@ -249,7 +250,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.53-lab')
+          name = os.environ.get('APP_VERSION', '5.14.54-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
@@ -294,6 +295,7 @@ jobs:
               p = Path(rel)
               if not p.exists(): continue
               t = p.read_text(encoding="utf-8")
+              t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'namespace "{PKG}"', t)
               t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId "{PKG}"', t)
               t = re.sub(r'namespace\s*=?\s*["\'][^"\']+["\']', f'namespace "{PKG}"', t)
               p.write_text(t, encoding="utf-8")
