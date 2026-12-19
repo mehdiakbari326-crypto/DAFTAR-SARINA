@@ -1,7 +1,7 @@
-/* theme-custom-v547.4: scoped observer, debounced save, device-local, save report */
+/* theme-custom-v547.5: sole-owner decor/anim external, scoped observer, save report */
 (function(){
-  if (window.__themeCustom547v4) return;
-  window.__themeCustom547v4 = true;
+  if (window.__themeCustom547v5) return;
+  window.__themeCustom547v5 = true;
   window.__themeCustom547 = true;
 
   var ACCENT_CHIPS = ['#FF6BCB','#A78BFA','#F472B6','#34D399','#0EA5E9','#FB7185','#38BDF8','#FB923C','#FBBF24','#14B8A6'];
@@ -196,8 +196,7 @@
     if (act === 'c547-bg') { e.preventDefault(); e.stopPropagation(); setPref('bg', t.getAttribute('data-c') || ''); return; }
     if (act === 'c547-bg-clear') { e.preventDefault(); e.stopPropagation(); setPref('bg', ''); return; }
     if (act === 'c547-radius') { e.preventDefault(); e.stopPropagation(); setPref('radius', Number(t.getAttribute('data-r')) || 16); return; }
-    if (act === 'theme-decor') { setPref('decor', t.getAttribute('data-d') || 'none'); return; }
-    if (act === 'theme-anim') { setPref('anim', t.getAttribute('data-a') || 'low'); return; }
+    // theme-decor / theme-anim owned solely by theme-hub-patch-v550
     if (act === 'theme-save') {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       writePrefs(readPrefs(), { save: true });
@@ -277,5 +276,5 @@
     render: function(){ renderCustomSection(true); },
     _test: { prefsKey: prefsKey, schedulePersist: schedulePersist }
   };
-  console.log('theme-custom-v547.4 active (no observer loop, debounced save)');
+  console.log('theme-custom-v547.5 active (sole-owner decor/anim external)');
 })();
