@@ -1,7 +1,7 @@
-/* theme-custom-v547.1: S.themePrefs + single CSS root + event-driven UI */
+/* theme-custom-v547.2: device-local themePrefs, atomic save, no applyRemote overwrite */
 (function(){
-  if (window.__themeCustom547v1) return;
-  window.__themeCustom547v1 = true;
+  if (window.__themeCustom547v2) return;
+  window.__themeCustom547v2 = true;
   window.__themeCustom547 = true;
 
   var ACCENT_CHIPS = ['#FF6BCB','#A78BFA','#F472B6','#34D399','#0EA5E9','#FB7185','#38BDF8','#FB923C','#FBBF24','#14B8A6'];
@@ -66,8 +66,10 @@
       localStorage.setItem('sarina-theme-anim', p.anim||'low');
     }catch(e){}
     if (opts.save) {
-      try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
-      try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
+      try{
+        if (typeof saveProfile === 'function') saveProfile();
+        else if (typeof lsSave === 'function') lsSave();
+      }catch(e){}
     }
   }
 
@@ -192,27 +194,15 @@
     watchHub();
   }
 
-  try{
-    var api = window.__stableCore94api;
-    if (api && typeof api.applyRemote === 'function' && !api.applyRemote.__tc547) {
-      var orig = api.applyRemote;
-      api.applyRemote = function(remote){
-        var r = orig.apply(this, arguments);
-        try{
-          if (remote && remote.themePrefs) {
-            if (typeof S !== 'undefined' && S) S.themePrefs = remote.themePrefs;
-            applyVisual(readPrefs());
-          }
-        }catch(e){}
-        return r;
-      };
-      api.applyRemote.__tc547 = true;
-    }
-  }catch(e){}
+  /* no applyRemote themePrefs override — per-device theme */
+
+  document.addEventListener('sarina:soft-refresh', function(){
+    try{ applyVisual(readPrefs()); }catch(e){}
+  }, false);
 
   var n = 0;
   (function tick(){ boot(); if (++n < 6) setTimeout(tick, 300); })();
 
   window.__themeCustom547api = { apply: function(){ applyVisual(readPrefs()); }, readPrefs: readPrefs, writePrefs: writePrefs, render: renderCustomSection };
-  console.log('theme-custom-v547.1 active (S.themePrefs + unified meta)');
+  console.log('theme-custom-v547.2 active (device-local prefs, no applyRemote overwrite)');
 })();
