@@ -1,8 +1,9 @@
-/* theme-unify-v561: live Color Studio + card UI prefs + global surface skin
- * Extends theme-custom without replacing it. No open ownership. Metadata only on user change.
+/* theme-unify-v561.2: device-local card UI prefs + CSS var opacity + panel bus
+ * cardOpacity/cardShadow are NOT written into S.themePrefs (no family sync).
  */
 (function(){
-  if (window.__themeUnify561) return;
+  if (window.__themeUnify561v2) return;
+  window.__themeUnify561v2 = true;
   window.__themeUnify561 = true;
 
   var CARD_OPACITY = [100, 92, 85];
@@ -11,56 +12,63 @@
     { id: 'mid', label: '\u0645\u062a\u0648\u0633\u0637', css: '0 10px 24px rgba(0,0,0,.10)' },
     { id: 'strong', label: '\u0642\u0648\u06cc', css: '0 14px 32px rgba(0,0,0,.16)' }
   ];
+  var SURFACES = [
+    '.card', '.sh-card', '.panel', '.sheet', '.sb-cell', '.task-card',
+    '.health-card', '.hx-card', '.reward-card', '.rw-card', '.claim-card',
+    '.settings-card', '.stat-card', '.fun-card', '.sh-panel', '.day-card',
+    '.todo-item', '.task-row', '.beh-card', '.score-card'
+  ].join(',');
 
   function readCardPrefs(){
     var o = { opacity: 100, shadow: 'mid' };
+    // Device-local only
     try{
-      if (typeof S !== 'undefined' && S && S.themePrefs) {
-        if (S.themePrefs.cardOpacity != null) o.opacity = Number(S.themePrefs.cardOpacity) || 100;
-        if (S.themePrefs.cardShadow) o.shadow = String(S.themePrefs.cardShadow);
+      var lo = localStorage.getItem('sarina-device-card-opacity');
+      var ls = localStorage.getItem('sarina-device-card-shadow');
+      if (lo != null) o.opacity = Number(lo) || 100;
+      if (ls) o.shadow = ls;
+    }catch(e){}
+    // One-time migrate from old shared keys if present
+    try{
+      if (localStorage.getItem('sarina-device-card-opacity') == null) {
+        var old = localStorage.getItem('sarina-theme-card-opacity');
+        if (old != null) {
+          o.opacity = Number(old) || 100;
+          localStorage.setItem('sarina-device-card-opacity', String(o.opacity));
+        }
+      }
+      if (localStorage.getItem('sarina-device-card-shadow') == null) {
+        var olds = localStorage.getItem('sarina-theme-card-shadow');
+        if (olds) {
+          o.shadow = olds;
+          localStorage.setItem('sarina-device-card-shadow', o.shadow);
+        }
       }
     }catch(e){}
+    // Strip any shared S.themePrefs copies so they cannot re-sync
     try{
-      var lo = localStorage.getItem('sarina-theme-card-opacity');
-      var ls = localStorage.getItem('sarina-theme-card-shadow');
-      if (lo != null) o.opacity = Number(lo) || o.opacity;
-      if (ls) o.shadow = ls;
+      if (typeof S !== 'undefined' && S && S.themePrefs) {
+        if ('cardOpacity' in S.themePrefs) delete S.themePrefs.cardOpacity;
+        if ('cardShadow' in S.themePrefs) delete S.themePrefs.cardShadow;
+      }
     }catch(e){}
     if (CARD_OPACITY.indexOf(o.opacity) < 0) o.opacity = 100;
     if (!CARD_SHADOW.some(function(s){ return s.id === o.shadow; })) o.shadow = 'mid';
     return o;
   }
 
-  function writeCardPrefs(o, persist){
+  function writeCardPrefs(o){
+    // Local only — never touch S.themePrefs / saveProfile for these fields
     try{
-      localStorage.setItem('sarina-theme-card-opacity', String(o.opacity));
-      localStorage.setItem('sarina-theme-card-shadow', o.shadow);
+      localStorage.setItem('sarina-device-card-opacity', String(o.opacity));
+      localStorage.setItem('sarina-device-card-shadow', o.shadow);
     }catch(e){}
     try{
-      if (typeof S !== 'undefined' && S) {
-        S.themePrefs = S.themePrefs || {};
-        S.themePrefs.cardOpacity = o.opacity;
-        S.themePrefs.cardShadow = o.shadow;
-        if (persist) {
-          S.updatedAt = Date.now();
-          S._fieldMeta = S._fieldMeta || {};
-          S._fieldMeta.themePrefs = { at: Date.now(), eventId: 'tp-card-'+Date.now().toString(36) };
-        }
+      if (typeof S !== 'undefined' && S && S.themePrefs) {
+        if ('cardOpacity' in S.themePrefs) delete S.themePrefs.cardOpacity;
+        if ('cardShadow' in S.themePrefs) delete S.themePrefs.cardShadow;
       }
     }catch(e){}
-    if (persist) {
-      try{
-        var api = window.__themeCustom547api;
-        if (api && typeof api.writePrefs === 'function' && typeof api.readPrefs === 'function') {
-          var p = api.readPrefs();
-          api.writePrefs(p, { save: true });
-        } else if (typeof saveProfile === 'function') {
-          saveProfile();
-        } else if (typeof lsSave === 'function') {
-          lsSave();
-        }
-      }catch(e){}
-    }
   }
 
   function shadowCss(id){
@@ -78,23 +86,26 @@
     var cp = readCardPrefs();
     var alpha = Math.max(0.5, Math.min(1, (cp.opacity || 100) / 100));
     var sh = shadowCss(cp.shadow);
-    var surfaces = [
-      '.card', '.sh-card', '.panel', '.sheet', '.sb-cell', '.task-card',
-      '.health-card', '.hx-card', '.reward-card', '.rw-card', '.claim-card',
-      '.settings-card', '.stat-card', '.fun-card', '.sh-panel', '.day-card',
-      '.todo-item', '.task-row', '.beh-card', '.score-card'
-    ].join(',');
+    try{
+      document.documentElement.style.setProperty('--card-alpha', String(alpha));
+      document.documentElement.style.setProperty('--card-shadow-ui', sh);
+    }catch(e){}
     var css = '';
-    css += surfaces + '{box-shadow:'+sh+'!important;}';
+    // Use opacity + filter-safe shadow; do not override gradient backgrounds with solid color
+    css += SURFACES + '{box-shadow:var(--card-shadow-ui,'+sh+')!important;}';
     if (alpha < 0.999) {
-      css += surfaces + '{background-color:rgba(255,255,255,'+alpha+')!important;}';
+      css += SURFACES + '{opacity:1;--_ca:'+alpha+';}';
+      // overlay technique: reduce perceived opacity via background-blend / filter on a pseudo
+      css += SURFACES + '{isolation:isolate;}';
+      css += SURFACES + '::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--surface,#fff);opacity:calc(1 - var(--_ca,1));pointer-events:none;z-index:0;}';
+      css += SURFACES + '{position:relative;}';
+      css += SURFACES + ' > *{position:relative;z-index:1;}';
     }
     css += '.ok.on,.btn.on,[data-act="done"].on,.nav button.active{background:var(--accent-soft,var(--accent))!important;color:var(--accent-deep,var(--ink))!important;}';
     css += '.badge-star,.star-pill,.score-chip{background:var(--accent-soft)!important;color:var(--accent-deep)!important;border-color:var(--line)!important;}';
     css += '.progress-bar > span,.bar-fill{background:var(--accent)!important;}';
     css += '.health-card .val,.hx-val,.stat-val{color:var(--accent-deep,var(--ink))!important;}';
     css += '#themePreview546.th-preview-live{transition:background .2s ease,box-shadow .2s ease}';
-    css += '#themePreview546 .mini-card{transition:background .2s ease,border-radius .2s ease}';
     css += '#themeHub546 [data-card561] .th-chip.on{background:var(--accent-soft);border-color:var(--accent)}';
     st.textContent = css;
   }
@@ -148,7 +159,7 @@
         if (target) hub.insertBefore(sec, target);
         else hub.appendChild(sec);
       }
-      var h = '<h3><span class="badge">4</span> \u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u06a9\u0627\u0631\u062a \u0648 UI</h3>';
+      var h = '<h3><span class="badge">4</span> \u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u06a9\u0627\u0631\u062a (\u0641\u0642\u0637 \u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647)</h3>';
       h += '<div style="font-size:12px;margin-bottom:6px">\u0634\u0641\u0627\u0641\u06cc\u062a \u06a9\u0627\u0631\u062a</div><div class="th-row">';
       CARD_OPACITY.forEach(function(v){
         h += '<button type="button" class="th-chip'+(cp.opacity===v?' on':'')+'" data-act="c561-opacity" data-v="'+v+'">'+v+'%</button>';
@@ -162,6 +173,12 @@
       sec.innerHTML = h;
       sec.dataset.key = key;
     }catch(e){}
+  }
+
+  function onHubOpen(){
+    ensureUnifyCss();
+    renderCardSection(true);
+    refreshLivePreview();
   }
 
   try{
@@ -185,66 +202,37 @@
       e.preventDefault(); e.stopPropagation();
       var o = readCardPrefs();
       o.opacity = Number(t.getAttribute('data-v')) || 100;
-      writeCardPrefs(o, false);
+      writeCardPrefs(o);
       ensureUnifyCss();
       renderCardSection(true);
       refreshLivePreview();
-      clearTimeout(window.__unify561SaveT);
-      window.__unify561SaveT = setTimeout(function(){ writeCardPrefs(readCardPrefs(), true); }, 280);
       return;
     }
     if (act === 'c561-shadow') {
       e.preventDefault(); e.stopPropagation();
       var o2 = readCardPrefs();
       o2.shadow = t.getAttribute('data-v') || 'mid';
-      writeCardPrefs(o2, false);
+      writeCardPrefs(o2);
       ensureUnifyCss();
       renderCardSection(true);
       refreshLivePreview();
-      clearTimeout(window.__unify561SaveT);
-      window.__unify561SaveT = setTimeout(function(){ writeCardPrefs(readCardPrefs(), true); }, 280);
       return;
     }
     if (act === 'theme-pick' || act === 'theme' || act === 'c547-accent' || act === 'c547-bg' || act === 'c547-radius' || act === 'theme-decor' || act === 'theme-anim') {
       setTimeout(function(){ ensureUnifyCss(); refreshLivePreview(); renderCardSection(false); }, 30);
     }
-    if (act === 'theme-save') {
-      clearTimeout(window.__unify561SaveT);
-      writeCardPrefs(readCardPrefs(), true);
-      ensureUnifyCss();
-    }
   }, true);
 
-  document.addEventListener('visibilitychange', function(){
-    if (document.visibilityState === 'hidden' && window.__unify561SaveT) {
-      clearTimeout(window.__unify561SaveT);
-      window.__unify561SaveT = null;
-      writeCardPrefs(readCardPrefs(), true);
+  // Event-driven: panel bus (no setInterval)
+  try{
+    if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
+      window.__themePanelBus563api.onHub(function(){ onHubOpen(); });
     }
-  });
-
-  var lastOpen = 0;
-  setInterval(function(){
-    try{
-      var c = window.__themeHubOpenCount || 0;
-      if (c !== lastOpen) {
-        lastOpen = c;
-        setTimeout(function(){
-          ensureUnifyCss();
-          renderCardSection(true);
-          refreshLivePreview();
-        }, 80);
-      }
-      var hub = document.getElementById('themeHub546');
-      if (hub && hub.offsetParent !== null && !hub.querySelector('[data-card561]')) {
-        renderCardSection(true);
-      }
-    }catch(e){}
-  }, 500);
+    document.addEventListener('sarina-theme-hub', function(){ onHubOpen(); });
+  }catch(e){}
 
   ensureUnifyCss();
   setTimeout(ensureUnifyCss, 400);
-  setTimeout(ensureUnifyCss, 1400);
 
   window.__themeUnify561api = {
     readCardPrefs: readCardPrefs,
@@ -253,5 +241,5 @@
     refreshLivePreview: refreshLivePreview,
     renderCardSection: renderCardSection
   };
-  console.log('theme-unify-v561 active (live studio + card UI + global surfaces)');
+  console.log('theme-unify-v561.2 active (device-local card prefs, bus)');
 })();
