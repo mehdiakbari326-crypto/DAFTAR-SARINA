@@ -15,10 +15,10 @@ test('custom module has accent bg radius decor', () => {
   assert.match(src, /themeDecorLayer/);
 });
 
-test('writePrefs preserves extended themePrefs fields', () => {
-  assert.match(src, /Preserve extended fields/);
-  assert.match(src, /Object\.keys\(prev\)/);
-  // must not fully replace with only core keys
+test('writePrefs keeps shared fields and denies device-local keys', () => {
+  assert.match(src, /DENY/);
+  assert.match(src, /delete next\.fx/);
+  assert.match(src, /cardOpacity/);
   assert.doesNotMatch(src, /S\.themePrefs\s*=\s*\{\s*accent:/);
 });
 
