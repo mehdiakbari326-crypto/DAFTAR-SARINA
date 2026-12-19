@@ -15,6 +15,13 @@ test('custom module has accent bg radius decor', () => {
   assert.match(src, /themeDecorLayer/);
 });
 
+test('writePrefs preserves extended themePrefs fields', () => {
+  assert.match(src, /Preserve extended fields/);
+  assert.match(src, /Object\.keys\(prev\)/);
+  // must not fully replace with only core keys
+  assert.doesNotMatch(src, /S\.themePrefs\s*=\s*\{\s*accent:/);
+});
+
 test('theme field merges independently of tasks', () => {
   const out = mergeFamily(
     { theme: 'princess', tasks: [{ id: 't1', t: 'A', updatedAt: 1 }], _fieldMeta: { theme: { at: 10, eventId: 'a' } } },
