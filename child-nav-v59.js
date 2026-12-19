@@ -1,4 +1,4 @@
-/* child-nav-v59: theme/health tabs; no mascot tab; theme opens hub only */
+/* child-nav-v59: theme/health tabs; no mascot; theme open owned by theme-manager */
 (function(){
   function isChild(){
     try{
@@ -64,16 +64,10 @@
 
   function openModal(kind){
     if(kind==='theme'){
-      try{ closeModal(); }catch(e){}
-      try{
-        if(window.__themeHub546api && typeof window.__themeHub546api.open==='function'){
-          window.__themeHub546api.open();
-        }
-      }catch(e){}
+      // Theme open owned solely by theme-manager — do not open hub here
       return;
     }
     if(kind==='mascot'){
-      try{ closeModal(); }catch(e){}
       return;
     }
     var m=ensureModal();
@@ -123,8 +117,13 @@
       if(t.closest && t.closest('[data-close="1"]')){ closeModal(); return; }
       var sp=t.closest ? t.closest('[data-special]') : null;
       if(sp){
+        var kind=sp.getAttribute('data-special');
+        if(kind==='theme' || kind==='mascot'){
+          // theme-manager owns theme/mascot clicks
+          return;
+        }
         e.preventDefault(); e.stopPropagation();
-        openModal(sp.getAttribute('data-special'));
+        openModal(kind);
         return;
       }
     }, true);
@@ -161,5 +160,5 @@
   setTimeout(boot, 300);
   setTimeout(boot, 1000);
   setTimeout(boot, 2500);
-  console.log('child-nav-v59 active (no mascot tab)');
+  console.log('child-nav-v59 active (theme open delegated)');
 })();
