@@ -1,4 +1,4 @@
-/* theme-hub-v546: independent Theme hub — 8 presets, no mascot UI, persist + no-jump */
+/* theme-hub-v546: 8 presets; refreshChips; buildCount; no render rebuild */
 (function(){
   if (window.__themeHub546) return;
   window.__themeHub546 = true;
@@ -107,18 +107,28 @@
     }catch(e){}
   }
 
+  function refreshChips(){
+    try{
+      document.querySelectorAll('#themeHub546 [data-act="theme-decor"]').forEach(function(b){
+        b.classList.toggle('on', b.getAttribute('data-d') === state.decor);
+      });
+      document.querySelectorAll('#themeHub546 [data-act="theme-anim"]').forEach(function(b){
+        b.classList.toggle('on', b.getAttribute('data-a') === state.anim);
+      });
+    }catch(e){}
+  }
+
   function buildHubHtml(){
     var id = getThemeId();
     var h = '<div id="themeHub546">';
     h += '<h2>\ud83c\udfa8 \u062a\u0645 \u0633\u0627\u0631\u06cc\u0646\u0627</h2>';
-    h += '<p class="muted" style="font-size:12px;margin:0 0 12px">\u0638\u0627\u0647\u0631 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646. \u062a\u0645 \u0631\u0648\u06cc \u06a9\u0627\u0631\u0647\u0627 \u0648 \u0627\u0645\u062a\u06cc\u0627\u0632\u0647\u0627 \u0627\u062b\u0631 \u0646\u062f\u0627\u0631\u062f.</p>';
+    h += '<p class="muted" style="font-size:12px;margin:0 0 12px">\u0638\u0627\u0647\u0631 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646.</p>';
     h += '<div class="th-sec"><h3>\u06f1. \u062a\u0645\u200c\u0647\u0627\u06cc \u0622\u0645\u0627\u062f\u0647</h3><div class="th-grid">';
     PRESETS.forEach(function(t){
       h += '<button type="button" class="th-card'+(t.id===id?' on':'')+'" data-act="theme-pick" data-t="'+t.id+'">';
       h += '<div class="th-swatch" style="background:'+t.hero+'"></div>';
       h += '<div class="th-name">'+t.emoji+' '+t.name+'</div>';
-      h += '<div class="th-sub">'+t.sub+'</div>';
-      h += '</button>';
+      h += '<div class="th-sub">'+t.sub+'</div></button>';
     });
     h += '</div></div>';
     h += '<div class="th-sec"><h3>\u06f2. \u062c\u0644\u0648\u0647\u200c\u0647\u0627\u06cc \u0638\u0627\u0647\u0631\u06cc</h3><div class="th-row">';
@@ -144,7 +154,7 @@
     opts = opts || {};
     ensureCss();
     state.open = true;
-    try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
+    // Open count owned by theme-manager only
     try{ document.body.classList.add('theme-hub-open'); }catch(e){}
     hideMascotUi();
     var panel = document.getElementById('shThemePanel');
@@ -153,6 +163,10 @@
       if (opts.force || !panel.dataset.themeHub546 || !panel.querySelector('#themeHub546')) {
         panel.innerHTML = buildHubHtml();
         panel.dataset.themeHub546 = '1';
+        try{ window.__themeHubBuildCount = (window.__themeHubBuildCount || 0) + 1; }catch(e){}
+      } else {
+        highlightSelected(getThemeId());
+        refreshChips();
       }
       var mp = document.getElementById('shMascotPanel');
       if (mp) { mp.style.display = 'none'; mp.innerHTML = ''; }
@@ -169,6 +183,10 @@
     box.style.display = 'block';
     if (opts.force || !box.querySelector('#themeHub546')) {
       box.innerHTML = buildHubHtml();
+      try{ window.__themeHubBuildCount = (window.__themeHubBuildCount || 0) + 1; }catch(e){}
+    } else {
+      highlightSelected(getThemeId());
+      refreshChips();
     }
   }
 
@@ -216,13 +234,13 @@
       e.preventDefault(); e.stopPropagation();
       state.decor = t.getAttribute('data-d') || 'none';
       try{ localStorage.setItem('sarina-theme-decor', state.decor); }catch(err){}
-      openHub({ force: true }); return;
+      refreshChips(); return;
     }
     if (act === 'theme-anim') {
       e.preventDefault(); e.stopPropagation();
       state.anim = t.getAttribute('data-a') || 'low';
       try{ localStorage.setItem('sarina-theme-anim', state.anim); }catch(err){}
-      openHub({ force: true }); return;
+      refreshChips(); return;
     }
     if (act === 'theme-save') {
       e.preventDefault(); e.stopPropagation();
@@ -271,5 +289,5 @@
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
   window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId };
-  console.log('theme-hub-v546 active (8 presets; no render rebuild)');
+  console.log('theme-hub-v546 active (refreshChips; buildCount)');
 })();
