@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   function clone(v){return v==null?v:JSON.parse(JSON.stringify(v));}
+  function isDangerousKey(k){k=String(k);return k==='__proto__'||k==='constructor'||k==='prototype';}
   function clock(x){
     if(!x||typeof x!=='object')return 0;
     return Number(x.updatedAt||x.lastDateAt||x._updatedAt||x.ts||x.timestamp||x.t||x.at||0)||0;
@@ -34,8 +35,8 @@
   }
   function mergeMap(left,right){
     var out=Object.create(null),keys=Object.create(null);
-    Object.keys(left||{}).forEach(function(k){keys[k]=1;});
-    Object.keys(right||{}).forEach(function(k){keys[k]=1;});
+    Object.keys(left||{}).forEach(function(k){if(!isDangerousKey(k))keys[k]=1;});
+    Object.keys(right||{}).forEach(function(k){if(!isDangerousKey(k))keys[k]=1;});
     Object.keys(keys).forEach(function(k){
       var a=left&&left[k],b=right&&right[k];
       if(a==null)out[k]=clone(b);
@@ -63,12 +64,12 @@
   }
   function mergeTombstones(left,right){
     var out={},collections=Object.create(null);
-    Object.keys(left||{}).forEach(function(k){collections[k]=1;});
-    Object.keys(right||{}).forEach(function(k){collections[k]=1;});
+    Object.keys(left||{}).forEach(function(k){if(!isDangerousKey(k))collections[k]=1;});
+    Object.keys(right||{}).forEach(function(k){if(!isDangerousKey(k))collections[k]=1;});
     Object.keys(collections).forEach(function(k){
       var a=(left||{})[k]||{},b=(right||{})[k]||{},ids=Object.create(null),m={};
-      Object.keys(a).forEach(function(id){ids[id]=1;});
-      Object.keys(b).forEach(function(id){ids[id]=1;});
+      Object.keys(a).forEach(function(id){if(!isDangerousKey(id))ids[id]=1;});
+      Object.keys(b).forEach(function(id){if(!isDangerousKey(id))ids[id]=1;});
       Object.keys(ids).forEach(function(id){
         if(a[id]==null)m[id]=clone(b[id]);
         else if(b[id]==null)m[id]=clone(a[id]);
@@ -102,9 +103,21 @@
       var winner=!a?b:(!b?a:(compare(b,a)>=0?b:a));
       var merged=Object.assign({},clone(winner||{}));
       var ta=Number(a&&a.lastDateAt)||0,tb=Number(b&&b.lastDateAt)||0;
-      var dateSource=!a?b:(!b?a:(tb>ta?b:(ta>tb?a:(compare(b,a)>=0?b:a))));
+      var dateSource;
+      if(!a) dateSource=b;
+      else if(!b) dateSource=a;
+      else if(tb>ta) dateSource=b;
+      else if(ta>tb) dateSource=a;
+      else {
+        var aHas=!!(a.lastDate && String(a.lastDate).trim());
+        var bHas=!!(b.lastDate && String(b.lastDate).trim());
+        if(bHas && !aHas) dateSource=b;
+        else if(aHas && !bHas) dateSource=a;
+        else dateSource=compare(b,a)>=0?b:a;
+      }
       if(dateSource && (dateSource.lastDateAt!=null || Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))){
-        merged.lastDate=dateSource.lastDate||'';
+        if(Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))
+          merged.lastDate = dateSource.lastDate==null ? '' : String(dateSource.lastDate);
         if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
       }
       merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
@@ -115,8 +128,8 @@
   }
   function mergeDays(left,right){
     var out={},keys=Object.create(null);
-    Object.keys(left||{}).forEach(function(k){keys[k]=1;});
-    Object.keys(right||{}).forEach(function(k){keys[k]=1;});
+    Object.keys(left||{}).forEach(function(k){if(!isDangerousKey(k))keys[k]=1;});
+    Object.keys(right||{}).forEach(function(k){if(!isDangerousKey(k))keys[k]=1;});
     Object.keys(keys).forEach(function(k){
       var a=(left&&left[k])||{},b=(right&&right[k])||{},d={};
       Object.keys(a).forEach(function(p){
@@ -151,7 +164,7 @@
     });
     return out;
   }
-  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
+  var api={version:'5.0.3',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.SarinaV5Merge=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
