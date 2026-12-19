@@ -9,6 +9,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hub = readFileSync(join(root, 'theme-hub-v546.js'), 'utf8');
 const home = readFileSync(join(root, 'home-layout-v48.js'), 'utf8');
 const custom = readFileSync(join(root, 'theme-custom-v547.js'), 'utf8');
+const guard = readFileSync(join(root, 'theme-hub-guard-v556.js'), 'utf8');
+const index = readFileSync(join(root, 'index.html'), 'utf8');
+
+test('guard loaded and prevents rebuild', () => {
+  assert.match(index, /theme-hub-guard-v556\.js/);
+  assert.match(guard, /__guard556/);
+  assert.match(guard, /built && !opts\.force/);
+});
 
 test('render wrapper does not call openHub', () => {
   assert.match(hub, /Do NOT rebuild theme panel on render/);
