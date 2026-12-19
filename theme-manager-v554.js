@@ -1,4 +1,4 @@
-/* theme-manager-v554: sole owner of theme open + mascot strip (no timers, no double-open) */
+/* theme-manager-v554: sole owner of theme open + open count + mascot strip */
 (function(){
   if (window.__themeManager554) return;
   window.__themeManager554 = true;
@@ -42,6 +42,7 @@
       if (window.__themeHubOpenLock) return;
       window.__themeHubOpenLock = true;
       setTimeout(function(){ window.__themeHubOpenLock = false; }, 400);
+      try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
       if (window.__themeHub546api && typeof window.__themeHub546api.open === 'function') {
         window.__themeHub546api.open();
         return;
@@ -145,5 +146,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554 active (sole theme open owner, no purge timer)');
+  console.log('theme-manager-v554 active (sole open count owner)');
 })();
