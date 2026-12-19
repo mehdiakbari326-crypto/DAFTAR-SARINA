@@ -140,16 +140,20 @@
     return h;
   }
 
-  function openHub(){
+  function openHub(opts){
+    opts = opts || {};
     ensureCss();
     state.open = true;
+    try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
     try{ document.body.classList.add('theme-hub-open'); }catch(e){}
     hideMascotUi();
     var panel = document.getElementById('shThemePanel');
     if (panel) {
       panel.style.display = 'block';
-      panel.innerHTML = buildHubHtml();
-      panel.dataset.themeHub546 = '1';
+      if (opts.force || !panel.dataset.themeHub546 || !panel.querySelector('#themeHub546')) {
+        panel.innerHTML = buildHubHtml();
+        panel.dataset.themeHub546 = '1';
+      }
       var mp = document.getElementById('shMascotPanel');
       if (mp) { mp.style.display = 'none'; mp.innerHTML = ''; }
       return;
@@ -163,7 +167,9 @@
       main.insertBefore(box, main.firstChild);
     }
     box.style.display = 'block';
-    box.innerHTML = buildHubHtml();
+    if (opts.force || !box.querySelector('#themeHub546')) {
+      box.innerHTML = buildHubHtml();
+    }
   }
 
   function closeHub(){
@@ -193,7 +199,6 @@
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
-    // Mascot UI owned by theme-manager — hub no longer intercepts
     // External theme open owned solely by theme-manager-v554 (do not openHub here)
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick') {
@@ -211,13 +216,13 @@
       e.preventDefault(); e.stopPropagation();
       state.decor = t.getAttribute('data-d') || 'none';
       try{ localStorage.setItem('sarina-theme-decor', state.decor); }catch(err){}
-      openHub(); return;
+      openHub({ force: true }); return;
     }
     if (act === 'theme-anim') {
       e.preventDefault(); e.stopPropagation();
       state.anim = t.getAttribute('data-a') || 'low';
       try{ localStorage.setItem('sarina-theme-anim', state.anim); }catch(err){}
-      openHub(); return;
+      openHub({ force: true }); return;
     }
     if (act === 'theme-save') {
       e.preventDefault(); e.stopPropagation();
@@ -254,7 +259,7 @@
         setTimeout(function(){
           hideMascotUi();
           applyThemeLocal(getThemeId(), { save: false });
-          if (state.open) openHub();
+          // Do NOT rebuild theme panel on render — prevents flicker/scroll jump
         }, 80);
         return o;
       };
@@ -266,5 +271,5 @@
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
   window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId };
-  console.log('theme-hub-v546 active (8 presets; open owned by manager)');
+  console.log('theme-hub-v546 active (8 presets; no render rebuild)');
 })();
