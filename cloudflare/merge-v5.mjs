@@ -109,7 +109,6 @@ export function mergeHealthItems(left,right,tombstones={}){
     else dateSource=compare(b,a)>=0?b:a;
   }
   if(dateSource&&(dateSource.lastDateAt!=null||Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))){
-   // Intentional clear: newer lastDateAt with empty lastDate must win
    if(Object.prototype.hasOwnProperty.call(dateSource,'lastDate'))
      merged.lastDate = dateSource.lastDate==null ? '' : String(dateSource.lastDate);
    if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
@@ -171,7 +170,6 @@ export function mergeFamily(current,incoming){
  current=current||{};incoming=incoming||{};
  const tombs=mergeTombstones(current._v5Tombstones,incoming._v5Tombstones);
  const fieldMeta=mergeFieldMeta(current._fieldMeta,incoming._fieldMeta);
- // goal value + metadata win together (at, then eventId)
  let goal=current.goal;
  const cMeta=current._fieldMeta&&current._fieldMeta.goal;
  const iMeta=incoming._fieldMeta&&incoming._fieldMeta.goal;
@@ -188,6 +186,22 @@ export function mergeFamily(current,incoming){
   if(incomingWins) goal = incoming.goal!=null ? incoming.goal : current.goal;
   else if(current.goal==null && incoming.goal!=null) goal=incoming.goal;
  }
+ let theme=current.theme;
+ const ctMeta=current._fieldMeta&&current._fieldMeta.theme;
+ const itMeta=incoming._fieldMeta&&incoming._fieldMeta.theme;
+ if(itMeta||incoming.theme!=null){
+  const ca=metaAt(ctMeta), ia=metaAt(itMeta);
+  const ce=metaId(ctMeta), ie=metaId(itMeta);
+  let win=false;
+  if(ia>ca) win=true;
+  else if(ia===ca){
+    if(ie&&ce) win=ie>=ce;
+    else if(ie&&!ce) win=true;
+    else if(!ie&&!ce && incoming.theme!=null) win=true;
+  }
+  if(win) theme = incoming.theme!=null ? incoming.theme : current.theme;
+  else if(current.theme==null && incoming.theme!=null) theme=incoming.theme;
+ }
  return {
   days:mergeDays(current.days||{},incoming.days||{}),
   tasks:mergeArray(current.tasks||[],incoming.tasks||[],tombs,'tasks'),
@@ -199,6 +213,7 @@ export function mergeFamily(current,incoming){
   healthItems:mergeHealthItems(current.healthItems||[],incoming.healthItems||[],tombs),
   pendingChanges:mergePending(current.pendingChanges||[],incoming.pendingChanges||[]),
   goal:goal,
+  theme:theme,
   parentPin:incoming.parentPin||current.parentPin,
   play:Object.assign({},current.play||{},incoming.play||{}),
   bonusMeta:Object.assign({},current.bonusMeta||{},incoming.bonusMeta||{}),
