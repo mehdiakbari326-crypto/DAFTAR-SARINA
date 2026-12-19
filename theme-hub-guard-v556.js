@@ -1,4 +1,4 @@
-/* theme-hub-guard-v556: prevent render rebuild of theme panel; count opens */
+/* theme-hub-guard-v556: prevent render rebuild of theme panel; no open-count */
 (function(){
   if (window.__themeHubGuard556) return;
   window.__themeHubGuard556 = true;
@@ -11,7 +11,7 @@
     var orig = api.open;
     api.open = function(opts){
       opts = opts || {};
-      try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
+      // Open count owned solely by theme-manager openHubOnce
       var panel = document.getElementById('shThemePanel');
       var host = document.getElementById('themeHubHost546');
       var built = (panel && panel.dataset && panel.dataset.themeHub546 && panel.querySelector('#themeHub546'))

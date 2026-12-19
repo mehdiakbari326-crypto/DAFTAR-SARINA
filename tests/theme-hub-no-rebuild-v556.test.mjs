@@ -27,7 +27,7 @@ test('render wrapper does not call openHub', () => {
 
 test('openHub skips rebuild when panel already built', () => {
   assert.match(hub, /opts\.force \|\| !panel\.dataset\.themeHub546/);
-  assert.match(hub, /__themeHubOpenCount/);
+  assert.match(hub, /__themeHubBuildCount/);
 });
 
 test('home-layout no longer emits mascot controls', () => {
@@ -43,7 +43,7 @@ test('theme-custom persists via writePrefs + saveProfile path', () => {
   assert.match(custom, /__themePrefsLastSave/);
 });
 
-test('openHub count increments once per call (vm)', () => {
+test('openHub build count only on first/force build (vm)', () => {
   const store = {};
   const panel = {
     style: { display: 'none' },
@@ -53,7 +53,7 @@ test('openHub count increments once per call (vm)', () => {
   };
   const els = { shThemePanel: panel };
   const ctx = {
-    window: { __themeHubOpenCount: 0 },
+    window: { __themeHubBuildCount: 0 },
     document: {
       getElementById(id){ return els[id] || null; },
       createElement(){ return { id:'', style:{}, appendChild(){}, textContent:'' }; },
@@ -79,6 +79,6 @@ test('openHub count increments once per call (vm)', () => {
   assert.ok(api && api.open);
   api.open();
   api.open();
-  assert.equal(ctx.window.__themeHubOpenCount, 2);
+  assert.equal(ctx.window.__themeHubBuildCount, 1);
   assert.equal(panel.dataset.themeHub546, '1');
 });
