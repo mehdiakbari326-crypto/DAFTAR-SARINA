@@ -35,6 +35,21 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 </head>
 <body>
 <div id="app" dir="rtl"></div>
+<script>
+/* mark-gate early: capture marks before app2, defer to window.__markFixHandle */
+(function(){
+  document.addEventListener('click', function(e){
+    var t=e.target && e.target.closest && e.target.closest('[data-act="mark"],[data-act="mark-beh"]');
+    if(!t) return;
+    if(typeof window.__markFixHandle==='function'){
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      window.__markFixHandle(t);
+    }
+  }, true);
+})();
+</script>
 <script src="app.js"></script>
 <script src="app2.js"></script>
 <script src="persist-guard.js"></script>
@@ -94,6 +109,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <script src="child-nav-v59.js"></script>
 <script src="mascot-kawaii-v60.js"></script>
 <script src="themes-world-v61.js"></script>
+<script src="themes-overflow-fix-v103.js"></script>
 <script src="perf-graphics-v63.js"></script>
 <script src="perf-gpu-v64.js"></script>
 <script src="mascot-theme-stable-v62.js"></script>
@@ -125,10 +141,22 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <script src="child-pull-fix-v91.js"></script>
 <script src="tablet-sync-v92.js"></script>
 <script src="score-cloud-v93.js"></script>
+<script src="ui-smart-v109.js"></script>
 <script src="stable-core-v94.js"></script>
 <script src="score-adjust-v95.js"></script>
 <script src="sync-simple-v96.js"></script>
 <script src="score-ledger-v97.js"></script>
 <script src="task-integrity-v98.js"></script>
+<script src="item-purge-v552.js"></script>
+<script src="worlds-mascot-v99.js"></script>
+<script src="mascot-unify-v100.js"></script>
+<script src="child-shell-css-v101.js"></script>
+<script src="schedule-render-v104.js"></script>
+<script src="patch-ui-v105.js"></script>
+<script src="settings-fix-v106.js"></script>
+<script src="money-display-v107.js"></script>
+<script src="money-persist-v108.js"></script>
+<script src="no-jump-v108.js"></script>
+<script src="mark-fix-v110.js"></script>
 </body>
 </html>
