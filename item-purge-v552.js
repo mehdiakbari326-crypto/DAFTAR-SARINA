@@ -1,13 +1,13 @@
-/* item-purge-v552.2: permanent title delete + strict dedupe health/rewards/tasks (no revive) */
+/* item-purge-v552.3 / 5.17.1: permanent delete + tombstone for tasks/health/rewards/behaviors; single confirm */
 (function(){
-  if (window.__itemPurge552v2) return;
-  window.__itemPurge552v2 = true;
+  if (window.__itemPurge552v3) return;
+  window.__itemPurge552v3 = true;
   window.__itemPurge552 = true;
 
   function titleKey(x){
     if (x == null) return '';
     if (typeof x === 'string') return x.trim().toLowerCase();
-    var t = x.title || x.t || x.name || x.label || '';
+    var t = x.title || x.t || x.name || x.label || x.text || '';
     return String(t).trim().toLowerCase();
   }
 
@@ -29,14 +29,15 @@
       updatedAt: stamp,
       eventId: 'purge-'+col+'-'+stamp.toString(36),
       title: key,
-      id: item && item.id != null ? String(item.id) : ''
+      id: item && typeof item === 'object' && item.id != null ? String(item.id) : ''
     };
     dead[key] = entry;
-    if (item && item.id != null) dead[String(item.id)] = entry;
+    if (item && typeof item === 'object' && item.id != null) dead[String(item.id)] = entry;
     try{
-      var arr = col === 'tasks' ? (S.tasks||[]) : (col === 'rewards' ? (S.rewards||[]) : (S.healthItems||[]));
+      var arr = listOf(col);
       arr.forEach(function(x){
-        if (x && titleKey(x) === key && x.id != null) dead[String(x.id)] = entry;
+        if (!x) return;
+        if (titleKey(x) === key && typeof x === 'object' && x.id != null) dead[String(x.id)] = entry;
       });
     }catch(e){}
   }
@@ -45,19 +46,34 @@
     try{
       var dead = ((S && S._v5Tombstones) || {})[col] || {};
       var key = titleKey(item);
-      var t = (key && dead[key]) || (item && item.id != null && dead[String(item.id)]);
+      var t = (key && dead[key]) || (item && typeof item === 'object' && item.id != null && dead[String(item.id)]);
       if (!t) return false;
       if (t._deleted === false) return false;
       return !!(t._deleted || t.at || t.updatedAt);
     }catch(e){ return false; }
   }
 
+  function listOf(col){
+    if (typeof S === 'undefined') return [];
+    if (col === 'tasks') return Array.isArray(S.tasks) ? S.tasks : [];
+    if (col === 'rewards') return Array.isArray(S.rewards) ? S.rewards : [];
+    if (col === 'healthItems') return Array.isArray(S.healthItems) ? S.healthItems : [];
+    if (col === 'posBehaviors') return Array.isArray(S.posBehaviors) ? S.posBehaviors : [];
+    if (col === 'negBehaviors') return Array.isArray(S.negBehaviors) ? S.negBehaviors : [];
+    return [];
+  }
+
+  function setList(col, arr){
+    if (col === 'tasks') S.tasks = arr;
+    else if (col === 'rewards') S.rewards = arr;
+    else if (col === 'healthItems') S.healthItems = arr;
+    else if (col === 'posBehaviors') S.posBehaviors = arr;
+    else if (col === 'negBehaviors') S.negBehaviors = arr;
+  }
+
   function rank(x){
-    return Math.max(
-      Number(x && x.updatedAt) || 0,
-      Number(x && x.lastDateAt) || 0,
-      Number(x && x.at) || 0
-    );
+    if (typeof x !== 'object' || !x) return 0;
+    return Math.max(Number(x.updatedAt)||0, Number(x.lastDateAt)||0, Number(x.at)||0);
   }
 
   function dedupeList(list, col){
@@ -65,7 +81,7 @@
     var best = Object.create(null);
     var noTitle = [];
     arr.forEach(function(x){
-      if (!x) return;
+      if (x == null) return;
       if (isDead(col, x)) return;
       var k = titleKey(x);
       if (!k) { noTitle.push(x); return; }
@@ -81,36 +97,35 @@
 
   function purgeDead(list, col){
     return (Array.isArray(list) ? list : []).filter(function(x){
-      return x && !isDead(col, x);
+      return x != null && !isDead(col, x);
     });
   }
 
-  function listName(col){
-    return col === 'tasks' ? 'tasks' : (col === 'rewards' ? 'rewards' : 'healthItems');
+  function persist(){
+    try{
+      if (typeof S !== 'undefined') S.updatedAt = Date.now();
+      if (typeof saveProfile === 'function') saveProfile();
+      else if (typeof lsSave === 'function') lsSave();
+    }catch(e){}
+    try{
+      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
+      else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') window.__sarinaCoreSync.push();
+    }catch(e){}
   }
 
-  function removeByTitle(col, id){
-    var name = listName(col);
-    var list = Array.isArray(S[name]) ? S[name] : [];
-    var item = list.find(function(x){ return x && String(x.id) === String(id); });
-    if (!item) {
-      S[name] = list.filter(function(x){ return !(x && String(x.id)===String(id)); });
-      return null;
-    }
-    var key = titleKey(item);
-    markDead(col, item);
-    S[name] = list.filter(function(x){
-      if (!x) return false;
-      if (String(x.id) === String(id)) return false;
-      if (key && titleKey(x) === key) return false;
-      return true;
-    });
-    return key;
-  }
-
-  function hardDelete(col, id){
+  function hardDeleteById(col, id){
     if (typeof S === 'undefined') return;
-    removeByTitle(col, id);
+    var list = listOf(col);
+    var item = list.find(function(x){ return x && typeof x === 'object' && String(x.id) === String(id); });
+    if (item) markDead(col, item);
+    else markDead(col, { id: id, title: '' });
+    var key = item ? titleKey(item) : '';
+    setList(col, list.filter(function(x){
+      if (x == null) return false;
+      if (typeof x === 'object' && String(x.id) === String(id)) return false;
+      if (key && titleKey(x) === key) return false;
+      return !isDead(col, x);
+    }));
     if (col === 'tasks') {
       try{
         var days = S.days || {};
@@ -128,97 +143,103 @@
     persist();
   }
 
+  function hardDeleteBehavior(col, indexOrText){
+    if (typeof S === 'undefined') return;
+    var list = listOf(col).slice();
+    var text = '';
+    if (typeof indexOrText === 'number' || (/^\d+$/.test(String(indexOrText)))) {
+      var i = +indexOrText;
+      if (i >= 0 && i < list.length) text = titleKey(list[i]);
+    } else {
+      text = titleKey(indexOrText);
+    }
+    if (!text) {
+      var j = +indexOrText;
+      if (j >= 0 && j < list.length) {
+        text = titleKey(list[j]);
+      }
+    }
+    if (!text) return;
+    markDead(col, text);
+    setList(col, list.filter(function(x){ return titleKey(x) !== text && !isDead(col, x); }));
+    persist();
+  }
+
   function sanitizeAll(){
     if (typeof S === 'undefined') return;
     try{
-      if (Array.isArray(S.healthItems)) {
-        S.healthItems = dedupeList(purgeDead(S.healthItems, 'healthItems'), 'healthItems');
-      }
-      if (Array.isArray(S.rewards)) {
-        S.rewards = dedupeList(purgeDead(S.rewards, 'rewards'), 'rewards');
-      }
-      if (Array.isArray(S.tasks)) {
-        S.tasks = dedupeList(purgeDead(S.tasks, 'tasks'), 'tasks');
-      }
+      if (Array.isArray(S.healthItems)) S.healthItems = dedupeList(purgeDead(S.healthItems, 'healthItems'), 'healthItems');
+      if (Array.isArray(S.rewards)) S.rewards = dedupeList(purgeDead(S.rewards, 'rewards'), 'rewards');
+      if (Array.isArray(S.tasks)) S.tasks = dedupeList(purgeDead(S.tasks, 'tasks'), 'tasks');
+      if (Array.isArray(S.posBehaviors)) S.posBehaviors = purgeDead(S.posBehaviors, 'posBehaviors');
+      if (Array.isArray(S.negBehaviors)) S.negBehaviors = purgeDead(S.negBehaviors, 'negBehaviors');
     }catch(e){}
   }
 
-  function persist(){
-    try{
-      S.updatedAt = Date.now();
-      if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
-    }catch(e){}
-    try{
-      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
-      else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') window.__sarinaCoreSync.push();
-    }catch(e){}
+  function labelFor(act){
+    if (act === 'del-task-perm') return '\u062a\u0633\u06a9';
+    if (act === 'del-reward') return '\u067e\u0627\u062f\u0627\u0634';
+    if (act === 'del-health') return '\u0633\u0644\u0627\u0645\u062a';
+    if (act === 'del-pos-beh') return '\u0631\u0641\u062a\u0627\u0631 \u0645\u062b\u0628\u062a';
+    if (act === 'del-neg-beh') return '\u0631\u0641\u062a\u0627\u0631 \u0645\u0646\u0641\u06cc';
+    return '\u0645\u0648\u0631\u062f';
   }
 
-  document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest && e.target.closest('[data-act]');
-    if (!t) return;
-    var a = t.getAttribute('data-act');
-    var id = t.getAttribute('data-id') || (t.dataset && t.dataset.id);
+  window.__hardDeleteHandle = function(el){
+    if (!el) return;
+    var a = el.getAttribute('data-act');
+    if (!a) return;
 
     if (a === 'chip-health') {
-      var title = t.getAttribute('data-t') || '';
+      var title = el.getAttribute('data-t') || '';
       if (title && isDead('healthItems', { title: title })) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
         try{ if (typeof showToast === 'function') showToast('\u0627\u06cc\u0646 \u0645\u0648\u0631\u062f \u0642\u0628\u0644\u0627\u064b \u062d\u0630\u0641 \u0634\u062f\u0647'); }catch(err){}
       }
       return;
     }
 
-    if (!id) return;
-    if (a === 'del-health' || a === 'del-reward' || a === 'del-task-perm') {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      var label = a === 'del-task-perm' ? '\u062a\u0633\u06a9' : (a === 'del-reward' ? '\u067e\u0627\u062f\u0627\u0634' : '\u0633\u0644\u0627\u0645\u062a');
-      if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+label+'\xbb\u061f (\u062f\u06cc\u06af\u0631 \u0628\u0631\u0646\u0645\u06cc\u200c\u06af\u0631\u062f\u062f)')) return;
-      var col = a === 'del-task-perm' ? 'tasks' : (a === 'del-reward' ? 'rewards' : 'healthItems');
-      hardDelete(col, id);
-      try{ if (typeof render === 'function') render(); }catch(err){}
-      try{ if (typeof showToast === 'function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
-    }
-  }, true);
+    if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+labelFor(a)+'\xbb\u061f')) return;
+
+    if (a === 'del-health') hardDeleteById('healthItems', el.getAttribute('data-id'));
+    else if (a === 'del-reward') hardDeleteById('rewards', el.getAttribute('data-id'));
+    else if (a === 'del-task-perm') hardDeleteById('tasks', el.getAttribute('data-id'));
+    else if (a === 'del-pos-beh') hardDeleteBehavior('posBehaviors', el.getAttribute('data-i'));
+    else if (a === 'del-neg-beh') hardDeleteBehavior('negBehaviors', el.getAttribute('data-i'));
+    else return;
+
+    try{ if (typeof render === 'function') render(); }catch(err){}
+    try{ if (typeof showToast === 'function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
+  };
 
   function wrapRemote(){
     try{
       var api = window.__stableCore94api;
-      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v2) return false;
+      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v3) return false;
       var orig = api.applyRemote;
       api.applyRemote = function(remote){
         var ok = orig.apply(this, arguments);
         try{ sanitizeAll(); }catch(e){}
         return ok;
       };
-      api.applyRemote.__purge552v2 = true;
+      api.applyRemote.__purge552v3 = true;
       return true;
     }catch(e){ return false; }
   }
 
   function wrapGetters(){
     try{
-      if (typeof window.getHealthItems === 'function' && !window.getHealthItems.__purge552) {
-        var gh = window.getHealthItems;
-        window.getHealthItems = function(){
-          var list = gh.apply(this, arguments);
-          return dedupeList(purgeDead(list, 'healthItems'), 'healthItems');
-        };
-        window.getHealthItems.__purge552 = true;
-      }
-      if (typeof window.getTasks === 'function' && !window.getTasks.__purge552) {
-        var gt = window.getTasks;
-        window.getTasks = function(){
-          var list = gt.apply(this, arguments);
-          return dedupeList(purgeDead(list, 'tasks'), 'tasks');
-        };
-        window.getTasks.__purge552 = true;
-      }
+      [['getHealthItems','healthItems'],['getTasks','tasks'],['getPosBehaviors','posBehaviors'],['getNegBehaviors','negBehaviors']].forEach(function(pair){
+        var name = pair[0], col = pair[1];
+        if (typeof window[name] === 'function' && !window[name].__purge552) {
+          var orig = window[name];
+          window[name] = function(){
+            var list = orig.apply(this, arguments);
+            if (col === 'posBehaviors' || col === 'negBehaviors') return purgeDead(list, col);
+            return dedupeList(purgeDead(list, col), col);
+          };
+          window[name].__purge552 = true;
+        }
+      });
     }catch(e){}
   }
 
@@ -229,15 +250,16 @@
     wrapGetters();
     if (++n < 40) setTimeout(boot, 250);
   })();
-  setInterval(function(){ sanitizeAll(); wrapRemote(); wrapGetters(); }, 10000);
+  setInterval(function(){ sanitizeAll(); wrapRemote(); wrapGetters(); }, 12000);
 
   window.__itemPurge552api = {
-    hardDelete: hardDelete,
+    hardDeleteById: hardDeleteById,
+    hardDeleteBehavior: hardDeleteBehavior,
     sanitizeAll: sanitizeAll,
     isDead: isDead,
     markDead: markDead,
     dedupeList: dedupeList,
     titleKey: titleKey
   };
-  console.log('item-purge-v552.2 active (title purge + strict dedupe)');
+  console.log('item-purge-v552.3 active (tasks/health/rewards/behaviors + single confirm)');
 })();
