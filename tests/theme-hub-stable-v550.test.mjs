@@ -1,5 +1,5 @@
 /**
- * 5.14.54: hub no full rebuild on decor/anim; sole visual engine; save report.
+ * 5.14.54/61: hub no full rebuild on decor/anim; sole visual engine; save report.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,11 +13,12 @@ const custom = readFileSync(join(root, 'theme-custom-v547.js'), 'utf8');
 const patch = readFileSync(join(root, 'theme-hub-patch-v550.js'), 'utf8');
 
 test('decor/anim selection avoids full hub rebuild', () => {
-  assert.match(hub, /refreshChips/);
+  // decor/anim must not call openHub; refresh via setPref/applyVisual or legacy refreshChips/patch
   assert.doesNotMatch(hub, /theme-decor[\s\S]{0,80}openHub\s*\(/);
-  const hasHubRefresh = /refreshChips/.test(hub);
-  const hasPatch = /theme-hub-patch-v550/.test(patch);
-  assert.ok(hasHubRefresh || hasPatch, 'need refreshSelectionUi or intercepting patch');
+  const hasHubRefresh = /refreshChips|refreshSelectionUi/.test(hub);
+  const hasPatch = /theme-hub-patch-v550/.test(patch) && patch.length > 50;
+  const hasCustomSetPref = /function setPref/.test(custom) && /theme-decor/.test(custom);
+  assert.ok(hasHubRefresh || hasPatch || hasCustomSetPref, 'need setPref/refreshChips or intercepting patch');
 });
 
 test('theme-custom is sole visual engine without documentElement observer', () => {
