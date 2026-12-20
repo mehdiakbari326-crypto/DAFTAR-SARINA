@@ -59,11 +59,33 @@ export function mergeTombstones(left,right){
  return out;
 }
 export function mergeArray(left,right,tombs={},collection){
- return mergeById(left,right).filter(x=>{
-  if(!x||x.id==null)return true;
-  const t=(tombs[collection]||{})[String(x.id)];
-  return !t||compare(t,x)<0;
- });
+ const dead=(tombs||{})[collection]||{};
+ const titleKey=x=>{
+  if(x==null) return '';
+  if(typeof x==='string') return x.trim().toLowerCase();
+  const tt=x.title||x.t||x.name||x.label||'';
+  return String(tt).trim().toLowerCase();
+ };
+ const isDead=x=>{
+  if(!x) return true;
+  const byId=x.id!=null?dead[String(x.id)]:null;
+  const byTitle=titleKey(x)?dead[titleKey(x)]:null;
+  const t=byId||byTitle;
+  if(!t) return false;
+  if(t._deleted===false) return false;
+  return !!(t._deleted||t.at||t.updatedAt);
+ };
+ const live=mergeById(left,right).filter(x=>x && !isDead(x));
+ const best=Object.create(null);
+ const out=[];
+ for(const x of live){
+  const k=titleKey(x);
+  if(!k){ out.push(x); continue; }
+  const prev=best[k];
+  if(!prev || compare(x,prev)>=0) best[k]=x;
+ }
+ Object.keys(best).forEach(k=>out.push(best[k]));
+ return out;
 }
 export function mergeDays(left,right){
  const out={},keys=new Set([...Object.keys(left||{}),...Object.keys(right||{})]);
@@ -109,10 +131,26 @@ export function mergeHealthItems(left,right,tombstones={}){
    if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
   }
   merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
-  const tomb=(tombstones.healthItems||{})[id];
-  if(!tomb||compare(tomb,merged)<0)out.push(merged);
+  const dead=tombstones.healthItems||{};
+  const tombById=dead[id];
+  const tk=String(merged.title||merged.t||merged.name||'').trim().toLowerCase();
+  const tombByTitle=tk?dead[tk]:null;
+  const tomb=tombById||tombByTitle;
+  if(tomb && tomb._deleted!==false){
+    continue;
+  }
+  out.push(merged);
  }
- return out;
+ const best=Object.create(null);
+ const deduped=[];
+ for(const x of out){
+  const k=String(x.title||x.t||x.name||'').trim().toLowerCase();
+  if(!k){ deduped.push(x); continue; }
+  const prev=best[k];
+  if(!prev || compare(x,prev)>=0) best[k]=x;
+ }
+ Object.keys(best).forEach(k=>deduped.push(best[k]));
+ return deduped;
 }
 
 export function mergeFamily(current,incoming){
