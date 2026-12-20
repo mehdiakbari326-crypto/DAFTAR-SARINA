@@ -55,7 +55,6 @@
     h+='<input class="inp" id="healthTitleIn" placeholder="نام">';
     h+='<input class="inp" id="healthDaysIn" placeholder="روز" inputmode="numeric">';
     h+='<button class="btn" type="submit">+</button></form>';
-    // preset chips
     if(typeof PRESET_HEALTH!=='undefined'){
       h+='<div class="chips" style="margin-top:8px">';
       PRESET_HEALTH.forEach(function(p){
@@ -98,27 +97,58 @@
     return h;
   }
 
-  // Replace broken health section + inject behaviors in settings
   var _settingsView=typeof settingsView==='function'?settingsView:null;
   if(_settingsView){
     settingsView=function(){
       var html=_settingsView();
       try{
-        // Replace health management block if present
-        if(/سلامت|healthFormSet|healthTitleIn/.test(html)){
-          html=html.replace(/<section class="card">[\s\S]*?(?:سلامت|healthFormSet)[\s\S]*?<\/section>/, healthSettingsHTML());
-        }else{
-          html+=healthSettingsHTML();
-        }
-        // Replace or inject behaviors section
-        if(/رفتار|posBehForm/.test(html)){
-          html=html.replace(/<section class="card">[\s\S]*?(?:رفتار|posBehForm)[\s\S]*?<\/section>/, behaviorsSettingsHTML());
-        }else{
-          // insert before rewards if present
-          if(/پاداش|rewardFormSet/.test(html)){
-            html=html.replace(/(<section class="card">[\s\S]*?(?:پاداش|rewardFormSet)[\s\S]*?<\/section>)/, behaviorsSettingsHTML()+'$1');
+        // Only replace the health card (do NOT start from first section — that wiped tasks)
+        var healthRe=/<section class="card"><div class="card-h"><h2>[^<]*سلامت[^<]*<\/h2><\/div>[\s\S]*?<\/section>/;
+        if(healthRe.test(html) || /healthFormSet/.test(html)){
+          if(healthRe.test(html)){
+            html=html.replace(healthRe, healthSettingsHTML());
           }else{
-            html+=behaviorsSettingsHTML();
+            html=html.replace(/<section class="card">[\s\S]*?healthFormSet[\s\S]*?<\/section>/, healthSettingsHTML());
+          }
+        }else{
+          if(/taskFormSet|مدیریت تسک/.test(html)){
+            html=html.replace(/(<section class="card"><div class="card-h"><h2>[^<]*تسک[^<]*<\/h2><\/div>[\s\S]*?<\/section>)/, '$1'+healthSettingsHTML());
+          }else{
+            html+=healthSettingsHTML();
+          }
+        }
+
+        var behRe=/<section class="card"><div class="card-h"><h2>[^<]*رفتار[^<]*<\/h2><\/div>[\s\S]*?<\/section>/;
+        if(behRe.test(html)){
+          html=html.replace(behRe, behaviorsSettingsHTML());
+        }else if(/posBehForm/.test(html)){
+          html=html.replace(/<section class="card">[\s\S]*?posBehForm[\s\S]*?<\/section>/, behaviorsSettingsHTML());
+        }else if(/پاداش|rewardFormSet|مدیریت پاداش/.test(html)){
+          html=html.replace(/(<section class="card"><div class="card-h"><h2>[^<]*پاداش[^<]*<\/h2><\/div>[\s\S]*?<\/section>)/, behaviorsSettingsHTML()+'$1');
+        }else if(/سلامت|healthFormSet/.test(html)){
+          html=html.replace(/(<section class="card"><div class="card-h"><h2>[^<]*سلامت[^<]*<\/h2><\/div>[\s\S]*?<\/section>)/, '$1'+behaviorsSettingsHTML());
+        }else{
+          html+=behaviorsSettingsHTML();
+        }
+
+        // Safety: if tasks card vanished, reinject from live S.tasks
+        if(!/taskFormSet|مدیریت تسک/.test(html) && typeof S!=='undefined'){
+          var tasksHtml='<section class="card"><div class="card-h"><h2>✅ مدیریت تسک‌ها</h2></div>';
+          var list=(S.tasks||[]);
+          if(list.length){
+            tasksHtml+='<ul>'+list.map(function(t){
+              return '<li class="task" style="padding:10px"><div class="task-t"><span>'+esc(t.title)+'</span><button type="button" class="del" data-act="del-task-perm" data-id="'+esc(t.id)+'">حذف</button></div></li>';
+            }).join('')+'</ul>';
+          }else{
+            tasksHtml+='<p class="muted">تسکی نیست.</p>';
+          }
+          tasksHtml+='<form class="add" id="taskFormSet" style="margin-top:10px"><input id="taskInSet" class="inp" placeholder="تسک جدید..."><button class="btn" type="submit">افزودن</button></form></section>';
+          if(/سلامت|healthFormSet/.test(html)){
+            html=html.replace(/(<section class="card"><div class="card-h"><h2>[^<]*سلامت)/, tasksHtml+'$1');
+          }else if(/theme-grid/.test(html)){
+            html=html.replace(/(<\/div><\/section>)/, '$1'+tasksHtml);
+          }else{
+            html=tasksHtml+html;
           }
         }
       }catch(err){}
@@ -188,7 +218,6 @@
     }
 
     if(a==='del-pos-beh' || a==='del-neg-beh'){
-      // permanent delete: early delete-gate + item-purge (__hardDeleteHandle)
       if (typeof window.__hardDeleteHandle === 'function') {
         e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
         window.__hardDeleteHandle(t);
