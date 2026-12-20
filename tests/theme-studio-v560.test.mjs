@@ -13,7 +13,8 @@ const EIGHT = ['princess', 'galaxy', 'rainbow', 'garden', 'ocean', 'strawberry',
 
 test('theme-studio-v560 defines all eight professional theme ids', () => {
   for (const id of EIGHT) {
-    assert.match(src, new RegExp("id: '" + id + "'"));
+    // allow id:'x' or id: 'x'
+    assert.match(src, new RegExp("id:\\s*'" + id + "'"));
   }
 });
 
