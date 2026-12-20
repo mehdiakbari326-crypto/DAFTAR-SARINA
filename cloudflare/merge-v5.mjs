@@ -78,11 +78,34 @@ export function mergeTombstones(left,right){
 export function mergeArray(left,right,tombstones={},collection='items'){
  const arr=mergeById(left,right);
  const dead=(tombstones||{})[collection]||{};
- return arr.filter(x=>{
-  if(!x||x.id==null)return true;
-  const tomb=dead[String(x.id)];
-  return !tomb||compare(tomb,x)<0;
- });
+ const titleKey=x=>{
+  if(x==null) return '';
+  if(typeof x==='string') return x.trim().toLowerCase();
+  const t=x.title||x.t||x.name||x.label||'';
+  return String(t).trim().toLowerCase();
+ };
+ const isDead=x=>{
+  if(!x) return true;
+  const byId=x.id!=null?dead[String(x.id)]:null;
+  const byTitle=titleKey(x)?dead[titleKey(x)]:null;
+  const tomb=byId||byTitle;
+  if(!tomb) return false;
+  if(tomb._deleted===false) return false;
+  // permanent title/id tombstone always wins
+  return !!(tomb._deleted || tomb.at || tomb.updatedAt);
+ };
+ // drop dead, then dedupe by title keeping newest
+ const live=arr.filter(x=>x && !isDead(x));
+ const best=Object.create(null);
+ const out=[];
+ for(const x of live){
+  const k=titleKey(x);
+  if(!k){ out.push(x); continue; }
+  const prev=best[k];
+  if(!prev || compare(x,prev)>=0) best[k]=x;
+ }
+ Object.keys(best).forEach(k=>out.push(best[k]));
+ return out;
 }
 export function mergeHealthItems(left,right,tombstones={}){
  left=Array.isArray(left)?left:[];
@@ -113,10 +136,28 @@ export function mergeHealthItems(left,right,tombstones={}){
    if(dateSource.lastDateAt!=null)merged.lastDateAt=Number(dateSource.lastDateAt)||0;
   }
   merged.updatedAt=Math.max(Number(a&&a.updatedAt)||0,Number(b&&b.updatedAt)||0,ta,tb);
-  const tomb=(tombstones.healthItems||{})[id];
-  if(!tomb||compare(tomb,merged)<0)out.push(merged);
+  const dead=tombstones.healthItems||{};
+  const tombById=dead[id];
+  const tk=String(merged.title||merged.t||merged.name||'').trim().toLowerCase();
+  const tombByTitle=tk?dead[tk]:null;
+  const tomb=tombById||tombByTitle;
+  if(tomb && tomb._deleted!==false && !(compare(merged,tomb)>0 && tomb._deleted===false)){
+    // permanently deleted by id or title
+    continue;
+  }
+  out.push(merged);
  }
- return out;
+ // final title dedupe for health
+ const best=Object.create(null);
+ const deduped=[];
+ for(const x of out){
+  const k=String(x.title||x.t||x.name||'').trim().toLowerCase();
+  if(!k){ deduped.push(x); continue; }
+  const prev=best[k];
+  if(!prev || compare(x,prev)>=0) best[k]=x;
+ }
+ Object.keys(best).forEach(k=>deduped.push(best[k]));
+ return deduped;
 }
 export function mergeDays(left,right){
  const out=Object.create(null);
