@@ -212,7 +212,7 @@ jobs:
       - name: Build APK
         working-directory: android
         env:
-          GRADLE_OPTS: -Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle. roundjvmargs=-Xmx2g
+          GRADLE_OPTS: -Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g
         run: |
           set -e
           chmod +x gradlew
