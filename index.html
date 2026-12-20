@@ -36,16 +36,29 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <body>
 <div id="app" dir="rtl"></div>
 <script>
-/* mark-gate early: capture marks before app2, defer to window.__markFixHandle */
+/* early-gates: mark + permanent delete before app2 (single confirm, no double handlers) */
 (function(){
   document.addEventListener('click', function(e){
-    var t=e.target && e.target.closest && e.target.closest('[data-act="mark"],[data-act="mark-beh"]');
+    var t=e.target && e.target.closest && e.target.closest('[data-act]');
     if(!t) return;
-    if(typeof window.__markFixHandle==='function'){
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      window.__markFixHandle(t);
+    var a=t.getAttribute('data-act');
+    if(!a) return;
+    if(a==='mark' || a==='mark-beh'){
+      if(typeof window.__markFixHandle==='function'){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        window.__markFixHandle(t);
+      }
+      return;
+    }
+    if(a==='del-health'||a==='del-reward'||a==='del-task-perm'||a==='del-pos-beh'||a==='del-neg-beh'){
+      if(typeof window.__hardDeleteHandle==='function'){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        window.__hardDeleteHandle(t);
+      }
     }
   }, true);
 })();
