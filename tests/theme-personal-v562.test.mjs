@@ -19,7 +19,8 @@ test('theme-personal supports named slots save load delete', () => {
   assert.match(src, /p562-save/);
   assert.match(src, /p562-load/);
   assert.match(src, /p562-del/);
-  assert.match(src, /themePersonalSlots/);
+  // slots are device-local (legacy S.themePersonalSlots is deleted, not written)
+  assert.match(src, /sarina-device-personal-slots/);
   assert.match(src, /MAX_SLOTS\s*=\s*4/);
 });
 
@@ -32,7 +33,7 @@ test('theme-personal supports reset to defaults', () => {
 test('theme-personal supports global fx intensity', () => {
   assert.match(src, /p562-fx/);
   assert.match(src, /data-fx/);
-  assert.match(src, /sarina-theme-fx/);
+  assert.match(src, /sarina-device-fx/);
   assert.match(src, /id:\s*'off'/);
   assert.match(src, /id:\s*'high'/);
 });
