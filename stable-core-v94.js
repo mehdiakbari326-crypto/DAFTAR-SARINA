@@ -1,33 +1,54 @@
 /* stable-core-v94
  * v5.32: cloud softRefresh uses smartRefresh (no full page rebuild)
- * v5.17.4: applyRemote merges tombstones and filters deleted catalog items
+ * v5.17.4: applyRemote merges tombstones; never revive deleted catalog items
  */
 (function(){
-  if (window.__stableCore94) return;
-  window.__stableCore94 = true;
+  if(window.__stableCore94) return;
+  window.__stableCore94=true;
 
+  var PULL_MS=12000;
   var busy=false;
   var userUntil=0;
-  var pullTimer=null;
+  var lastSig='';
 
   function markUser(){ userUntil=Date.now()+1500; }
-
   function isTyping(){
     try{
       var a=document.activeElement;
       if(!a) return false;
       var tag=(a.tagName||'').toLowerCase();
-      return tag==='input'||tag==='textarea'||a.isContentEditable;
+      return tag==='input'||tag==='textarea'||!!a.isContentEditable;
     }catch(e){ return false; }
+  }
+
+  function cloudUrl(){
+    try{
+      if(window.__cloudUrl) return window.__cloudUrl;
+      if(window.CLOUD_URL) return window.CLOUD_URL;
+      if(window.cloudConfig && window.cloudConfig.url) return window.cloudConfig.url;
+    }catch(e){}
+    return '';
+  }
+
+  function sigOf(remote){
+    try{
+      return JSON.stringify({
+        t:(remote.tasks||[]).length,
+        r:(remote.rewards||[]).length,
+        h:(remote.healthItems||[]).length,
+        p:(remote.posBehaviors||[]).length,
+        n:(remote.negBehaviors||[]).length,
+        u:remote.updatedAt||remote._updatedAt||0,
+        g:remote.goal,
+        m:remote.tomanPerStar
+      });
+    }catch(e){ return String(Date.now()); }
   }
 
   function softRefresh(){
     if(Date.now()<userUntil) return;
     if(isTyping()) return;
     try{
-      // Root-cause fix: cloud data change must NOT rebuild whole page.
-      // Prefer targeted widget refresh (tasks/scores/money). Full render only
-      // if smartRefresh is unavailable or explicitly fails open on empty UI.
       if(typeof window.smartRefresh==='function'){
         var handled=window.smartRefresh({source:'cloud'});
         if(handled) return;
@@ -42,7 +63,6 @@
     if(window.__tabletApplyCloud) return window.__tabletApplyCloud(remote);
     if(typeof S==='undefined'||!remote) return false;
 
-    // Merge tombstones: never drop a local delete that is newer/absent on remote
     function mergeTombs(localT, remoteT){
       var out = {};
       localT = localT || {}; remoteT = remoteT || {};
@@ -66,13 +86,11 @@
       });
       return out;
     }
-
     function titleKey(x){
       if (x == null) return '';
       if (typeof x === 'string') return String(x).trim().toLowerCase();
       return String(x.title || x.t || x.name || x.label || x.text || '').trim().toLowerCase();
     }
-
     function isDead(tombs, col, item){
       var dead = (tombs && tombs[col]) || {};
       var key = titleKey(item);
@@ -82,7 +100,6 @@
       if (t._deleted === false) return false;
       return !!(t._deleted || t.at || t.updatedAt);
     }
-
     function filterArr(arr, tombs, col){
       return (Array.isArray(arr) ? arr : []).filter(function(x){ return x != null && !isDead(tombs, col, x); });
     }
@@ -109,41 +126,68 @@
   function pull(force){
     if(busy && !force) return Promise.resolve({ok:false,reason:'busy'});
     if(typeof S==='undefined') return Promise.resolve({ok:false,reason:'no-S'});
+    var url=cloudUrl();
+    if(!url) return Promise.resolve({ok:false,reason:'no-url'});
     busy=true;
+    var headers={};
     try{
-      if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.pull==='function'){
-        return window.__sarinaCoreSync.pull(force).then(function(res){
-          busy=false;
-          return res;
-        }).catch(function(err){
-          busy=false;
-          return {ok:false,error:err};
-        });
+      if(window.__cloudHeaders) headers=window.__cloudHeaders;
+      else if(window.cloudConfig && window.cloudConfig.headers) headers=window.cloudConfig.headers;
+    }catch(e){}
+    return fetch(url,{method:'GET',headers:headers,cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('http '+r.status);
+      return r.json();
+    }).then(function(remote){
+      busy=false;
+      if(!remote||typeof remote!=='object') return {ok:false};
+      var s=sigOf(remote);
+      var changed=(s!==lastSig);
+      if(changed){
+        lastSig=s;
+        applyRemote(remote);
+        softRefresh();
       }
-    }catch(e){ busy=false; }
-    busy=false;
-    return Promise.resolve({ok:false,reason:'no-sync'});
+      try{
+        document.querySelectorAll('.sync-dot,#syncDot').forEach(function(d){
+          d.classList.add('on'); d.classList.remove('off');
+          try{ d.style.background='#3ddc97'; }catch(e){}
+        });
+      }catch(e){}
+      return {ok:true, changed:changed};
+    }).catch(function(){
+      busy=false;
+      return {ok:false};
+    });
   }
 
-  // expose
-  window.__stableCore94api = {
-    applyRemote: applyRemote,
-    softRefresh: softRefresh,
-    pull: pull,
-    markUser: markUser
-  };
+  function killForeign(){
+    ['__sarinaCorePullTimer','__sarinaUnifiedPullTimer','__sarinaFixPullTimer'].forEach(function(k){
+      try{ if(window[k]){ clearInterval(window[k]); window[k]=null; } }catch(e){}
+    });
+    try{ if(window.__sarinaEngine && window.__sarinaEngine.stop) window.__sarinaEngine.stop(); }catch(e){}
+  }
 
-  // periodic soft pull hooks if present
+  killForeign();
+  setInterval(killForeign, 20000);
+  setInterval(function(){ pull(false); }, PULL_MS);
+
   try{
-    if(window.__sarinaCoreSync){
-      var prev = window.__sarinaCoreSync.onRemote;
-      window.__sarinaCoreSync.onRemote = function(remote){
-        try{ applyRemote(remote); }catch(e){}
-        try{ softRefresh(); }catch(e){}
-        if(typeof prev==='function') try{ prev(remote); }catch(e){}
-      };
-    }
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState==='visible') setTimeout(function(){ pull(true); }, 400);
+    });
+    window.addEventListener('online', function(){ setTimeout(function(){ pull(true); }, 500); });
   }catch(e){}
 
-  console.log('stable-core-v94 ready (tombstone-aware applyRemote)');
+  setTimeout(function(){ pull(true); }, 800);
+  setTimeout(function(){ pull(true); }, 3000);
+
+  window.__stablePull = pull;
+  window.__stableCore94api = { applyRemote: applyRemote, softRefresh: softRefresh, pull: pull, markUser: markUser };
+  window.__sarinaEngine = {
+    pull: function(){ return pull(true); },
+    stop: function(){},
+    start: function(){}
+  };
+
+  console.log('stable-core-v94: tombstone-aware applyRemote @'+PULL_MS+'ms');
 })();
