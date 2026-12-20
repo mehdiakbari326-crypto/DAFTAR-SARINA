@@ -44,12 +44,16 @@ test('no permanent setInterval in studio/unify/personal', () => {
   assert.match(personal, /__themePanelBus563api/);
 });
 
-test('reset restores default themeId princess and single shared save', () => {
+test('reset restores default themeId princess via deviceAppearance only', () => {
   assert.match(personal, /DEFAULT_THEME\s*=\s*'princess'/);
   assert.match(personal, /resetDefaults/);
-  assert.match(personal, /apply\(DEFAULT_THEME/);
-  // should call writePrefs with save:true once pattern exists
-  assert.match(personal, /writePrefs\(api2\.readPrefs\(\),\s*\{\s*save:\s*true\s*\}/);
+  // reset must go through deviceAppearance — never family saveProfile / writePrefs save
+  assert.match(personal, /__themeDevice564api/);
+  assert.match(personal, /applyVisualOnly/);
+  // ignore comments; only fail on real call sites
+  const code = personal.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /writePrefs\s*\([^)]*save\s*:\s*true/);
+  assert.doesNotMatch(code, /\bsaveProfile\s*\(/);
 });
 
 test('index loads panel-bus after manager and before studio consumers', () => {
