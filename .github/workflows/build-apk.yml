@@ -212,7 +212,7 @@ jobs:
       - name: Build APK
         working-directory: android
         env:
-          GRADLE_OPTS: -Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g
+          GRADLE_OPTS: -Xmx2g -Dorg.gradle.daemon=false -Dorg.gradle. roundjvmargs=-Xmx2g
         run: |
           set -e
           chmod +x gradlew
@@ -237,7 +237,7 @@ jobs:
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
-        with ind:
+        with:
           name: daftar-sarina-v${{ steps.ver.outputs.name }}
           path: dist/daftar-sarina-v${{ steps.ver.outputs.name }}.apk
           retention-days: 30
