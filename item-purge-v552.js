@@ -1,52 +1,48 @@
-/* item-purge-v552.3 / 5.17.1: permanent delete + tombstone for tasks/health/rewards/behaviors; single confirm */
+/* item-purge-v552.4 / 5.17.3 — force local delete that actually sticks */
 (function(){
-  if (window.__itemPurge552v3) return;
-  window.__itemPurge552v3 = true;
+  if (window.__itemPurge552v4) return;
+  window.__itemPurge552v4 = true;
   window.__itemPurge552 = true;
+
+  function W(){ return (typeof window.S !== 'undefined') ? window.S : (typeof S !== 'undefined' ? S : null); }
 
   function titleKey(x){
     if (x == null) return '';
-    if (typeof x === 'string') return x.trim().toLowerCase();
+    if (typeof x === 'string') return String(x).trim().toLowerCase();
     var t = x.title || x.t || x.name || x.label || x.text || '';
     return String(t).trim().toLowerCase();
   }
 
   function ensureCol(col){
-    if (typeof S === 'undefined') return {};
-    S._v5Tombstones = S._v5Tombstones || {};
-    S._v5Tombstones[col] = S._v5Tombstones[col] || {};
-    return S._v5Tombstones[col];
+    var s = W(); if (!s) return {};
+    s._v5Tombstones = s._v5Tombstones || {};
+    s._v5Tombstones[col] = s._v5Tombstones[col] || {};
+    return s._v5Tombstones[col];
   }
 
   function markDead(col, item){
     var key = titleKey(item);
-    if (!key) return;
     var dead = ensureCol(col);
     var stamp = Date.now();
-    var entry = {
-      _deleted: true,
-      at: stamp,
-      updatedAt: stamp,
-      eventId: 'purge-'+col+'-'+stamp.toString(36),
-      title: key,
-      id: item && typeof item === 'object' && item.id != null ? String(item.id) : ''
-    };
-    dead[key] = entry;
-    if (item && typeof item === 'object' && item.id != null) dead[String(item.id)] = entry;
+    var id = (item && typeof item === 'object' && item.id != null) ? String(item.id) : '';
+    var entry = { _deleted: true, at: stamp, updatedAt: stamp, eventId: 'purge-'+col+'-'+stamp.toString(36), title: key, id: id };
+    if (key) dead[key] = entry;
+    if (id) dead[id] = entry;
     try{
-      var arr = listOf(col);
-      arr.forEach(function(x){
-        if (!x) return;
-        if (titleKey(x) === key && typeof x === 'object' && x.id != null) dead[String(x.id)] = entry;
+      listOf(col).forEach(function(x){
+        if (!x || typeof x !== 'object' || x.id == null) return;
+        if (key && titleKey(x) === key) dead[String(x.id)] = entry;
       });
     }catch(e){}
   }
 
   function isDead(col, item){
     try{
-      var dead = ((S && S._v5Tombstones) || {})[col] || {};
+      var s = W(); if (!s) return false;
+      var dead = (s._v5Tombstones || {})[col] || {};
       var key = titleKey(item);
-      var t = (key && dead[key]) || (item && typeof item === 'object' && item.id != null && dead[String(item.id)]);
+      var id = (item && typeof item === 'object' && item.id != null) ? String(item.id) : '';
+      var t = (key && dead[key]) || (id && dead[id]);
       if (!t) return false;
       if (t._deleted === false) return false;
       return !!(t._deleted || t.at || t.updatedAt);
@@ -54,58 +50,42 @@
   }
 
   function listOf(col){
-    if (typeof S === 'undefined') return [];
-    if (col === 'tasks') return Array.isArray(S.tasks) ? S.tasks : [];
-    if (col === 'rewards') return Array.isArray(S.rewards) ? S.rewards : [];
-    if (col === 'healthItems') return Array.isArray(S.healthItems) ? S.healthItems : [];
-    if (col === 'posBehaviors') return Array.isArray(S.posBehaviors) ? S.posBehaviors : [];
-    if (col === 'negBehaviors') return Array.isArray(S.negBehaviors) ? S.negBehaviors : [];
+    var s = W(); if (!s) return [];
+    if (col === 'tasks') return Array.isArray(s.tasks) ? s.tasks : [];
+    if (col === 'rewards') return Array.isArray(s.rewards) ? s.rewards : [];
+    if (col === 'healthItems') return Array.isArray(s.healthItems) ? s.healthItems : [];
+    if (col === 'posBehaviors') return Array.isArray(s.posBehaviors) ? s.posBehaviors : [];
+    if (col === 'negBehaviors') return Array.isArray(s.negBehaviors) ? s.negBehaviors : [];
     return [];
   }
 
   function setList(col, arr){
-    if (col === 'tasks') S.tasks = arr;
-    else if (col === 'rewards') S.rewards = arr;
-    else if (col === 'healthItems') S.healthItems = arr;
-    else if (col === 'posBehaviors') S.posBehaviors = arr;
-    else if (col === 'negBehaviors') S.negBehaviors = arr;
+    var s = W(); if (!s) return;
+    if (col === 'tasks') s.tasks = arr;
+    else if (col === 'rewards') s.rewards = arr;
+    else if (col === 'healthItems') s.healthItems = arr;
+    else if (col === 'posBehaviors') s.posBehaviors = arr;
+    else if (col === 'negBehaviors') s.negBehaviors = arr;
   }
 
-  function rank(x){
-    if (typeof x !== 'object' || !x) return 0;
-    return Math.max(Number(x.updatedAt)||0, Number(x.lastDateAt)||0, Number(x.at)||0);
-  }
-
-  function dedupeList(list, col){
-    var arr = Array.isArray(list) ? list.slice() : [];
-    var best = Object.create(null);
-    var noTitle = [];
-    arr.forEach(function(x){
-      if (x == null) return;
-      if (isDead(col, x)) return;
-      var k = titleKey(x);
-      if (!k) { noTitle.push(x); return; }
-      var prev = best[k];
-      if (!prev) { best[k] = x; return; }
-      if (rank(x) >= rank(prev)) best[k] = x;
-    });
-    var out = [];
-    Object.keys(best).forEach(function(k){ out.push(best[k]); });
-    noTitle.forEach(function(x){ out.push(x); });
-    return out;
-  }
-
-  function purgeDead(list, col){
-    return (Array.isArray(list) ? list : []).filter(function(x){
-      return x != null && !isDead(col, x);
-    });
-  }
-
-  function persist(){
+  function persistHard(){
+    var s = W(); if (!s) return;
+    try{ s.updatedAt = Date.now(); }catch(e){}
+    window.__purgeIgnoreRemoteUntil = Date.now() + 5000;
     try{
-      if (typeof S !== 'undefined') S.updatedAt = Date.now();
+      if (typeof lsSave === 'function') lsSave();
+      else if (window.lsSave) window.lsSave();
+    }catch(e){}
+    try{
       if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
+      else if (window.saveProfile) window.saveProfile();
+    }catch(e){}
+    try{
+      var keys = [window.LS, 'daftar-sarina-v9', 'daftar-sarina', 'family'].filter(Boolean);
+      var raw = JSON.stringify(s);
+      keys.forEach(function(k){
+        try{ localStorage.setItem(k, raw); }catch(err){}
+      });
     }catch(e){}
     try{
       if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
@@ -114,75 +94,106 @@
   }
 
   function hardDeleteById(col, id){
-    if (typeof S === 'undefined') return;
-    var list = listOf(col);
-    var item = list.find(function(x){ return x && typeof x === 'object' && String(x.id) === String(id); });
+    var s = W(); if (!s) return false;
+    id = id == null ? '' : String(id);
+    if (!id) return false;
+    var list = listOf(col).slice();
+    var item = null;
+    for (var i=0;i<list.length;i++){
+      if (list[i] && typeof list[i] === 'object' && String(list[i].id) === id){ item = list[i]; break; }
+    }
     if (item) markDead(col, item);
-    else markDead(col, { id: id, title: '' });
+    else {
+      var dead = ensureCol(col);
+      var stamp = Date.now();
+      dead[id] = { _deleted: true, at: stamp, updatedAt: stamp, eventId: 'purge-id-'+stamp.toString(36), id: id, title: '' };
+    }
     var key = item ? titleKey(item) : '';
-    setList(col, list.filter(function(x){
-      if (x == null) return false;
-      if (typeof x === 'object' && String(x.id) === String(id)) return false;
+    var next = list.filter(function(x){
+      if (!x) return false;
+      if (typeof x === 'object' && String(x.id) === id) return false;
       if (key && titleKey(x) === key) return false;
-      return !isDead(col, x);
-    }));
-    if (col === 'tasks') {
+      if (isDead(col, x)) return false;
+      return true;
+    });
+    setList(col, next);
+    if (col === 'tasks' && s.days){
       try{
-        var days = S.days || {};
-        Object.keys(days).forEach(function(d){
-          var day = days[d];
-          if (!day || !Array.isArray(day.tasks)) return;
-          day.tasks = day.tasks.filter(function(t){
-            if (!t) return false;
-            if (String(t.id) === String(id)) return false;
-            return !isDead('tasks', t);
-          });
+        Object.keys(s.days).forEach(function(dk){
+          var day = s.days[dk];
+          if (!day) return;
+          if (day.tasks && typeof day.tasks === 'object' && !Array.isArray(day.tasks)){
+            if (day.tasks[id]) delete day.tasks[id];
+            if (key){
+              Object.keys(day.tasks).forEach(function(tid){
+                var tt = day.tasks[tid];
+                if (tt && titleKey(tt) === key) delete day.tasks[tid];
+              });
+            }
+          }
         });
       }catch(e){}
     }
-    persist();
+    persistHard();
+    return true;
   }
 
   function hardDeleteBehavior(col, indexOrText){
-    if (typeof S === 'undefined') return;
+    var s = W(); if (!s) return false;
     var list = listOf(col).slice();
     var text = '';
-    if (typeof indexOrText === 'number' || (/^\d+$/.test(String(indexOrText)))) {
-      var i = +indexOrText;
-      if (i >= 0 && i < list.length) text = titleKey(list[i]);
-    } else {
-      text = titleKey(indexOrText);
-    }
-    if (!text) {
-      var j = +indexOrText;
-      if (j >= 0 && j < list.length) {
-        text = titleKey(list[j]);
-      }
-    }
-    if (!text) return;
+    var idx = parseInt(indexOrText, 10);
+    if (!isNaN(idx) && idx >= 0 && idx < list.length) text = titleKey(list[idx]);
+    else text = titleKey(indexOrText);
+    if (!text) return false;
     markDead(col, text);
-    setList(col, list.filter(function(x){ return titleKey(x) !== text && !isDead(col, x); }));
-    persist();
+    setList(col, list.filter(function(x){ return titleKey(x) !== text; }));
+    persistHard();
+    return true;
   }
 
   function sanitizeAll(){
-    if (typeof S === 'undefined') return;
+    var s = W(); if (!s) return;
     try{
-      if (Array.isArray(S.healthItems)) S.healthItems = dedupeList(purgeDead(S.healthItems, 'healthItems'), 'healthItems');
-      if (Array.isArray(S.rewards)) S.rewards = dedupeList(purgeDead(S.rewards, 'rewards'), 'rewards');
-      if (Array.isArray(S.tasks)) S.tasks = dedupeList(purgeDead(S.tasks, 'tasks'), 'tasks');
-      if (Array.isArray(S.posBehaviors)) S.posBehaviors = purgeDead(S.posBehaviors, 'posBehaviors');
-      if (Array.isArray(S.negBehaviors)) S.negBehaviors = purgeDead(S.negBehaviors, 'negBehaviors');
+      ['tasks','rewards','healthItems','posBehaviors','negBehaviors'].forEach(function(col){
+        var cur = listOf(col);
+        if (!Array.isArray(cur)) return;
+        var next = cur.filter(function(x){ return x != null && !isDead(col, x); });
+        if (col === 'tasks' || col === 'rewards' || col === 'healthItems'){
+          var best = Object.create(null);
+          var out = [];
+          next.forEach(function(x){
+            var k = titleKey(x);
+            if (!k){ out.push(x); return; }
+            var prev = best[k];
+            if (!prev){ best[k] = x; return; }
+            var ra = Math.max(Number(x.updatedAt)||0, Number(x.lastDateAt)||0);
+            var rb = Math.max(Number(prev.updatedAt)||0, Number(prev.lastDateAt)||0);
+            if (ra >= rb) best[k] = x;
+          });
+          out = out.concat(Object.keys(best).map(function(k){ return best[k]; }));
+          next = out;
+        }
+        setList(col, next);
+      });
     }catch(e){}
   }
 
   function labelFor(act){
-    if (act === 'del-task-perm') return '\u062a\u0633\u06a9';
-    if (act === 'del-reward') return '\u067e\u0627\u062f\u0627\u0634';
-    if (act === 'del-health') return '\u0633\u0644\u0627\u0645\u062a';
-    if (act === 'del-pos-beh') return '\u0631\u0641\u062a\u0627\u0631 \u0645\u062b\u0628\u062a';
-    if (act === 'del-neg-beh') return '\u0631\u0641\u062a\u0627\u0631 \u0645\u0646\u0641\u06cc';
-    return '\u0645\u0648\u0631\u062f';
+    if (act === 'del-task-perm') return 'تسک';
+    if (act === 'del-reward') return 'پاداش';
+    if (act === 'del-health') return 'سلامت';
+    if (act === 'del-pos-beh') return 'رفتار مثبت';
+    if (act === 'del-neg-beh') return 'رفتار منفی';
+    return 'مورد';
+  }
+
+  function forceRender(){
+    try{ sanitizeAll(); }catch(e){}
+    try{
+      if (typeof render === 'function') render();
+      else if (window.render) window.render();
+    }catch(e){}
   }
 
   window.__hardDeleteHandle = function(el){
@@ -190,38 +201,56 @@
     var a = el.getAttribute('data-act');
     if (!a) return;
 
-    if (a === 'chip-health') {
-      var title = el.getAttribute('data-t') || '';
-      if (title && isDead('healthItems', { title: title })) {
-        try{ if (typeof showToast === 'function') showToast('\u0627\u06cc\u0646 \u0645\u0648\u0631\u062f \u0642\u0628\u0644\u0627\u064b \u062d\u0630\u0641 \u0634\u062f\u0647'); }catch(err){}
-      }
+    var ok = false;
+    if (a === 'del-health' || a === 'del-reward' || a === 'del-task-perm'){
+      if (!confirm('حذف کامل «'+labelFor(a)+'»؟')) return;
+      var id = el.getAttribute('data-id') || (el.dataset && el.dataset.id) || '';
+      var col = a === 'del-task-perm' ? 'tasks' : (a === 'del-reward' ? 'rewards' : 'healthItems');
+      ok = hardDeleteById(col, id);
+    } else if (a === 'del-pos-beh' || a === 'del-neg-beh'){
+      if (!confirm('حذف کامل «'+labelFor(a)+'»؟')) return;
+      var col2 = a === 'del-pos-beh' ? 'posBehaviors' : 'negBehaviors';
+      var ix = el.getAttribute('data-i') || (el.dataset && el.dataset.i);
+      ok = hardDeleteBehavior(col2, ix);
+    } else {
       return;
     }
 
-    if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+labelFor(a)+'\xbb\u061f')) return;
-
-    if (a === 'del-health') hardDeleteById('healthItems', el.getAttribute('data-id'));
-    else if (a === 'del-reward') hardDeleteById('rewards', el.getAttribute('data-id'));
-    else if (a === 'del-task-perm') hardDeleteById('tasks', el.getAttribute('data-id'));
-    else if (a === 'del-pos-beh') hardDeleteBehavior('posBehaviors', el.getAttribute('data-i'));
-    else if (a === 'del-neg-beh') hardDeleteBehavior('negBehaviors', el.getAttribute('data-i'));
-    else return;
-
-    try{ if (typeof render === 'function') render(); }catch(err){}
-    try{ if (typeof showToast === 'function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
+    forceRender();
+    try{
+      if (typeof showToast === 'function') showToast(ok ? 'حذف شد ✓' : 'حذف انجام نشد');
+    }catch(e){}
   };
+
+  function wrapRender(){
+    try{
+      if (typeof window.render !== 'function' || window.render.__purge552) return false;
+      var orig = window.render;
+      window.render = function(){
+        try{ sanitizeAll(); }catch(e){}
+        return orig.apply(this, arguments);
+      };
+      window.render.__purge552 = true;
+      return true;
+    }catch(e){ return false; }
+  }
 
   function wrapRemote(){
     try{
       var api = window.__stableCore94api;
-      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v3) return false;
+      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v4) return false;
       var orig = api.applyRemote;
       api.applyRemote = function(remote){
-        var ok = orig.apply(this, arguments);
+        if (window.__purgeIgnoreRemoteUntil && Date.now() < window.__purgeIgnoreRemoteUntil){
+          var ok = orig.apply(this, arguments);
+          try{ sanitizeAll(); persistHard(); }catch(e){}
+          return ok;
+        }
+        var ok2 = orig.apply(this, arguments);
         try{ sanitizeAll(); }catch(e){}
-        return ok;
+        return ok2;
       };
-      api.applyRemote.__purge552v3 = true;
+      api.applyRemote.__purge552v4 = true;
       return true;
     }catch(e){ return false; }
   }
@@ -230,12 +259,11 @@
     try{
       [['getHealthItems','healthItems'],['getTasks','tasks'],['getPosBehaviors','posBehaviors'],['getNegBehaviors','negBehaviors']].forEach(function(pair){
         var name = pair[0], col = pair[1];
-        if (typeof window[name] === 'function' && !window[name].__purge552) {
+        if (typeof window[name] === 'function' && !window[name].__purge552){
           var orig = window[name];
           window[name] = function(){
             var list = orig.apply(this, arguments);
-            if (col === 'posBehaviors' || col === 'negBehaviors') return purgeDead(list, col);
-            return dedupeList(purgeDead(list, col), col);
+            return (Array.isArray(list)?list:[]).filter(function(x){ return x != null && !isDead(col, x); });
           };
           window[name].__purge552 = true;
         }
@@ -243,14 +271,28 @@
     }catch(e){}
   }
 
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest('[data-act]');
+    if (!t) return;
+    var a = t.getAttribute('data-act');
+    if (!a) return;
+    if (a==='del-health'||a==='del-reward'||a==='del-task-perm'||a==='del-pos-beh'||a==='del-neg-beh'){
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      window.__hardDeleteHandle(t);
+    }
+  }, true);
+
   var n = 0;
   (function boot(){
     sanitizeAll();
+    wrapRender();
     wrapRemote();
     wrapGetters();
-    if (++n < 40) setTimeout(boot, 250);
+    if (++n < 50) setTimeout(boot, 200);
   })();
-  setInterval(function(){ sanitizeAll(); wrapRemote(); wrapGetters(); }, 12000);
+  setInterval(function(){ sanitizeAll(); wrapRender(); wrapRemote(); wrapGetters(); }, 8000);
 
   window.__itemPurge552api = {
     hardDeleteById: hardDeleteById,
@@ -258,8 +300,7 @@
     sanitizeAll: sanitizeAll,
     isDead: isDead,
     markDead: markDead,
-    dedupeList: dedupeList,
     titleKey: titleKey
   };
-  console.log('item-purge-v552.3 active (tasks/health/rewards/behaviors + single confirm)');
+  console.log('item-purge-v552.4 active — force delete');
 })();
