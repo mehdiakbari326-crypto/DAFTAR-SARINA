@@ -42,8 +42,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2445
-          NAME="5.17.2"
+          CODE=2446
+          NAME="5.17.3"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -110,7 +110,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.17.2';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.17.3';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
