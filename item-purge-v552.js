@@ -1,245 +1,135 @@
-/* item-purge-v552.2: permanent title delete + strict dedupe health/rewards/tasks (no revive) */
+/* item-purge-v552.5 / lab — sanitize only; delete owned by early-delete */
 (function(){
-  if (window.__itemPurge552v2) return;
-  window.__itemPurge552v2 = true;
+  if (window.__itemPurge552v5) return;
+  window.__itemPurge552v5 = true;
   window.__itemPurge552 = true;
+
+  function W(){ return (typeof window.S !== 'undefined') ? window.S : (typeof S !== 'undefined' ? S : null); }
 
   function titleKey(x){
     if (x == null) return '';
-    if (typeof x === 'string') return x.trim().toLowerCase();
-    var t = x.title || x.t || x.name || x.label || '';
+    if (typeof x === 'string') return String(x).trim().toLowerCase();
+    var t = x.title || x.t || x.name || x.label || x.text || '';
     return String(t).trim().toLowerCase();
-  }
-
-  function ensureCol(col){
-    if (typeof S === 'undefined') return {};
-    S._v5Tombstones = S._v5Tombstones || {};
-    S._v5Tombstones[col] = S._v5Tombstones[col] || {};
-    return S._v5Tombstones[col];
-  }
-
-  function markDead(col, item){
-    var key = titleKey(item);
-    if (!key) return;
-    var dead = ensureCol(col);
-    var stamp = Date.now();
-    var entry = {
-      _deleted: true,
-      at: stamp,
-      updatedAt: stamp,
-      eventId: 'purge-'+col+'-'+stamp.toString(36),
-      title: key,
-      id: item && item.id != null ? String(item.id) : ''
-    };
-    dead[key] = entry;
-    if (item && item.id != null) dead[String(item.id)] = entry;
-    try{
-      var arr = col === 'tasks' ? (S.tasks||[]) : (col === 'rewards' ? (S.rewards||[]) : (S.healthItems||[]));
-      arr.forEach(function(x){
-        if (x && titleKey(x) === key && x.id != null) dead[String(x.id)] = entry;
-      });
-    }catch(e){}
   }
 
   function isDead(col, item){
     try{
-      var dead = ((S && S._v5Tombstones) || {})[col] || {};
+      var s = W(); if (!s) return false;
+      var dead = (s._v5Tombstones || {})[col] || {};
       var key = titleKey(item);
-      var t = (key && dead[key]) || (item && item.id != null && dead[String(item.id)]);
+      var id = (item && typeof item === 'object' && item.id != null) ? String(item.id) : '';
+      var t = (key && dead[key]) || (id && dead[id]) || (typeof item === 'string' && (dead[item] || dead['@json:' + JSON.stringify(item)]));
       if (!t) return false;
       if (t._deleted === false) return false;
       return !!(t._deleted || t.at || t.updatedAt);
     }catch(e){ return false; }
   }
 
-  function rank(x){
-    return Math.max(
-      Number(x && x.updatedAt) || 0,
-      Number(x && x.lastDateAt) || 0,
-      Number(x && x.at) || 0
-    );
+  function listOf(col){
+    var s = W(); if (!s) return [];
+    if (col === 'tasks') return Array.isArray(s.tasks) ? s.tasks : [];
+    if (col === 'rewards') return Array.isArray(s.rewards) ? s.rewards : [];
+    if (col === 'healthItems') return Array.isArray(s.healthItems) ? s.healthItems : [];
+    if (col === 'posBehaviors') return Array.isArray(s.posBehaviors) ? s.posBehaviors : [];
+    if (col === 'negBehaviors') return Array.isArray(s.negBehaviors) ? s.negBehaviors : [];
+    return [];
   }
 
-  function dedupeList(list, col){
-    var arr = Array.isArray(list) ? list.slice() : [];
-    var best = Object.create(null);
-    var noTitle = [];
-    arr.forEach(function(x){
-      if (!x) return;
-      if (isDead(col, x)) return;
-      var k = titleKey(x);
-      if (!k) { noTitle.push(x); return; }
-      var prev = best[k];
-      if (!prev) { best[k] = x; return; }
-      if (rank(x) >= rank(prev)) best[k] = x;
-    });
-    var out = [];
-    Object.keys(best).forEach(function(k){ out.push(best[k]); });
-    noTitle.forEach(function(x){ out.push(x); });
-    return out;
-  }
-
-  function purgeDead(list, col){
-    return (Array.isArray(list) ? list : []).filter(function(x){
-      return x && !isDead(col, x);
-    });
-  }
-
-  function listName(col){
-    return col === 'tasks' ? 'tasks' : (col === 'rewards' ? 'rewards' : 'healthItems');
-  }
-
-  function removeByTitle(col, id){
-    var name = listName(col);
-    var list = Array.isArray(S[name]) ? S[name] : [];
-    var item = list.find(function(x){ return x && String(x.id) === String(id); });
-    if (!item) {
-      S[name] = list.filter(function(x){ return !(x && String(x.id)===String(id)); });
-      return null;
-    }
-    var key = titleKey(item);
-    markDead(col, item);
-    S[name] = list.filter(function(x){
-      if (!x) return false;
-      if (String(x.id) === String(id)) return false;
-      if (key && titleKey(x) === key) return false;
-      return true;
-    });
-    return key;
-  }
-
-  function hardDelete(col, id){
-    if (typeof S === 'undefined') return;
-    removeByTitle(col, id);
-    if (col === 'tasks') {
-      try{
-        var days = S.days || {};
-        Object.keys(days).forEach(function(d){
-          var day = days[d];
-          if (!day || !Array.isArray(day.tasks)) return;
-          day.tasks = day.tasks.filter(function(t){
-            if (!t) return false;
-            if (String(t.id) === String(id)) return false;
-            return !isDead('tasks', t);
-          });
-        });
-      }catch(e){}
-    }
-    persist();
+  function setList(col, arr){
+    var s = W(); if (!s) return;
+    if (col === 'tasks') s.tasks = arr;
+    else if (col === 'rewards') s.rewards = arr;
+    else if (col === 'healthItems') s.healthItems = arr;
+    else if (col === 'posBehaviors') s.posBehaviors = arr;
+    else if (col === 'negBehaviors') s.negBehaviors = arr;
   }
 
   function sanitizeAll(){
-    if (typeof S === 'undefined') return;
+    var s = W(); if (!s) return;
     try{
-      if (Array.isArray(S.healthItems)) {
-        S.healthItems = dedupeList(purgeDead(S.healthItems, 'healthItems'), 'healthItems');
-      }
-      if (Array.isArray(S.rewards)) {
-        S.rewards = dedupeList(purgeDead(S.rewards, 'rewards'), 'rewards');
-      }
-      if (Array.isArray(S.tasks)) {
-        S.tasks = dedupeList(purgeDead(S.tasks, 'tasks'), 'tasks');
-      }
+      ['tasks','rewards','healthItems','posBehaviors','negBehaviors'].forEach(function(col){
+        var cur = listOf(col);
+        if (!Array.isArray(cur)) return;
+        var next = cur.filter(function(x){ return x != null && !isDead(col, x); });
+        if (col === 'tasks' || col === 'rewards' || col === 'healthItems'){
+          var best = Object.create(null);
+          var out = [];
+          next.forEach(function(x){
+            var k = titleKey(x);
+            if (!k){ out.push(x); return; }
+            var prev = best[k];
+            if (!prev){ best[k] = x; return; }
+            var ra = Math.max(Number(x.updatedAt)||0, Number(x.lastDateAt)||0);
+            var rb = Math.max(Number(prev.updatedAt)||0, Number(prev.lastDateAt)||0);
+            if (ra >= rb) best[k] = x;
+          });
+          out = out.concat(Object.keys(best).map(function(k){ return best[k]; }));
+          next = out;
+        }
+        setList(col, next);
+      });
     }catch(e){}
   }
 
-  function persist(){
+  function wrapRender(){
     try{
-      S.updatedAt = Date.now();
-      if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
-    }catch(e){}
-    try{
-      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
-      else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') window.__sarinaCoreSync.push();
-    }catch(e){}
+      if (typeof window.render !== 'function' || window.render.__purge552) return false;
+      var orig = window.render;
+      window.render = function(){
+        try{ sanitizeAll(); }catch(e){}
+        return orig.apply(this, arguments);
+      };
+      window.render.__purge552 = true;
+      return true;
+    }catch(e){ return false; }
   }
-
-  // Capture-phase interceptor: win over app2 soft-delete-by-id
-  document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest && e.target.closest('[data-act]');
-    if (!t) return;
-    var a = t.getAttribute('data-act');
-    var id = t.getAttribute('data-id') || (t.dataset && t.dataset.id);
-
-    if (a === 'chip-health') {
-      var title = t.getAttribute('data-t') || '';
-      if (title && isDead('healthItems', { title: title })) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        try{ if (typeof showToast === 'function') showToast('\u0627\u06cc\u0646 \u0645\u0648\u0631\u062f \u0642\u0628\u0644\u0627\u064b \u062d\u0630\u0641 \u0634\u062f\u0647'); }catch(err){}
-      }
-      return;
-    }
-
-    if (!id) return;
-    if (a === 'del-health' || a === 'del-reward' || a === 'del-task-perm') {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      var label = a === 'del-task-perm' ? '\u062a\u0633\u06a9' : (a === 'del-reward' ? '\u067e\u0627\u062f\u0627\u0634' : '\u0633\u0644\u0627\u0645\u062a');
-      if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+label+'\xbb\u061f (\u062f\u06cc\u06af\u0631 \u0628\u0631\u0646\u0645\u06cc\u200c\u06af\u0631\u062f\u062f)')) return;
-      var col = a === 'del-task-perm' ? 'tasks' : (a === 'del-reward' ? 'rewards' : 'healthItems');
-      hardDelete(col, id);
-      try{ if (typeof render === 'function') render(); }catch(err){}
-      try{ if (typeof showToast === 'function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
-    }
-  }, true);
 
   function wrapRemote(){
     try{
       var api = window.__stableCore94api;
-      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v2) return false;
+      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v5) return false;
       var orig = api.applyRemote;
       api.applyRemote = function(remote){
         var ok = orig.apply(this, arguments);
         try{ sanitizeAll(); }catch(e){}
         return ok;
       };
-      api.applyRemote.__purge552v2 = true;
+      api.applyRemote.__purge552v5 = true;
       return true;
     }catch(e){ return false; }
   }
 
-  // Patch getHealthItems / getTasks to always dedupe + drop dead titles
   function wrapGetters(){
     try{
-      if (typeof window.getHealthItems === 'function' && !window.getHealthItems.__purge552) {
-        var gh = window.getHealthItems;
-        window.getHealthItems = function(){
-          var list = gh.apply(this, arguments);
-          return dedupeList(purgeDead(list, 'healthItems'), 'healthItems');
-        };
-        window.getHealthItems.__purge552 = true;
-      }
-      if (typeof window.getTasks === 'function' && !window.getTasks.__purge552) {
-        var gt = window.getTasks;
-        window.getTasks = function(){
-          var list = gt.apply(this, arguments);
-          return dedupeList(purgeDead(list, 'tasks'), 'tasks');
-        };
-        window.getTasks.__purge552 = true;
-      }
+      [['getHealthItems','healthItems'],['getTasks','tasks'],['getPosBehaviors','posBehaviors'],['getNegBehaviors','negBehaviors']].forEach(function(pair){
+        var name = pair[0], col = pair[1];
+        if (typeof window[name] === 'function' && !window[name].__purge552){
+          var orig = window[name];
+          window[name] = function(){
+            var list = orig.apply(this, arguments);
+            return (Array.isArray(list)?list:[]).filter(function(x){ return x != null && !isDead(col, x); });
+          };
+          window[name].__purge552 = true;
+        }
+      });
     }catch(e){}
   }
 
   var n = 0;
   (function boot(){
     sanitizeAll();
+    wrapRender();
     wrapRemote();
     wrapGetters();
-    if (++n < 40) setTimeout(boot, 250);
+    if (++n < 50) setTimeout(boot, 200);
   })();
-  setInterval(function(){ sanitizeAll(); wrapRemote(); wrapGetters(); }, 10000);
+  setInterval(function(){ sanitizeAll(); wrapRender(); wrapRemote(); wrapGetters(); }, 8000);
 
   window.__itemPurge552api = {
-    hardDelete: hardDelete,
     sanitizeAll: sanitizeAll,
     isDead: isDead,
-    markDead: markDead,
-    dedupeList: dedupeList,
     titleKey: titleKey
   };
-  console.log('item-purge-v552.2 active (title purge + strict dedupe)');
+  console.log('item-purge-v552.5 sanitize-only (lab)');
 })();
