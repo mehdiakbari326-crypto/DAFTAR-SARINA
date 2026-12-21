@@ -1,5 +1,8 @@
-/* early-delete-v5175 — delete must work even if later modules fail */
+/* early-delete-v5176 — single delete path: catalog + day records + title tombs */
 (function(){
+  if (window.__earlyDelete5176) return;
+  window.__earlyDelete5176 = true;
+
   function Sref(){
     try{
       if (typeof window.S !== 'undefined' && window.S) return window.S;
@@ -13,9 +16,14 @@
   }
   function persist(s){
     try{ s.updatedAt = Date.now(); }catch(e){}
+    try{ window.__purgeIgnoreRemoteUntil = Date.now() + 8000; }catch(e){}
     try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
     try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
     try{ localStorage.setItem(lsKey(), JSON.stringify(s)); }catch(e){}
+    try{
+      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
+      else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') window.__sarinaCoreSync.push();
+    }catch(e){}
   }
   function titleOf(x){
     if (x == null) return '';
@@ -29,11 +37,56 @@
     var stamp = Date.now();
     var key = titleOf(item);
     var id = (item && typeof item === 'object' && item.id != null) ? String(item.id) : '';
-    var entry = { _deleted: true, at: stamp, updatedAt: stamp, title: key, id: id };
+    var raw = (typeof item === 'string') ? item : null;
+    var entry = {
+      _deleted: true,
+      at: stamp,
+      updatedAt: stamp,
+      eventId: 'del-'+col+'-'+stamp.toString(36),
+      title: key,
+      id: id
+    };
     if (key) s._v5Tombstones[col][key] = entry;
     if (id) s._v5Tombstones[col][id] = entry;
-    if (typeof item === 'string' && item) s._v5Tombstones[col]['@json:' + JSON.stringify(item)] = entry;
+    if (raw) {
+      s._v5Tombstones[col][raw] = entry;
+      s._v5Tombstones[col]['@json:' + JSON.stringify(raw)] = entry;
+      s._v5Tombstones[col]['@json:' + JSON.stringify(String(raw).trim())] = entry;
+    }
   }
+
+  /** Remove task occurrence map entries only — does not touch day scores/ledger. */
+  function scrubTaskFromDays(s, id, titleKeyStr){
+    if (!s || !s.days) return;
+    id = id == null ? '' : String(id);
+    titleKeyStr = titleKeyStr || '';
+    try{
+      Object.keys(s.days).forEach(function(dk){
+        var day = s.days[dk];
+        if (!day || !day.tasks) return;
+        if (Array.isArray(day.tasks)) {
+          day.tasks = day.tasks.filter(function(x){
+            if (!x) return false;
+            if (id && typeof x === 'object' && String(x.id) === id) return false;
+            if (titleKeyStr && titleOf(x) === titleKeyStr) return false;
+            return true;
+          });
+          return;
+        }
+        if (typeof day.tasks === 'object') {
+          if (id && day.tasks[id]) delete day.tasks[id];
+          if (titleKeyStr) {
+            Object.keys(day.tasks).forEach(function(tid){
+              var tt = day.tasks[tid];
+              if (!tt) return;
+              if (titleOf(tt) === titleKeyStr) delete day.tasks[tid];
+            });
+          }
+        }
+      });
+    }catch(e){}
+  }
+
   function delById(col, id){
     var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
     id = id == null ? '' : String(id);
@@ -53,10 +106,12 @@
       if (key && titleOf(x) === key) return false;
       return true;
     });
+    if (col === 'tasks') scrubTaskFromDays(s, id, key);
     try{ window.S = s; }catch(e){}
     persist(s);
     return {ok:true, before:before, after:s[col].length, id:id, col:col};
   }
+
   function delBeh(col, index){
     var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
     var arr = Array.isArray(s[col]) ? s[col].slice() : [];
@@ -71,6 +126,7 @@
     persist(s);
     return {ok:true, before:arr.length+1, after:arr.length, col:col};
   }
+
   function doDelete(el){
     var a = el.getAttribute('data-act');
     var res = {ok:false};
@@ -87,8 +143,6 @@
       if (typeof showToast === 'function') {
         if (res.ok) showToast('حذف شد ('+res.before+'→'+res.after+')');
         else showToast('حذف نشد: '+(res.reason||'?'));
-      } else {
-        alert(res.ok ? ('حذف شد '+res.before+'→'+res.after) : ('حذف نشد: '+(res.reason||'?')));
       }
     }catch(e){}
     try{
@@ -96,11 +150,13 @@
     }catch(e){}
     return res;
   }
+
   window.__hardDeleteHandle = function(el){
     if (!el) return;
     if (!confirm('حذف شود؟')) return;
     doDelete(el);
   };
+
   document.addEventListener('click', function(e){
     var t=e.target && e.target.closest && e.target.closest('[data-act]');
     if(!t) return;
@@ -123,5 +179,6 @@
       doDelete(t);
     }
   }, true);
-  console.log('early-delete-v5175 active');
+
+  console.log('early-delete-v5176 active (day scrub + title tombs)');
 })();

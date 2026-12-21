@@ -33,57 +33,73 @@
     return order.map(function(id){return map[id];});
   }
   function mergeMap(left,right){
-    var out=Object.create(null),keys=Object.create(null);
+    var out={},keys=Object.create(null);
     Object.keys(left||{}).forEach(function(k){keys[k]=1;});
     Object.keys(right||{}).forEach(function(k){keys[k]=1;});
     Object.keys(keys).forEach(function(k){
-      var a=left&&left[k],b=right&&right[k];
+      var a=(left||{})[k],b=(right||{})[k];
       if(a==null)out[k]=clone(b);
       else if(b==null)out[k]=clone(a);
-      else if(typeof a!=='object'||typeof b!=='object')out[k]=clone(b);
-      else out[k]=clone(compare(b,a)>=0?b:a);
+      else out[k]=compare(b,a)>=0?clone(b):clone(a);
     });
     return out;
   }
-  function mergePending(left,right){
-    var map=Object.create(null),order=[];
-    function terminal(x){return !!(x&&(x.status==='approved'||x.status==='rejected'));}
-    function put(x){
-      if(!x||x.id==null)return;
-      var id=String(x.id);
-      if(!Object.prototype.hasOwnProperty.call(map,id)){map[id]=clone(x);order.push(id);return;}
-      var old=map[id];
-      if(terminal(old)&&!terminal(x))return;
-      if(terminal(x)&&!terminal(old)){map[id]=clone(x);return;}
-      if(compare(x,old)>=0)map[id]=Object.assign({},clone(old),clone(x));
+  function titleKey(x){
+    if(x==null)return '';
+    if(typeof x==='string')return String(x).trim().toLowerCase();
+    return String(x.title||x.t||x.name||x.label||x.text||'').trim().toLowerCase();
+  }
+  function tombMatches(dead,x){
+    if(!dead||x==null)return null;
+    var keys=[];
+    if(typeof x==='string'){
+      var s=String(x).trim();
+      keys.push(s,s.toLowerCase(),'@json:'+JSON.stringify(x),'@json:'+JSON.stringify(s));
+    }else if(typeof x==='object'){
+      if(x.id!=null)keys.push(String(x.id));
+      var tk=titleKey(x);
+      if(tk)keys.push(tk);
     }
-    (Array.isArray(left)?left:[]).forEach(put);
-    (Array.isArray(right)?right:[]).forEach(put);
-    return order.map(function(id){return map[id];});
+    for(var i=0;i<keys.length;i++){
+      var tomb=dead[keys[i]];
+      if(tomb)return tomb;
+    }
+    return null;
   }
-  function mergeTombstones(left,right){
-    var out={},collections=Object.create(null);
-    Object.keys(left||{}).forEach(function(k){collections[k]=1;});
-    Object.keys(right||{}).forEach(function(k){collections[k]=1;});
-    Object.keys(collections).forEach(function(k){
-      var a=(left||{})[k]||{},b=(right||{})[k]||{},ids=Object.create(null),m={};
-      Object.keys(a).forEach(function(id){ids[id]=1;});
-      Object.keys(b).forEach(function(id){ids[id]=1;});
-      Object.keys(ids).forEach(function(id){
-        if(a[id]==null)m[id]=clone(b[id]);
-        else if(b[id]==null)m[id]=clone(a[id]);
-        else m[id]=compare(b[id],a[id])>=0?clone(b[id]):clone(a[id]);
-      });
-      out[k]=m;
-    });
-    return out;
+  function isTombActive(dead,x){
+    var tomb=tombMatches(dead,x);
+    if(!tomb)return false;
+    if(tomb._deleted===false)return false;
+    if(typeof x==='object'&&x&&x.id!=null){
+      return compare(tomb,x)>=0 || !!(tomb._deleted||tomb.at||tomb.updatedAt);
+    }
+    return !!(tomb._deleted||tomb.at||tomb.updatedAt||tomb.eventId);
   }
   function mergeArray(left,right,tombstones,collection){
-    var arr=mergeById(left,right), dead=(tombstones||{})[collection]||{};
+    left=Array.isArray(left)?left:[];
+    right=Array.isArray(right)?right:[];
+    var dead=(tombstones||{})[collection]||{};
+    var hasString=left.some(function(x){return typeof x==='string';})||right.some(function(x){return typeof x==='string';});
+    if(hasString){
+      var seen=Object.create(null),out=[];
+      function add(arr){
+        (Array.isArray(arr)?arr:[]).forEach(function(x){
+          if(typeof x!=='string')return;
+          var s=String(x).trim();
+          if(!s||seen[s])return;
+          if(isTombActive(dead,s)||isTombActive(dead,x))return;
+          seen[s]=1;
+          out.push(s);
+        });
+      }
+      add(left); add(right);
+      return out;
+    }
+    var arr=mergeById(left,right);
     return arr.filter(function(x){
-      if(!x||x.id==null)return true;
-      var tomb=dead[String(x.id)];
-      return !tomb||compare(tomb,x)<0;
+      if(!x)return false;
+      if(isTombActive(dead,x))return false;
+      return true;
     });
   }
   function mergeHealthItems(left,right,tombstones){
@@ -111,6 +127,8 @@
       var tomb=((tombstones||{}).healthItems||{})[id];
       if(!tomb||compare(tomb,merged)<0)out.push(merged);
     });
+    var deadH=(tombstones||{}).healthItems||{};
+    out=out.filter(function(x){ return x && !isTombActive(deadH,x); });
     return out;
   }
   function mergeDays(left,right){
@@ -124,26 +142,15 @@
       });
       Object.keys(b).forEach(function(p){
         if(!['tasks','behaviors','notes','noteTombstones','taskTombstones','weight','weightAt','weightEventId'].includes(p)){
-          if(a[p]==null)d[p]=clone(b[p]);
+          if(d[p]==null)d[p]=clone(b[p]);
+          else if(typeof d[p]==='object'&&typeof b[p]==='object')d[p]=compare(b[p],d[p])>=0?clone(b[p]):d[p];
+          else d[p]=b[p];
         }
       });
-      var wa=Number(a.weightAt)||0, wb=Number(b.weightAt)||0;
-      var bWeightWins=b.weight!=null&&(a.weight==null||wb>wa||(wb===wa&&String(b.weightEventId||'')>String(a.weightEventId||'')));
-      if(bWeightWins){d.weight=b.weight;d.weightAt=wb;d.weightEventId=b.weightEventId||'';}
-      else if(a.weight!=null){d.weight=a.weight;d.weightAt=wa;d.weightEventId=a.weightEventId||'';}
-      d.tasks=mergeMap(a.tasks,b.tasks);
-      d.behaviors=mergeMap(a.behaviors,b.behaviors);
-      d.notes=mergeById(a.notes,b.notes);
-      d.noteTombstones=mergeById(a.noteTombstones,b.noteTombstones);
-      d.taskTombstones=mergeById(a.taskTombstones,b.taskTombstones);
-      var nt=Object.create(null),tt=Object.create(null);
-      d.noteTombstones.forEach(function(x){if(x&&x._deleted)nt[keyOf(x)]=x;});
-      d.taskTombstones.forEach(function(x){if(x&&x._deleted&&x.id!=null)tt[String(x.id)]=x;});
-      d.notes=d.notes.filter(function(n){
-        var tomb=nt[keyOf(n)];
-        return !tomb||compare(tomb,n)<0;
-      });
-      Object.keys(d.tasks).forEach(function(id){
+      d.tasks=mergeMap(a.tasks||{},b.tasks||{});
+      d.behaviors=mergeMap(a.behaviors||{},b.behaviors||{});
+      var tt=Object.assign({},a.taskTombstones||{},b.taskTombstones||{});
+      Object.keys(tt).forEach(function(id){
         var tomb=tt[id];
         if(tomb&&compare(tomb,d.tasks[id])>=0)delete d.tasks[id];
       });
@@ -151,7 +158,28 @@
     });
     return out;
   }
-  var api={version:'5.0.2',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
+  function mergeTombstones(left,right){
+    var out={},collections=Object.create(null);
+    Object.keys(left||{}).forEach(function(k){collections[k]=1;});
+    Object.keys(right||{}).forEach(function(k){collections[k]=1;});
+    Object.keys(collections).forEach(function(k){
+      var a=(left||{})[k]||{},b=(right||{})[k]||{},ids=Object.create(null),m={};
+      Object.keys(a).forEach(function(id){ids[id]=1;});
+      Object.keys(b).forEach(function(id){ids[id]=1;});
+      Object.keys(ids).forEach(function(id){
+        var x=a[id],y=b[id];
+        if(!x)m[id]=clone(y);
+        else if(!y)m[id]=clone(x);
+        else m[id]=compare(y,x)>=0?clone(y):clone(x);
+      });
+      out[k]=m;
+    });
+    return out;
+  }
+  function mergePending(left,right){
+    return mergeById(left,right);
+  }
+  var api={version:'5.0.3',clock:clock,compare:compare,keyOf:keyOf,titleKey:titleKey,isTombActive:isTombActive,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.SarinaV5Merge=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
