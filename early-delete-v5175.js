@@ -1,7 +1,7 @@
-/* early-delete-v5177 — single delete path: catalog + ID-only day scrub + title tombs */
+/* early-delete-v5178 — ID-only catalog delete + day scrub + title tombs for merge */
 (function(){
-  if (window.__earlyDelete5177) return;
-  window.__earlyDelete5177 = true;
+  if (window.__earlyDelete5178) return;
+  window.__earlyDelete5178 = true;
 
   function Sref(){
     try{
@@ -89,13 +89,12 @@
     for (var i=0;i<arr.length;i++){
       if (arr[i] && typeof arr[i]==='object' && String(arr[i].id)===id){ found = arr[i]; break; }
     }
+    // Tombstone keeps title for merge; catalog removal is ID-only (same-title siblings stay).
     if (found) tomb(col, found);
     else tomb(col, { id: id, title: '' });
-    var key = found ? titleOf(found) : '';
     s[col] = arr.filter(function(x){
       if (!x) return false;
       if (typeof x === 'object' && String(x.id) === id) return false;
-      if (key && titleOf(x) === key) return false;
       return true;
     });
     if (col === 'tasks') scrubTaskFromDays(s, id);
@@ -143,6 +142,14 @@
     return res;
   }
 
+  window.__earlyDeleteApi = {
+    scrubTaskFromDays: scrubTaskFromDays,
+    delById: delById,
+    delBeh: delBeh,
+    tomb: tomb,
+    titleOf: titleOf
+  };
+
   window.__hardDeleteHandle = function(el){
     if (!el) return;
     if (!confirm('حذف شود؟')) return;
@@ -172,5 +179,5 @@
     }
   }, true);
 
-  console.log('early-delete-v5177 active (ID-only day scrub + title tombs)');
+  console.log('early-delete-v5178 active (ID-only catalog delete)');
 })();
