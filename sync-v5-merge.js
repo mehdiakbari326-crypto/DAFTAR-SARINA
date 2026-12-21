@@ -109,9 +109,10 @@
     right=Array.isArray(right)?right:[];
     var dead=(tombstones||{})[collection]||{};
     var hasString=left.some(function(x){return typeof x==='string';})||right.some(function(x){return typeof x==='string';});
-    if(hasString){
+    var hasObject=left.some(function(x){return x&&typeof x==='object';})||right.some(function(x){return x&&typeof x==='object';});
+    if(hasString && !hasObject){
       var seen=Object.create(null),out=[];
-      function add(arr){
+      function addStr(arr){
         (Array.isArray(arr)?arr:[]).forEach(function(x){
           if(typeof x!=='string')return;
           var s=String(x).trim();
@@ -121,16 +122,23 @@
           out.push(s);
         });
       }
-      add(left);add(right);
+      addStr(left);addStr(right);
       return out;
+    }
+    if(hasString && hasObject){
+      return mergeArray(left.filter(function(x){return typeof x==='string';}), right.filter(function(x){return typeof x==='string';}), tombstones, collection)
+        .concat(mergeArray(left.filter(function(x){return x&&typeof x==='object';}), right.filter(function(x){return x&&typeof x==='object';}), tombstones, collection));
     }
     var arr=mergeById(left,right);
     return arr.filter(function(x){
       if(!x)return false;
+      if(x.id!=null){
+        var tomb=dead[String(x.id)];
+        if(tomb && tomb._deleted!==false && (compare(tomb,x)>=0 || tomb._deleted || tomb.at || tomb.updatedAt)) return false;
+        return true;
+      }
       if(isTombActive(dead,x))return false;
-      if(x.id==null)return true;
-      var tomb=dead[String(x.id)];
-      return !tomb||compare(tomb,x)<0;
+      return true;
     });
   }
   function mergeHealthItems(left,right,tombstones){
@@ -210,7 +218,7 @@
     });
     return out;
   }
-  var api={version:'5.0.3',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
+  var api={version:'5.0.4',clock:clock,compare:compare,keyOf:keyOf,mergeById:mergeById,mergeMap:mergeMap,mergeArray:mergeArray,mergeTombstones:mergeTombstones,mergePending:mergePending,mergeDays:mergeDays,mergeHealthItems:mergeHealthItems};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.SarinaV5Merge=api;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));
