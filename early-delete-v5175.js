@@ -1,0 +1,127 @@
+/* early-delete-v5175 — delete must work even if later modules fail */
+(function(){
+  function Sref(){
+    try{
+      if (typeof window.S !== 'undefined' && window.S) return window.S;
+      if (typeof S !== 'undefined' && S) return S;
+    }catch(e){}
+    return null;
+  }
+  function lsKey(){
+    try{ if (typeof LS === 'string' && LS) return LS; }catch(e){}
+    return 'daftar-sarina-v9';
+  }
+  function persist(s){
+    try{ s.updatedAt = Date.now(); }catch(e){}
+    try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
+    try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
+    try{ localStorage.setItem(lsKey(), JSON.stringify(s)); }catch(e){}
+  }
+  function titleOf(x){
+    if (x == null) return '';
+    if (typeof x === 'string') return String(x).trim().toLowerCase();
+    return String(x.title || x.t || x.name || '').trim().toLowerCase();
+  }
+  function tomb(col, item){
+    var s = Sref(); if (!s) return;
+    s._v5Tombstones = s._v5Tombstones || {};
+    s._v5Tombstones[col] = s._v5Tombstones[col] || {};
+    var stamp = Date.now();
+    var key = titleOf(item);
+    var id = (item && typeof item === 'object' && item.id != null) ? String(item.id) : '';
+    var entry = { _deleted: true, at: stamp, updatedAt: stamp, title: key, id: id };
+    if (key) s._v5Tombstones[col][key] = entry;
+    if (id) s._v5Tombstones[col][id] = entry;
+    if (typeof item === 'string' && item) s._v5Tombstones[col]['@json:' + JSON.stringify(item)] = entry;
+  }
+  function delById(col, id){
+    var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
+    id = id == null ? '' : String(id);
+    if (!id) return {ok:false, reason:'no-id'};
+    var arr = Array.isArray(s[col]) ? s[col] : [];
+    var before = arr.length;
+    var found = null;
+    for (var i=0;i<arr.length;i++){
+      if (arr[i] && typeof arr[i]==='object' && String(arr[i].id)===id){ found = arr[i]; break; }
+    }
+    if (found) tomb(col, found);
+    else tomb(col, { id: id, title: '' });
+    var key = found ? titleOf(found) : '';
+    s[col] = arr.filter(function(x){
+      if (!x) return false;
+      if (typeof x === 'object' && String(x.id) === id) return false;
+      if (key && titleOf(x) === key) return false;
+      return true;
+    });
+    try{ window.S = s; }catch(e){}
+    persist(s);
+    return {ok:true, before:before, after:s[col].length, id:id, col:col};
+  }
+  function delBeh(col, index){
+    var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
+    var arr = Array.isArray(s[col]) ? s[col].slice() : [];
+    var i = parseInt(index, 10);
+    if (isNaN(i) || i < 0 || i >= arr.length) return {ok:false, reason:'bad-index'};
+    var title = arr[i];
+    tomb(col, title);
+    arr.splice(i, 1);
+    s[col] = arr;
+    try{ s._behUserLocked = true; }catch(e){}
+    try{ window.S = s; }catch(e){}
+    persist(s);
+    return {ok:true, before:arr.length+1, after:arr.length, col:col};
+  }
+  function doDelete(el){
+    var a = el.getAttribute('data-act');
+    var res = {ok:false};
+    if (a === 'del-task-perm') res = delById('tasks', el.getAttribute('data-id') || (el.dataset && el.dataset.id));
+    else if (a === 'del-reward') res = delById('rewards', el.getAttribute('data-id') || (el.dataset && el.dataset.id));
+    else if (a === 'del-health') res = delById('healthItems', el.getAttribute('data-id') || (el.dataset && el.dataset.id));
+    else if (a === 'del-pos-beh') res = delBeh('posBehaviors', el.getAttribute('data-i') || (el.dataset && el.dataset.i));
+    else if (a === 'del-neg-beh') res = delBeh('negBehaviors', el.getAttribute('data-i') || (el.dataset && el.dataset.i));
+    try{
+      var row = el.closest('li, .task, .set-row, .reward, .chip-edit, .chip');
+      if (row) row.remove();
+    }catch(e){}
+    try{
+      if (typeof showToast === 'function') {
+        if (res.ok) showToast('حذف شد ('+res.before+'→'+res.after+')');
+        else showToast('حذف نشد: '+(res.reason||'?'));
+      } else {
+        alert(res.ok ? ('حذف شد '+res.before+'→'+res.after) : ('حذف نشد: '+(res.reason||'?')));
+      }
+    }catch(e){}
+    try{
+      if (typeof render === 'function') setTimeout(function(){ render(); }, 30);
+    }catch(e){}
+    return res;
+  }
+  window.__hardDeleteHandle = function(el){
+    if (!el) return;
+    if (!confirm('حذف شود؟')) return;
+    doDelete(el);
+  };
+  document.addEventListener('click', function(e){
+    var t=e.target && e.target.closest && e.target.closest('[data-act]');
+    if(!t) return;
+    var a=t.getAttribute('data-act');
+    if(!a) return;
+    if(a==='mark' || a==='mark-beh'){
+      if(typeof window.__markFixHandle==='function'){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        window.__markFixHandle(t);
+      }
+      return;
+    }
+    if(a==='del-health'||a==='del-reward'||a==='del-task-perm'||a==='del-pos-beh'||a==='del-neg-beh'){
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (!confirm('حذف شود؟')) return;
+      doDelete(t);
+    }
+  }, true);
+  console.log('early-delete-v5175 active');
+})();
