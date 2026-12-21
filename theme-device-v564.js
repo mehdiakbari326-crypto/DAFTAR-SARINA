@@ -69,11 +69,9 @@
     return { code: 'unknown', detail: '', at: 0 };
   }
 
-  /** Apply device appearance to DOM only — never touches S or saveProfile */
   function applyVisualOnly(d){
     d = d || read();
     try{
-      // theme id overlay (does not write S.theme)
       if (d.themeId) {
         document.documentElement.setAttribute('data-theme', d.themeId);
         document.body.setAttribute('data-theme', d.themeId);
@@ -143,15 +141,39 @@
     return d;
   }
 
-  // Boot: after family theme applies, re-apply device overlay if user had one
-  setTimeout(function(){
+  function hasDeviceMarks(d){
+    d = d || {};
+    return !!(
+      d.accent || d.bg || d.themeId ||
+      (d.decor && d.decor !== 'none') ||
+      (d.fx && d.fx !== 'low') ||
+      (d.anim && d.anim !== 'low') ||
+      (Number(d.radius) && Number(d.radius) !== 16) ||
+      (d.cardShadow && d.cardShadow !== 'mid') ||
+      (d.cardOpacity && Number(d.cardOpacity) !== 100)
+    );
+  }
+
+  function reapplyDeviceOverlay(reason){
     try{
+      if (window.__themeHubOpenLock || (document.body && document.body.classList.contains('theme-hub-open'))) {
+        setTimeout(function(){ reapplyDeviceOverlay('deferred'); }, 500);
+        return;
+      }
       var d = read();
-      // only overlay if user previously saved device appearance with any non-default mark
-      var has = !!(d.accent || d.bg || (d.themeId) || (d.decor && d.decor !== 'none') || (d.fx && d.fx !== 'low') || (d.cardOpacity && d.cardOpacity !== 100));
-      if (has) applyVisualOnly(d);
+      if (hasDeviceMarks(d)) applyVisualOnly(d);
     }catch(e){}
-  }, 600);
+  }
+
+  [300, 800, 1600, 3000].forEach(function(ms){
+    setTimeout(function(){ reapplyDeviceOverlay('boot-'+ms); }, ms);
+  });
+
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest('[data-act="theme-close"], #themeHubClose, .th-close');
+    if (!t) return;
+    setTimeout(function(){ reapplyDeviceOverlay('hub-close'); }, 250);
+  }, true);
 
   window.__themeDevice564api = {
     KEY: KEY,
@@ -161,7 +183,9 @@
     captureFromDom: captureFromDom,
     defaultAppearance: defaultAppearance,
     readStatus: readStatus,
-    setStatus: setStatus
+    setStatus: setStatus,
+    hasDeviceMarks: hasDeviceMarks,
+    reapplyDeviceOverlay: reapplyDeviceOverlay
   };
-  console.log('theme-device-v564 active (pure local deviceAppearance)');
+  console.log('theme-device-v564.1 active (device overlay recovery + hub yield)');
 })();
