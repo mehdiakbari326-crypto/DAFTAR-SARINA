@@ -1,7 +1,7 @@
-/* early-delete-v5176 — single delete path: catalog + day records + title tombs */
+/* early-delete-v5177 — single delete path: catalog + ID-only day scrub + title tombs */
 (function(){
-  if (window.__earlyDelete5176) return;
-  window.__earlyDelete5176 = true;
+  if (window.__earlyDelete5177) return;
+  window.__earlyDelete5177 = true;
 
   function Sref(){
     try{
@@ -55,11 +55,11 @@
     }
   }
 
-  /** Remove task occurrence map entries only — does not touch day scores/ledger. */
-  function scrubTaskFromDays(s, id, titleKeyStr){
+  /** Remove only this task id from day maps — never touch other tasks or day scores. */
+  function scrubTaskFromDays(s, id){
     if (!s || !s.days) return;
     id = id == null ? '' : String(id);
-    titleKeyStr = titleKeyStr || '';
+    if (!id) return;
     try{
       Object.keys(s.days).forEach(function(dk){
         var day = s.days[dk];
@@ -67,21 +67,13 @@
         if (Array.isArray(day.tasks)) {
           day.tasks = day.tasks.filter(function(x){
             if (!x) return false;
-            if (id && typeof x === 'object' && String(x.id) === id) return false;
-            if (titleKeyStr && titleOf(x) === titleKeyStr) return false;
+            if (typeof x === 'object' && String(x.id) === id) return false;
             return true;
           });
           return;
         }
         if (typeof day.tasks === 'object') {
-          if (id && day.tasks[id]) delete day.tasks[id];
-          if (titleKeyStr) {
-            Object.keys(day.tasks).forEach(function(tid){
-              var tt = day.tasks[tid];
-              if (!tt) return;
-              if (titleOf(tt) === titleKeyStr) delete day.tasks[tid];
-            });
-          }
+          if (Object.prototype.hasOwnProperty.call(day.tasks, id)) delete day.tasks[id];
         }
       });
     }catch(e){}
@@ -106,7 +98,7 @@
       if (key && titleOf(x) === key) return false;
       return true;
     });
-    if (col === 'tasks') scrubTaskFromDays(s, id, key);
+    if (col === 'tasks') scrubTaskFromDays(s, id);
     try{ window.S = s; }catch(e){}
     persist(s);
     return {ok:true, before:before, after:s[col].length, id:id, col:col};
@@ -180,5 +172,5 @@
     }
   }, true);
 
-  console.log('early-delete-v5176 active (day scrub + title tombs)');
+  console.log('early-delete-v5177 active (ID-only day scrub + title tombs)');
 })();
