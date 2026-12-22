@@ -1,11 +1,11 @@
-/* theme-manager-v554.7: 5.14.70
- * - openHubOnce: 2nd lock condition only blocks when panel is actually visible
- * - isHubPanelVisible syncs panelState with DOM
- * - applyFinalAppearance on boot/pageshow preserves device overlay after restart
+/* theme-manager-v554.8: 5.14.70
+ * - openHubOnce: panelState is primary for idempotency
+ * - stuck lock recovers when state is closed and DOM not visible
+ * - isHubPanelVisible reads DOM; does not force-close state
  */
 (function(){
-  if (window.__themeManager554v7) return;
-  window.__themeManager554v7 = true;
+  if (window.__themeManager554v8) return;
+  window.__themeManager554v8 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -47,7 +47,7 @@
     }catch(e){}
   }
 
-  /** DOM truth + State Machine sync */
+  /** DOM-only visibility (does not force-close panelState) */
   function isHubPanelVisible(){
     try{
       var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
@@ -66,11 +66,9 @@
         }
       }
       var visible = bodyOpen || domOpen;
-      // keep state machine in sync with DOM
+      // only promote state when DOM is open; never force-close here
       if (visible && (panelState === 'closed' || panelState === 'closing')) {
         panelState = 'open';
-      } else if (!visible && (panelState === 'open' || panelState === 'opening')) {
-        panelState = 'closed';
       }
       return visible;
     }catch(e){ return false; }
@@ -93,7 +91,7 @@
     try{
       var familyId = normalizeThemeId(
         (forceThemeId && ALLOWED[forceThemeId] ? forceThemeId : null)
-        || (typeof forceThemeId === 'string' && forceThemeId && !/reapply|boot|device|close|pick/.test(forceThemeId) ? forceThemeId : null)
+        || (typeof forceThemeId === 'string' && forceThemeId && !/reapply|boot|device|close|pick|pageshow|visible/.test(forceThemeId) ? forceThemeId : null)
         || (typeof S !== 'undefined' && S && S.theme)
         || localStorage.getItem('sarina-theme')
         || 'princess'
@@ -146,24 +144,29 @@
   }
 
   /**
-   * P1 fix: second lock condition only blocks when panel is actually visible.
-   * Stuck lock (lock=true, panel closed) always recovers regardless of age.
+   * P1: panelState is primary for idempotency (double-call → 1 open).
+   * Stuck lock (lock=true, state=closed, DOM closed) always recovers.
+   * Debounce only when visible && age < 400.
    */
   function openHubOnce(){
     try{
       var now = Date.now();
+
+      // Primary: state machine prevents double open
+      if (panelState === 'open' || panelState === 'opening') return;
+
       var visible = isHubPanelVisible();
+      // DOM says open (may have promoted state)
+      if (visible || panelState === 'open') return;
 
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
-        // Only debounce when the panel is genuinely open/visible
+        // Only debounce when panel is genuinely visible
         if (visible && age < 400) return;
-        // Stuck lock OR expired lock → recover
+        // Stuck lock (state closed, not visible) → recover
         releaseHubLock();
       }
-
-      if (panelState === 'open' && visible) return;
 
       window.__themeHubOpenLock = true;
       window.__themeHubOpenLockAt = now;
@@ -299,8 +302,6 @@
           p.style.display = 'none';
           p.innerHTML = '';
         }
-        // keep state in sync when DOM changes externally
-        isHubPanelVisible();
       });
       var host = document.getElementById('app') || document.body;
       if (host) obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style','class'] });
@@ -330,7 +331,6 @@
     }
   }catch(e){}
 
-  // Boot + restart: re-apply family theme then device overlay (preserves local settings)
   setTimeout(function(){
     stripMascotUi();
     scheduleFinalAppearance('boot');
@@ -363,5 +363,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.7 active (5.14.70 lock+state+restart)');
+  console.log('theme-manager-v554.8 active (5.14.70 state-first open)');
 })();
