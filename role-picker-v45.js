@@ -2,7 +2,7 @@
  * Hard first-install Role Gate
  * - verified localStorage write
  * - focus trap / Escape blocked
- * - filter CSS (not user-filter)
+ * - valid CSS filter blur for gate
  * - requireRole() central gate
  * - side effects only on real role change; no fragile global swap
  */
@@ -47,7 +47,6 @@
       for (var i = 0; i < LEGACY_KEYS.length; i++) {
         r = normalizeRole(storageGet(LEGACY_KEYS[i]));
         if (r) {
-          // migrate only if write succeeds
           if (storageSet(ROLE_KEY, r)) {
             for (var j = 0; j < LEGACY_KEYS.length; j++) storageRemove(LEGACY_KEYS[j]);
           }
@@ -58,7 +57,6 @@
     return '';
   }
 
-  /** Central gate: returns role or '' */
   function requireRole(){
     return getRole();
   }
@@ -68,16 +66,10 @@
     return r === 'parent' || r === 'child';
   }
 
-  /**
-   * Persist role with verify-after-write.
-   * Returns role string on success, '' on failure.
-   * Legacy keys cleared only after successful primary write.
-   */
   function setRoleRaw(role){
     role = normalizeRole(role);
     if (!role) return '';
     if (!storageSet(ROLE_KEY, role)) return '';
-    // verify
     if (normalizeRole(storageGet(ROLE_KEY)) !== role) return '';
     for (var i = 0; i < LEGACY_KEYS.length; i++) storageRemove(LEGACY_KEYS[i]);
     return role;
@@ -240,7 +232,6 @@
     var saved = setRoleRaw(role);
     if (!saved) {
       showStoreError('\u0630\u062e\u06cc\u0631\u0647\u200c\u0633\u0627\u0632\u06cc \u0646\u0642\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f');
-      // do not half-apply globals / side effects
       return '';
     }
     syncGlobals(saved);
@@ -254,7 +245,6 @@
     var wrapped = function(role){
       var saved = commitRole(role);
       if (!saved) return '';
-      // Call main app path WITHOUT re-triggering notif side effects via a flag
       if (_set) {
         var prev = window.__roleSideEffectSuppress;
         window.__roleSideEffectSuppress = true;
@@ -271,7 +261,6 @@
     try{ window.setDeviceRole = wrapped; }catch(e){}
   }
 
-  // Guard globals if main app calls them during suppress
   function guardNotifFns(){
     try{
       if (typeof cancelAllNotifs === 'function' && !cancelAllNotifs.__roleGuard) {
@@ -360,7 +349,6 @@
   document.addEventListener('keydown', function(e){
     if (hasValidRole()) return;
     var key = e.key || e.code;
-    // Block Escape, and trap Tab inside modal
     if (key === 'Escape' || key === 'Esc') {
       e.preventDefault(); e.stopPropagation();
       ensureOverlay();
