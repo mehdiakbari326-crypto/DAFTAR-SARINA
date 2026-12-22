@@ -154,7 +154,6 @@
     opts = opts || {};
     ensureCss();
     state.open = true;
-    // Open count owned by theme-manager only
     try{ document.body.classList.add('theme-hub-open'); }catch(e){}
     hideMascotUi();
     var panel = document.getElementById('shThemePanel');
@@ -192,7 +191,12 @@
 
   function closeHub(){
     state.open = false;
-    try{ document.body.classList.remove('theme-hub-open'); }catch(e){}
+    try{
+      document.body.classList.remove('theme-hub-open');
+      window.__themeHubOpenLock = false;
+    }catch(e){
+      try{ window.__themeHubOpenLock = false; }catch(err){}
+    }
     var panel = document.getElementById('shThemePanel');
     if (panel) { panel.style.display = 'none'; }
     var host = document.getElementById('themeHubHost546');
@@ -217,7 +221,6 @@
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
-    // External theme open owned solely by theme-manager-v554 (do not openHub here)
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick') {
       e.preventDefault(); e.stopPropagation();
@@ -277,7 +280,6 @@
         setTimeout(function(){
           hideMascotUi();
           applyThemeLocal(getThemeId(), { save: false });
-          // Do NOT rebuild theme panel on render — prevents flicker/scroll jump
         }, 80);
         return o;
       };
@@ -289,5 +291,5 @@
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
   window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId };
-  console.log('theme-hub-v546 active (refreshChips; buildCount)');
+  console.log('theme-hub-v546 active (close releases open-lock)');
 })();
