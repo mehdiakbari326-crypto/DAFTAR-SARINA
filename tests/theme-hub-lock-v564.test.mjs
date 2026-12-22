@@ -137,10 +137,21 @@ test('10 consecutive open/close cycles all succeed', () => {
 test('stuck lock with closed panel is recovered on next open', () => {
   const { ctx, bodyClass } = loadModules();
   ctx.window.__themeHubOpenLock = true;
-  ctx.window.__themeHubOpenLockAt = 0;
+  ctx.window.__themeHubOpenLockAt = Date.now(); // recent lock
   bodyClass.delete('theme-hub-open');
   ctx.window.__themeManager554api.openHubOnce();
   assert.equal(bodyClass.has('theme-hub-open'), true);
+});
+
+test('stuck lock even with age<400 recovers when panel not visible', () => {
+  const { ctx, bodyClass } = loadModules();
+  // Simulate: lock set 100ms ago, panel closed (DOM says closed)
+  ctx.window.__themeHubOpenLock = true;
+  ctx.window.__themeHubOpenLockAt = Date.now() - 100;
+  bodyClass.delete('theme-hub-open');
+  const api = ctx.window.__themeManager554api;
+  api.openHubOnce();
+  assert.equal(bodyClass.has('theme-hub-open'), true, 'must recover stuck lock');
 });
 
 test('theme apply + reopen still works', () => {
@@ -158,4 +169,18 @@ test('source: closeHub clears lock; openHubOnce recovers stuck lock', () => {
   assert.match(hubSrc, /__themeHubOpenLock\s*=\s*false/);
   assert.match(mgrSrc, /isHubPanelVisible|releaseHubLock/);
   assert.match(mgrSrc, /age < 400/);
+  // 2nd condition must gate on visible, not lock alone
+  assert.match(mgrSrc, /visible\s*&&\s*age\s*<\s*400/);
+});
+
+test('state machine syncs with DOM on isHubPanelVisible', () => {
+  const { ctx, bodyClass } = loadModules();
+  const api = ctx.window.__themeManager554api;
+  assert.equal(api.getPanelState(), 'closed');
+  api.openHubOnce();
+  assert.equal(api.getPanelState(), 'open');
+  assert.equal(bodyClass.has('theme-hub-open'), true);
+  api.closeHubOnce();
+  assert.equal(api.getPanelState(), 'closed');
+  assert.equal(bodyClass.has('theme-hub-open'), false);
 });
