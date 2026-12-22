@@ -1,6 +1,5 @@
 /* theme-manager-v554.6: sole event owner + applyFinalAppearance coordinator
  * Order: family theme id → family themePrefs → device overlay (only if hasDeviceMarks)
- * No competing boot loops. Hub open/close/pick/save owned here.
  */
 (function(){
   if (window.__themeManager554v6) return;
@@ -17,7 +16,7 @@
   };
 
   var applyTimer = null;
-  var lastApplyKey = '';
+  var panelState = 'closed'; // closed | opening | open | closing
 
   function normalizeThemeId(id){
     id = String(id || '').trim();
@@ -26,6 +25,8 @@
     if (id) return 'princess';
     return 'princess';
   }
+
+  function getPanelState(){ return panelState; }
 
   function stripMascotUi(){
     try{
@@ -44,38 +45,27 @@
     }catch(e){}
   }
 
-  /** Reliable panel visibility: computed style + offsetParent + state sync */
   function isHubPanelVisible(){
     try{
       var el = document.getElementById('themeHub546')
         || document.getElementById('shThemePanel')
         || document.getElementById('themeHubHost546');
       if (!el) return false;
-      var st = window.getComputedStyle(el);
-      if (!st) return false;
-      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
-      if (el.offsetParent === null && st.position !== 'fixed' && st.position !== 'sticky') {
-        var p = el.parentElement;
-        while (p && p !== document.body) {
-          var ps = window.getComputedStyle(p);
-          if (ps && (ps.display === 'none' || ps.visibility === 'hidden')) return false;
-          p = p.parentElement;
-        }
+      var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (st) {
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+      } else if (el.style && el.style.display === 'none') {
+        return false;
       }
-      try{
-        var api = window.__themeHub546api;
-        if (api && api.state) {
-          if (api.state.open === false && (st.display !== 'none')) {
-          }
-        }
-      }catch(e0){}
-      return true;
+      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
+      if (el.style && el.style.display && el.style.display !== 'none') return true;
+      return false;
     }catch(e){ return false; }
   }
 
+  // themeId alone is family, not a device mark
   function hasDeviceMarks(d){
     if (!d || typeof d !== 'object') return false;
-    if (d.themeId) return true;
     if (d.accent) return true;
     if (d.bg) return true;
     if (d.decor && d.decor !== 'none') return true;
@@ -122,7 +112,6 @@
         }
       }catch(e){}
 
-      lastApplyKey = familyId + '|' + Date.now();
       try{ window.__lastFinalAppearance = { themeId: familyId, at: Date.now() }; }catch(e){}
     }catch(e){}
   }
@@ -140,18 +129,50 @@
     }, 40);
   }
 
+  function releaseHubLock(){
+    try{
+      window.__themeHubOpenLock = false;
+      window.__themeHubOpenLockAt = 0;
+    }catch(e){}
+  }
+
   function openHubOnce(){
     try{
       if (window.__themeHubOpenLock) return;
-      if (isHubPanelVisible()) return;
+      if (panelState === 'open' && isHubPanelVisible()) return;
       window.__themeHubOpenLock = true;
-      setTimeout(function(){ window.__themeHubOpenLock = false; }, 400);
+      panelState = 'opening';
+      setTimeout(function(){ releaseHubLock(); }, 400);
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
       if (window.__themeHub546api && typeof window.__themeHub546api.open === 'function') {
         window.__themeHub546api.open();
-        return;
       }
-    }catch(e){}
+      try{ if (document.body) document.body.classList.add('theme-hub-open'); }catch(e){}
+      panelState = 'open';
+    }catch(e){
+      panelState = 'closed';
+      releaseHubLock();
+    }
+  }
+
+  function closeHubOnce(){
+    try{
+      panelState = 'closing';
+      if (window.__themeHub546api && typeof window.__themeHub546api.close === 'function') {
+        window.__themeHub546api.close();
+      }
+      try{ if (document.body) document.body.classList.remove('theme-hub-open'); }catch(e){}
+      var panel = document.getElementById('shThemePanel');
+      if (panel) panel.style.display = 'none';
+      var host = document.getElementById('themeHubHost546');
+      if (host) host.style.display = 'none';
+      releaseHubLock();
+      panelState = 'closed';
+      setTimeout(function(){ scheduleFinalAppearance(null); }, 60);
+    }catch(e){
+      panelState = 'closed';
+      releaseHubLock();
+    }
   }
 
   function pickTheme(tid, opts){
@@ -172,13 +193,11 @@
       try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
     }
     try{
-      if (window.__themeHub546api && typeof window.__themeHub546api.apply === 'function') {
-        var hub = document.getElementById('themeHub546');
-        if (hub) {
-          hub.querySelectorAll('[data-act="theme-pick"], .th-card').forEach(function(c){
-            c.classList.toggle('on', (c.getAttribute('data-t') || '') === tid);
-          });
-        }
+      var hub = document.getElementById('themeHub546');
+      if (hub) {
+        hub.querySelectorAll('[data-act="theme-pick"], .th-card').forEach(function(c){
+          c.classList.toggle('on', (c.getAttribute('data-t') || '') === tid);
+        });
       }
     }catch(e){}
   }
@@ -230,12 +249,7 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      try{
-        if (window.__themeHub546api && typeof window.__themeHub546api.close === 'function') {
-          window.__themeHub546api.close();
-        }
-      }catch(err){}
-      setTimeout(function(){ scheduleFinalAppearance(null); }, 60);
+      closeHubOnce();
       return;
     }
 
@@ -247,12 +261,6 @@
         e.stopPropagation();
         e.stopImmediatePropagation();
         pickTheme(tid2, { save: true });
-        try{
-          var modal = document.getElementById('shNavModal');
-          if (modal) modal.style.display = 'none';
-          var oldPanel = document.getElementById('shThemePanel');
-          if (oldPanel && !oldPanel.querySelector('#themeHub546')) oldPanel.style.display = 'none';
-        }catch(err){}
       }
     }
   }, true);
@@ -304,7 +312,10 @@
     normalizeThemeId: normalizeThemeId,
     stripMascotUi: stripMascotUi,
     openHubOnce: openHubOnce,
+    closeHubOnce: closeHubOnce,
+    releaseHubLock: releaseHubLock,
     isHubPanelVisible: isHubPanelVisible,
+    getPanelState: getPanelState,
     applyFinalAppearance: applyFinalAppearance,
     scheduleFinalAppearance: scheduleFinalAppearance,
     pickTheme: pickTheme,
