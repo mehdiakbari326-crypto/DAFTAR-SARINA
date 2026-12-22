@@ -1,10 +1,10 @@
-/* theme-hub-v546.4: UI-only panel — display, build, highlight; NO event ownership
+/* theme-hub-v546.5: UI-only panel — single boot; no repeated overlay rewrite
  * External open/pick/close owned solely by theme-manager.
- * applyVisual = DOM only; applyMetadata is manager responsibility.
+ * Final appearance order owned by manager.applyFinalAppearance.
  */
 (function(){
-  if (window.__themeHub546v4) return;
-  window.__themeHub546v4 = true;
+  if (window.__themeHub546v5) return;
+  window.__themeHub546v5 = true;
   window.__themeHub546 = true;
 
   var PRESETS = [
@@ -29,7 +29,7 @@
     { id: 'rainbow', label: '\u0631\u0646\u06af\u06cc\u0646\u200c\u06a9\u0645\u0627\u0646 \ud83c\udf08' }
   ];
 
-  var state = { open: false, decor: 'none', anim: 'low' };
+  var state = { open: false, decor: 'none', anim: 'low', booted: false };
 
   function releaseOpenLock(){
     try{
@@ -114,15 +114,13 @@
     ].join('');
   }
 
-  // Visual-only apply: DOM + localStorage display keys. NO S._fieldMeta, NO saveProfile.
+  // Family theme visual only (data-theme). Device overlay applied by manager coordinator.
   function applyVisual(id){
     if (!ALLOW[id]) id = 'princess';
     try{
       document.documentElement.setAttribute('data-theme', id);
       if (document.body) document.body.setAttribute('data-theme', id);
       localStorage.setItem('sarina-theme', id);
-      localStorage.setItem('sarina-theme-decor', state.decor || 'none');
-      localStorage.setItem('sarina-theme-anim', state.anim || 'low');
     }catch(e){}
     try{ if (typeof applyTheme === 'function') applyTheme(); }catch(e){}
     highlightSelected(id);
@@ -134,7 +132,6 @@
     return id;
   }
 
-  // Full apply kept for API compat; metadata path used by manager only when save:true
   function applyThemeLocal(id, opts){
     opts = opts || {};
     id = applyVisual(id);
@@ -152,7 +149,6 @@
         try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
       }
     } else {
-      // Keep S.theme in sync for local consistency without fieldMeta push noise
       try{ if (typeof S !== 'undefined' && S) S.theme = id; }catch(e){}
     }
     return id;
@@ -257,7 +253,6 @@
     }
   }
 
-  // DOM-only close — does not own lifecycle; manager calls this
   function closeHub(){
     state.open = false;
     try{ document.body.classList.remove('theme-hub-open'); }catch(e){}
@@ -283,7 +278,6 @@
     }catch(e){}
   }
 
-  // Hub listener: ONLY local UI chips (decor/anim). theme-pick/close/save owned by manager.
   // External theme open owned solely by theme-manager (do not openHub here)
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act]');
@@ -306,12 +300,15 @@
     // theme-pick / theme-close / theme-save / theme: intentionally NOT handled here
   }, true);
 
-  function boot(){
+  function bootOnce(){
+    if (state.booted) return;
+    state.booted = true;
     ensureCss();
     try{
       state.decor = localStorage.getItem('sarina-theme-decor') || 'none';
       state.anim = localStorage.getItem('sarina-theme-anim') || 'low';
     }catch(e){}
+    // Family theme only — device overlay applied by manager coordinator
     applyVisual(getThemeId());
     hideMascotUi();
   }
@@ -321,18 +318,17 @@
       var _r = render;
       render = function(){
         var o = _r.apply(this, arguments);
-        setTimeout(function(){
-          hideMascotUi();
-          applyVisual(getThemeId());
-        }, 80);
+        // Only strip mascot; do NOT re-apply theme (prevents fighting device overlay)
+        setTimeout(hideMascotUi, 80);
         return o;
       };
       render.__themeHub546 = true;
     }
   }catch(e){}
 
-  var n = 0;
-  (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
+  // Single boot — no 8x tick rewrite
+  bootOnce();
+  setTimeout(function(){ if (!state.booted) bootOnce(); }, 300);
 
   window.__themeHub546api = {
     open: openHub,
@@ -344,5 +340,5 @@
     highlightSelected: highlightSelected,
     releaseOpenLock: releaseOpenLock
   };
-  console.log('theme-hub-v546.4 active (UI-only; no pick/close ownership)');
+  console.log('theme-hub-v546.5 active (single boot; no render rewrite)');
 })();
