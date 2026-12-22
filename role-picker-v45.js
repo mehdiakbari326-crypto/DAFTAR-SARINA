@@ -1,24 +1,25 @@
-/* role-picker-v45.8: 5.14.78
- * - Legacy migration only after verified primary write
- * - requireRole / assertRole real access control
- * - Side effects recorded only after successful execution
- * - Focus trap + single modal instance
- * - storageSet returns write_fail | readback_fail | ok
+/* role-picker-v45.9: 5.14.79
+ * - Parent-only device role change (assertRole('parent') === 'parent')
+ * - requireParent / assertParent for management ops
+ * - storage: missing | read_fail | write_fail | readback_fail | ok
+ * - commitRole owns side effects; setDeviceRole does not re-fire notifs
  */
 (function(){
-  if (window.__rolePicker458) return;
-  window.__rolePicker458 = true;
+  if (window.__rolePicker459) return;
+  window.__rolePicker459 = true;
 
   var ROLE_KEY = 'daftar-device-role-v2';
   var LEGACY_KEYS = ['daftar-device-role', 'device-role', 'sarina-device-role', 'role'];
   var lastSideEffectRole = '';
   var lastSideEffectError = '';
   var lastMigrateError = '';
+  var lastStorageError = '';
   var gateObserver = null;
   var gateTimer = null;
   var bootDone = false;
   var watchStarted = false;
   var ensuring = false;
+  var committing = false;
 
   function normalizeRole(r){
     r = String(r || '').trim().toLowerCase();
@@ -27,16 +28,37 @@
     return '';
   }
 
-  function storageGet(key){
-    try{ return localStorage.getItem(key); }catch(e){ return null; }
+  /** @returns {{status:'ok'|'missing'|'read_fail', value:string|null}} */
+  function storageGetRaw(key){
+    try{
+      var v = localStorage.getItem(key);
+      if (v === null || v === undefined) return { status: 'missing', value: null };
+      return { status: 'ok', value: String(v) };
+    }catch(e){
+      lastStorageError = String(e && e.message || e);
+      return { status: 'read_fail', value: null };
+    }
   }
+
+  function storageGet(key){
+    var r = storageGetRaw(key);
+    return r.status === 'ok' ? r.value : null;
+  }
+
+  /** @returns {'ok'|'write_fail'|'readback_fail'} */
   function storageSet(key, val){
     try{
       localStorage.setItem(key, val);
-    }catch(e){ return 'write_fail'; }
-    if (storageGet(key) !== String(val)) return 'readback_fail';
+    }catch(e){
+      lastStorageError = String(e && e.message || e);
+      return 'write_fail';
+    }
+    var rb = storageGetRaw(key);
+    if (rb.status === 'read_fail') return 'readback_fail';
+    if (rb.status !== 'ok' || rb.value !== String(val)) return 'readback_fail';
     return 'ok';
   }
+
   function storageRemove(key){
     try{ localStorage.removeItem(key); }catch(e){}
   }
@@ -44,12 +66,22 @@
   function getRole(){
     lastMigrateError = '';
     try{
-      var primary = normalizeRole(storageGet(ROLE_KEY));
+      var prim = storageGetRaw(ROLE_KEY);
+      if (prim.status === 'read_fail') {
+        lastMigrateError = 'read_fail';
+        return '';
+      }
+      var primary = normalizeRole(prim.value);
       if (primary) return primary;
 
       var found = '';
       for (var i = 0; i < LEGACY_KEYS.length; i++) {
-        var cand = normalizeRole(storageGet(LEGACY_KEYS[i]));
+        var leg = storageGetRaw(LEGACY_KEYS[i]);
+        if (leg.status === 'read_fail') {
+          lastMigrateError = 'read_fail';
+          return '';
+        }
+        var cand = normalizeRole(leg.value);
         if (!cand) continue;
         if (found && found !== cand) {
           lastMigrateError = 'conflict';
@@ -61,7 +93,7 @@
 
       var st = storageSet(ROLE_KEY, found);
       if (st !== 'ok') {
-        lastMigrateError = st || 'write_fail';
+        lastMigrateError = st;
         return '';
       }
       for (var j = 0; j < LEGACY_KEYS.length; j++) storageRemove(LEGACY_KEYS[j]);
@@ -91,6 +123,14 @@
       return false;
     }
     return res.role;
+  }
+
+  function requireParent(){
+    return requireRole('parent');
+  }
+
+  function assertParent(){
+    return assertRole('parent') === 'parent' ? 'parent' : false;
   }
 
   function setRoleRaw(role){
@@ -265,34 +305,67 @@
     }
   }
 
-  function commitRole(role){
+  /** Official path: first install OR parent-authorized change */
+  function commitRole(role, opts){
+    opts = opts || {};
     role = normalizeRole(role);
     if (!role) return '';
-    var saved = setRoleRaw(role);
-    if (!saved) {
-      showStoreError('\u0630\u062e\u06cc\u0631\u0647\u200c\u0633\u0627\u0632\u06cc \u0646\u0642\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f');
-      return '';
-    }
-    syncGlobals(saved);
-    applyRoleSideEffects(saved);
-    ensureOverlay();
+    if (committing) return getRole();
+    committing = true;
     try{
-      var btn = document.querySelector('main button, #app button, [data-act]');
-      if (btn && btn.focus) setTimeout(function(){ try{ btn.focus(); }catch(e){} }, 40);
-    }catch(e){}
-    return saved;
+      var cur = getRole();
+      // Changing an existing role requires Parent
+      if (cur && cur !== role) {
+        if (assertRole('parent') !== 'parent') return '';
+      }
+      var saved = setRoleRaw(role);
+      if (!saved) {
+        showStoreError('\u0630\u062e\u06cc\u0631\u0647\u200c\u0633\u0627\u0632\u06cc \u0646\u0642\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f');
+        return '';
+      }
+      syncGlobals(saved);
+      applyRoleSideEffects(saved);
+      ensureOverlay();
+      try{
+        var btn = document.querySelector('main button, #app button, [data-act]');
+        if (btn && btn.focus) setTimeout(function(){ try{ btn.focus(); }catch(e){} }, 40);
+      }catch(e){}
+      return saved;
+    } finally {
+      committing = false;
+    }
+  }
+
+  /** Parent-only explicit role change API */
+  function changeDeviceRole(next){
+    if (assertRole('parent') !== 'parent') return '';
+    next = normalizeRole(next);
+    if (!next) return '';
+    return commitRole(next);
   }
 
   function patchSetRole(){
     var _set = (typeof setDeviceRole === 'function' && !setDeviceRole.__role45) ? setDeviceRole : null;
     var wrapped = function(role){
+      role = normalizeRole(role);
+      if (!role) return '';
+      var cur = getRole();
+      // After a role exists, only Parent may change it
+      if (cur && cur !== role) {
+        if (assertRole('parent') !== 'parent') return '';
+      }
       var saved = commitRole(role);
       if (!saved) return '';
+      // Call main app path without re-running notif side effects
       if (_set) {
-        var prev = window.__roleSideEffectSuppress;
-        window.__roleSideEffectSuppress = true;
-        try{ _set(saved); }catch(e){}
-        window.__roleSideEffectSuppress = prev;
+        try{
+          // Temporarily mark so guarded notif fns no-op if main still calls them
+          window.__roleSideEffectSuppress = true;
+          _set(saved);
+        }catch(e){}
+        finally {
+          window.__roleSideEffectSuppress = false;
+        }
       } else {
         try{ if (typeof render === 'function') render(); }catch(e){}
       }
@@ -359,14 +432,14 @@
     }
     if (t.id === 'changeDeviceRoleBtn' || (t.closest && t.closest('#changeDeviceRoleBtn'))) {
       e.preventDefault(); e.stopPropagation();
-      if (!assertRole('parent') && !assertRole()) return;
+      // Parent-only — exact check (5.14.79 fix)
+      if (assertRole('parent') !== 'parent') return;
       var cur = getRole();
       if (!cur) return;
       var next = cur === 'parent' ? 'child' : 'parent';
       var msg = next === 'child' ? '\u062a\u0628\u0644\u062a \u0633\u0627\u0631\u06cc\u0646\u0627 \u0634\u0648\u062f\u061f' : '\u06af\u0648\u0634\u06cc \u0648\u0627\u0644\u062f\u06cc\u0646 \u0634\u0648\u062f\u061f';
       if (!confirm(msg)) return;
-      if (typeof setDeviceRole === 'function') setDeviceRole(next);
-      else commitRole(next);
+      changeDeviceRole(next);
       return;
     }
     var btn = t.closest ? t.closest('[data-act="pick-role"]') : null;
@@ -374,6 +447,7 @@
       var r = normalizeRole(btn.getAttribute('data-r'));
       if (r === 'child' || r === 'parent') {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        // First install only path via setDeviceRole/commitRole (no role yet)
         if (typeof setDeviceRole === 'function') setDeviceRole(r);
         else commitRole(r);
       }
@@ -478,16 +552,20 @@
     getRole: getRole,
     requireRole: requireRole,
     assertRole: assertRole,
+    requireParent: requireParent,
+    assertParent: assertParent,
     hasValidRole: hasValidRole,
     setRole: setRoleRaw,
     commitRole: commitRole,
+    changeDeviceRole: changeDeviceRole,
     normalizeRole: normalizeRole,
     forcePickerIfNeeded: forcePickerIfNeeded,
     applyRoleSideEffects: applyRoleSideEffects,
     ensureOverlay: ensureOverlay,
     lastSideEffectError: function(){ return lastSideEffectError; },
-    lastMigrateError: function(){ return lastMigrateError; }
+    lastMigrateError: function(){ return lastMigrateError; },
+    lastStorageError: function(){ return lastStorageError; }
   };
 
-  console.log('role-picker-v45.8 active (5.14.78), role=', getRole() || '(none — GATE)');
+  console.log('role-picker-v45.9 active (5.14.79), role=', getRole() || '(none — GATE)');
 })();
