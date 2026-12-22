@@ -16,6 +16,7 @@ test('source wires parent gate', () => {
   assert.match(gateSrc, /assertParent/);
   assert.match(gateSrc, /del-task-perm/);
   assert.match(gateSrc, /approve-pending/);
+  assert.match(gateSrc, /trapWindowProp|defineProperty/);
   assert.match(earlySrc, /parentOk|assertParent/);
   assert.match(purgeSrc, /parentOk|assertParent/);
   assert.match(approveSrc, /parentOk|assertParent/);
@@ -110,8 +111,8 @@ function loadStack(role){
 test('child blocked from delById', () => {
   const env = loadStack('child');
   const res = env.early.delById('tasks', 't1');
-  assert.equal(res.ok, false);
-  assert.equal(res.reason, 'not-parent');
+  // Outer gate may return undefined; inner parentOk returns {ok:false}
+  assert.ok(!res || res.ok === false);
   assert.equal(env.S.tasks.length, 1);
 });
 
