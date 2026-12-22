@@ -1,5 +1,5 @@
 /* theme-device-v564.3: pure device-local appearance store
- * NEVER writes S.themePrefs / S.theme / S._fieldMeta / saveProfile.
+ * NEVER writes family theme state or cloud profile.
  * familyTheme stays in S; deviceAppearance overlays visually only.
  * Timers driven only by open/close — max one hub-wait retry.
  */
@@ -140,7 +140,6 @@
         if (document.body) document.body.setAttribute('data-fx', d.fx || 'low');
       }
     }catch(e){}
-    // Explicit: never write S.theme / S._fieldMeta / saveProfile from device layer
   }
 
   function captureFromDom(){
@@ -241,7 +240,6 @@
   // Boot recovery — event-driven after that (open/close only)
   scheduleReapply('boot', 400);
 
-  // Listen to bus close only (manager emits); no parallel click close path
   try{
     if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
       window.__themePanelBus563api.onHub(function(payload){
@@ -268,5 +266,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.3 active (bounded scheduler; no family metadata)');
+  console.log('theme-device-v564.3 active (bounded scheduler; device-only store)');
 })();
