@@ -1,9 +1,10 @@
-/* role-picker-v45.3: 5.14.71
- * P1: single side-effect path — never call applyRoleSideEffects + setDeviceRole together
- * P2: migration-safe getRole; only parent|child accepted
+/* role-picker-v45.4: 5.14.75
+ * Side effects only on real role change (lastSideEffectRole)
+ * Main-app setDeviceRole may still run; dedupe prevents double notifications
  */
 (function(){
-  if (window.__rolePicker453) return;
+  if (window.__rolePicker454) return;
+  window.__rolePicker454 = true;
   window.__rolePicker453 = true;
   window.__rolePicker452 = true;
   window.__rolePicker451 = true;
@@ -117,14 +118,13 @@
     }catch(e){}
   }
 
-  /** Single-fire side effects — dedupe same role within 2s */
+  /** Side effects only when role actually changes */
   function applyRoleSideEffects(role){
     role = normalizeRole(role);
-    if (!role) return;
-    var now = Date.now();
-    if (role === lastSideEffectRole && (now - lastSideEffectAt) < 2000) return;
+    if (!role) return false;
+    if (role === lastSideEffectRole) return false;
     lastSideEffectRole = role;
-    lastSideEffectAt = now;
+    lastSideEffectAt = Date.now();
     try{
       if (role === 'parent') {
         if (typeof isParent !== 'undefined') isParent = true;
@@ -134,6 +134,7 @@
         if (typeof scheduleSarinaReminders === 'function') scheduleSarinaReminders();
       }
     }catch(e){}
+    return true;
   }
 
   function commitRole(role){
@@ -148,8 +149,10 @@
   function patchSetRole(){
     var _set = (typeof setDeviceRole === 'function' && !setDeviceRole.__role45) ? setDeviceRole : null;
     var wrapped = function(role){
+      // commitRole owns storage + side effects once
       role = commitRole(role);
       if (_set) {
+        // Main app may also try side effects; our lastSideEffectRole blocks duplicates
         try{ _set(role); }catch(e){}
       } else {
         try{ if (typeof render === 'function') render(); }catch(e){}
@@ -199,7 +202,6 @@
         ? '\u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647 \u00ab\u062a\u0628\u0644\u062a \u0633\u0627\u0631\u06cc\u0646\u0627\u00bb \u0634\u0648\u062f\u061f\n\u0646\u0648\u062a\u06cc\u0641 \u062a\u0634\u0648\u06cc\u0642\u06cc \u0641\u0642\u0637 \u0627\u06cc\u0646\u062c\u0627 \u0645\u06cc\u200c\u0622\u06cc\u062f.'
         : '\u0627\u06cc\u0646 \u062f\u0633\u062a\u06af\u0627\u0647 \u00ab\u06af\u0648\u0634\u06cc \u0648\u0627\u0644\u062f\u06cc\u0646\u00bb \u0634\u0648\u062f\u061f\n\u0646\u0648\u062a\u06cc\u0641 \u062a\u0634\u0648\u06cc\u0642\u06cc \u0642\u0637\u0639 \u0645\u06cc\u200c\u0634\u0648\u062f.';
       if (!confirm(msg)) return;
-      // single path via setDeviceRole (includes side effects once)
       if (typeof setDeviceRole === 'function') setDeviceRole(next);
       else commitRole(next);
       try{ showToast(next === 'child' ? '\u062a\u0628\u0644\u062a \u0633\u0627\u0631\u06cc\u0646\u0627 \u0634\u062f \ud83e\udd84' : '\u062d\u0627\u0644\u062a \u0648\u0627\u0644\u062f\u06cc\u0646'); }catch(e){}
@@ -211,7 +213,6 @@
       var r = normalizeRole(btn.getAttribute('data-r'));
       if (r === 'child' || r === 'parent') {
         e.preventDefault(); e.stopPropagation();
-        // single path — setDeviceRole commits + side-effects once
         if (typeof setDeviceRole === 'function') setDeviceRole(r);
         else commitRole(r);
         ensureOverlay();
@@ -256,5 +257,5 @@
     applyRoleSideEffects: applyRoleSideEffects
   };
 
-  console.log('role-picker-v45.3 active (single side-effect), role=', getRole() || '(none)');
+  console.log('role-picker-v45.4 active (role-change side-effects), role=', getRole() || '(none)');
 })();
