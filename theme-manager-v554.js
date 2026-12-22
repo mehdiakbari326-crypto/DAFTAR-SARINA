@@ -169,9 +169,7 @@
             localStorage.setItem('sarina-theme', tid);
           }
         }catch(err){}
-        // Do NOT force-close the hub on pick — user may want to tweak more.
-        // Closing is only via theme-close / explicit closeHub.
-        // Still release any sticky open lock so re-open works later.
+        // Keep hub open after pick; only release sticky open lock
         try{ releaseHubLock(); }catch(err){}
       }
     }
@@ -223,7 +221,7 @@
   setTimeout(stripMascotUi, 2500);
   setTimeout(stripMascotUi, 6000);
 
-  // Stuck-lock recovery without setInterval (vm/test safe)
+  // Stuck-lock recovery via chained timeouts (vm/test safe)
   function scheduleLockWatch(n){
     if (n > 12) return;
     setTimeout(function(){
