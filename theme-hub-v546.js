@@ -1,6 +1,7 @@
-/* theme-hub-v546: 8 presets; refreshChips; buildCount; no render rebuild */
+/* theme-hub-v546.2: 8 presets; scrollable panel; close always releases lock */
 (function(){
-  if (window.__themeHub546) return;
+  if (window.__themeHub546v2) return;
+  window.__themeHub546v2 = true;
   window.__themeHub546 = true;
   window.__themeOwner546 = true;
 
@@ -28,6 +29,18 @@
 
   var state = { open: false, decor: 'none', anim: 'low' };
 
+  function releaseOpenLock(){
+    try{
+      window.__themeHubOpenLock = false;
+      window.__themeHubOpenLockAt = 0;
+    }catch(e){}
+    try{
+      if (window.__themeManager554api && typeof window.__themeManager554api.releaseHubLock === 'function') {
+        window.__themeManager554api.releaseHubLock();
+      }
+    }catch(e){}
+  }
+
   function getThemeId(){
     try{
       var id = (typeof S !== 'undefined' && S && S.theme) || localStorage.getItem('sarina-theme') || 'princess';
@@ -40,37 +53,86 @@
   }
 
   function ensureCss(){
-    if (document.getElementById('theme-hub-v546-css')) return;
-    var st = document.createElement('style');
-    st.id = 'theme-hub-v546-css';
+    var st = document.getElementById('theme-hub-v546-css');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'theme-hub-v546-css';
+      document.head.appendChild(st);
+    }
     var themeRules = PRESETS.map(function(t){
       return '[data-theme="'+t.id+'"]{--bg:'+t.bg+';--ink:'+t.ink+';--accent:'+t.accent+';--accent-soft:'+t.soft+';--line:'+t.line+';--hero:'+t.hero+'}'+
         '[data-theme="'+t.id+'"] .hero,[data-theme="'+t.id+'"] .fun-hero{background:'+t.hero+'!important}';
     }).join('');
     st.textContent = [
       themeRules,
-      '#themeHub546{direction:rtl;padding:12px 12px 28px;max-width:520px;margin:0 auto}',
+      /* Scrollable theme panel — critical for mobile */
+      '#shThemePanel, #themeHubHost546{',
+      '  display:block;',
+      '  max-height:min(78vh, 720px);',
+      '  overflow-y:auto!important;',
+      '  overflow-x:hidden!important;',
+      '  -webkit-overflow-scrolling:touch;',
+      '  overscroll-behavior:contain;',
+      '  touch-action:pan-y;',
+      '  pointer-events:auto!important;',
+      '  position:relative;',
+      '  z-index:40;',
+      '}',
+      'body.theme-hub-open{',
+      '  /* keep page from jumping; panel itself scrolls */',
+      '  overscroll-behavior:none;',
+      '}',
+      'body.theme-hub-open #shThemePanel,',
+      'body.theme-hub-open #themeHubHost546{',
+      '  max-height:min(78vh, 720px);',
+      '  overflow-y:auto!important;',
+      '}',
+      '#themeHub546{',
+      '  direction:rtl;',
+      '  padding:12px 12px 40px;',
+      '  max-width:520px;',
+      '  margin:0 auto;',
+      '  pointer-events:auto!important;',
+      '  touch-action:manipulation;',
+      '}',
       '#themeHub546 h2{margin:0 0 8px;font-size:18px}',
       '#themeHub546 .th-sec{margin:16px 0;padding:12px;border-radius:18px;background:var(--surface,#fff);border:1px solid var(--line,#EDE4FF)}',
       '#themeHub546 .th-sec h3{margin:0 0 10px;font-size:14px}',
       '#themeHub546 .th-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
-      '#themeHub546 .th-card{border:2px solid var(--line,#EDE4FF);border-radius:16px;padding:10px;text-align:center;background:#fff;cursor:pointer}',
+      '#themeHub546 .th-card{',
+      '  border:2px solid var(--line,#EDE4FF);',
+      '  border-radius:16px;',
+      '  padding:10px;',
+      '  text-align:center;',
+      '  background:#fff;',
+      '  cursor:pointer;',
+      '  pointer-events:auto!important;',
+      '  touch-action:manipulation;',
+      '  -webkit-tap-highlight-color:rgba(155,109,255,.2);',
+      '  user-select:none;',
+      '}',
       '#themeHub546 .th-card.on{border-color:var(--accent,#9B6DFF);outline:2px solid var(--accent,#9B6DFF);background:var(--accent-soft,#F3ECFF)}',
-      '#themeHub546 .th-swatch{height:56px;border-radius:12px;margin-bottom:8px}',
-      '#themeHub546 .th-name{font-weight:800;font-size:13px}',
-      '#themeHub546 .th-sub{font-size:11px;opacity:.75;margin-top:2px}',
+      '#themeHub546 .th-swatch{height:56px;border-radius:12px;margin-bottom:8px;pointer-events:none}',
+      '#themeHub546 .th-name{font-weight:800;font-size:13px;pointer-events:none}',
+      '#themeHub546 .th-sub{font-size:11px;opacity:.75;margin-top:2px;pointer-events:none}',
       '#themeHub546 .th-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
-      '#themeHub546 .th-chip{border-radius:999px;padding:6px 12px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700}',
+      '#themeHub546 .th-chip{',
+      '  border-radius:999px;padding:6px 12px;border:1px solid var(--line);',
+      '  background:#fff;font-size:12px;font-weight:700;',
+      '  cursor:pointer;pointer-events:auto!important;touch-action:manipulation;',
+      '}',
       '#themeHub546 .th-chip.on{background:var(--accent-soft);border-color:var(--accent)}',
       '#themeHub546 .th-actions{display:flex;gap:8px;margin-top:12px}',
-      '#themeHub546 .th-actions button{flex:1;border-radius:14px;padding:12px;font-weight:800;border:none;background:var(--accent,#9B6DFF);color:#fff}',
+      '#themeHub546 .th-actions button{flex:1;border-radius:14px;padding:12px;font-weight:800;border:none;background:var(--accent,#9B6DFF);color:#fff;cursor:pointer;pointer-events:auto!important}',
       '#themeHub546 .th-actions button.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}',
       '#themeHub546 .th-preview{border-radius:16px;padding:14px;background:var(--hero,linear-gradient(145deg,#FF6BCB,#FFD36E));color:#fff;font-weight:800}',
       '#shMascotOpen,#shMascotPanel,#shMascotBtn{display:none!important}',
       '.sh-mini #shMascotOpen{display:none!important}',
-      'body.theme-hub-open .foot [data-special="mascot"]{display:none!important}'
+      'body.theme-hub-open .foot [data-special="mascot"]{display:none!important}',
+      /* Kill any full-screen invisible overlay that blocks taps inside hub */
+      'body.theme-hub-open .modal-backdrop,',
+      'body.theme-hub-open .overlay-block{pointer-events:none!important}'
     ].join('');
-    document.head.appendChild(st);
   }
 
   function applyThemeLocal(id, opts){
@@ -159,6 +221,11 @@
     var panel = document.getElementById('shThemePanel');
     if (panel) {
       panel.style.display = 'block';
+      panel.style.visibility = 'visible';
+      panel.style.opacity = '1';
+      panel.style.pointerEvents = 'auto';
+      panel.style.maxHeight = 'min(78vh, 720px)';
+      panel.style.overflowY = 'auto';
       if (opts.force || !panel.dataset.themeHub546 || !panel.querySelector('#themeHub546')) {
         panel.innerHTML = buildHubHtml();
         panel.dataset.themeHub546 = '1';
@@ -180,6 +247,9 @@
       main.insertBefore(box, main.firstChild);
     }
     box.style.display = 'block';
+    box.style.pointerEvents = 'auto';
+    box.style.maxHeight = 'min(78vh, 720px)';
+    box.style.overflowY = 'auto';
     if (opts.force || !box.querySelector('#themeHub546')) {
       box.innerHTML = buildHubHtml();
       try{ window.__themeHubBuildCount = (window.__themeHubBuildCount || 0) + 1; }catch(e){}
@@ -193,10 +263,8 @@
     state.open = false;
     try{
       document.body.classList.remove('theme-hub-open');
-      window.__themeHubOpenLock = false;
-    }catch(e){
-      try{ window.__themeHubOpenLock = false; }catch(err){}
-    }
+    }catch(e){}
+    releaseOpenLock();
     var panel = document.getElementById('shThemePanel');
     if (panel) { panel.style.display = 'none'; }
     var host = document.getElementById('themeHubHost546');
@@ -221,7 +289,6 @@
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
-    // External theme open owned solely by theme-manager-v554 (do not openHub here)
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick') {
       e.preventDefault(); e.stopPropagation();
@@ -291,6 +358,6 @@
   var n = 0;
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
-  window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId };
-  console.log('theme-hub-v546 active (close releases open-lock)');
+  window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId, releaseOpenLock: releaseOpenLock };
+  console.log('theme-hub-v546.2 active (scrollable panel + lock release)');
 })();
