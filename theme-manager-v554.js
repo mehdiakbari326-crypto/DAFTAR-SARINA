@@ -1,9 +1,9 @@
-/* theme-manager-v554.5: sole owner + final appearance coordinator
- * Order: 1) family theme id  2) device overlay prefs
+/* theme-manager-v554.6: sole owner + final appearance coordinator
+ * Order: 1) family theme id  2) device overlay prefs (only if meaningful)
  */
 (function(){
-  if (window.__themeManager554v5) return;
-  window.__themeManager554v5 = true;
+  if (window.__themeManager554v6) return;
+  window.__themeManager554v6 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -72,6 +72,13 @@
         if (d === 'none') return false;
         if (d === 'block' || d === 'flex') return true;
         try{
+          if (typeof getComputedStyle === 'function') {
+            var cs = getComputedStyle(el);
+            if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+            if (cs && (cs.display === 'block' || cs.display === 'flex')) return true;
+          }
+        }catch(e){}
+        try{
           if (el.offsetParent) return true;
           if (el.getClientRects && el.getClientRects().length) return true;
         }catch(e){}
@@ -86,6 +93,8 @@
         if (host && host.querySelector && host.querySelector('#themeHub546')) hasHub = true;
       }catch(e){}
 
+      // Prefer state machine agreement with body class
+      if (panelState === 'closed' && !bodyOpen) return false;
       if (bodyOpen && (panelVis || hostVis)) return true;
       if (!bodyOpen) return false;
       if (bodyOpen && hasHub) return true;
@@ -93,8 +102,6 @@
     return false;
   }
 
-  // Single final apply path: Family theme id → Device overlay (never reverse)
-  // forceThemeId: explicit id from pick (bypasses debounce)
   function applyFinalAppearance(reason, forceThemeId){
     try{
       var now = Date.now();
@@ -110,7 +117,6 @@
           'princess')
       );
 
-      // 1) Family theme
       var hub = window.__themeHub546api;
       if (hub && typeof hub.applyVisual === 'function') {
         hub.applyVisual(tid);
@@ -121,14 +127,14 @@
         }catch(e){}
       }
 
-      // 2) Device overlay (prefs only — must not overwrite family theme id)
+      // Device overlay ONLY when meaningful marks (never default wipe)
       var dev = window.__themeDevice564api;
-      if (dev && typeof dev.applyOverlayPrefs === 'function') {
-        dev.applyOverlayPrefs(dev.read ? dev.read() : null);
-      } else if (dev && typeof dev.applyVisualOnly === 'function') {
+      if (dev) {
         var d = dev.read ? dev.read() : null;
-        if (d && dev.hasDeviceMarks && dev.hasDeviceMarks(d)) {
-          dev.applyVisualOnly(d);
+        var marks = d && dev.hasDeviceMarks && dev.hasDeviceMarks(d);
+        if (marks) {
+          if (typeof dev.applyOverlayPrefs === 'function') dev.applyOverlayPrefs(d);
+          else if (typeof dev.applyVisualOnly === 'function') dev.applyVisualOnly(d);
         }
       }
 
@@ -414,5 +420,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.5 active (final appearance coordinator)');
+  console.log('theme-manager-v554.6 active (gated overlay + visibility)');
 })();
