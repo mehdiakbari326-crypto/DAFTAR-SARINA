@@ -48,8 +48,13 @@ test('manager owns theme-pick with stopImmediatePropagation', () => {
 });
 
 test('manager has real visibility parent-chain check', () => {
-  assert.match(mgrSrc, /parentElement|offsetParent/);
-  assert.match(mgrSrc, /getComputedStyle/);
+  assert.match(mgrSrc, /parentElement|getComputedStyle/);
+  assert.match(mgrSrc, /allHidden/);
+});
+
+test('device has strict color sanitize', () => {
+  assert.match(devSrc, /sanitizeColor/);
+  assert.match(devSrc, /#\(\[0-9a-fA-F\]/);
 });
 
 test('role picker single side-effect path', () => {
@@ -204,17 +209,40 @@ test('device hasDeviceMarks ignores pure defaults', () => {
   assert.equal(dapi.hasDeviceMarks({ accent: '#f00' }), true);
 });
 
+test('color sanitize accepts hex/rgb rejects garbage', () => {
+  const { ctx } = makeCtx({ runTimersImmediately: true });
+  const dapi = ctx.window.__themeDevice564api;
+  assert.equal(dapi.sanitizeColor('#abc'), '#abc');
+  assert.equal(dapi.sanitizeColor('#AABBCC'), '#aabbcc');
+  assert.equal(dapi.sanitizeColor('rgb(1,2,3)'), 'rgb(1,2,3)');
+  assert.equal(dapi.sanitizeColor('javascript:alert(1)'), '');
+  assert.equal(dapi.sanitizeColor('red'), '');
+  assert.equal(dapi.sanitizeColor(''), '');
+  const clean = dapi.sanitize({ accent: 'not-a-color', bg: '#ff00aa', radius: 99 });
+  assert.equal(clean.accent, '');
+  assert.equal(clean.bg, '#ff00aa');
+  assert.equal(clean.radius, 32); // clamped
+});
+
+test('visibility: body class open but all panels display:none → not visible', () => {
+  const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
+  const api = ctx.window.__themeManager554api;
+  bodyClass.add('theme-hub-open');
+  el('shThemePanel').style.display = 'none';
+  el('themeHubHost546').style.display = 'none';
+  el('themeHub546').style.display = 'none';
+  assert.equal(api.isHubPanelVisible(), false, 'explicit hide beats body class');
+});
+
 test('controlled timer: open then close before lock timeout still reopens', () => {
   const { ctx, bodyClass, flushTimers } = makeCtx({ runTimersImmediately: false });
   const api = ctx.window.__themeManager554api;
   api.openHubOnce();
   assert.equal(api.getPanelState(), 'open');
   assert.ok(bodyClass.has('theme-hub-open'));
-  // close before 400ms lock release timer fires
   api.closeHubOnce();
   assert.equal(api.getPanelState(), 'closed');
   assert.equal(bodyClass.has('theme-hub-open'), false);
-  // reopen immediately (race)
   api.openHubOnce();
   assert.equal(api.getPanelState(), 'open');
   assert.ok(bodyClass.has('theme-hub-open'));
@@ -270,13 +298,11 @@ test('role migration from legacy key', () => {
   };
   ctx.localStorage = ctx.window.localStorage;
   ctx.window.document = ctx.document;
-  // seed legacy key only
   store['daftar-device-role'] = 'parent';
   vm.createContext(ctx);
   vm.runInContext(roleSrc, ctx);
   const api = ctx.window.__rolePicker45api;
   assert.equal(api.getRole(), 'parent');
-  // migrated to v2 key
   assert.equal(store['daftar-device-role-v2'], 'parent');
 });
 
