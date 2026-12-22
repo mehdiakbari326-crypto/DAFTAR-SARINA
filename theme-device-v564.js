@@ -1,10 +1,11 @@
-/* theme-device-v564.6: validated device overlay (5.14.70)
- * - clamp radius/opacity/enums on read+write
+/* theme-device-v564.7: 5.14.72
+ * - strict color validation: only #hex / rgb(a) accepted for accent & bg
+ * - clamp radius/opacity/enums; reject invalid themeId
  * - boot reapply when marks exist (restart preserve)
  */
 (function(){
-  if (window.__themeDevice564v6) return;
-  window.__themeDevice564v6 = true;
+  if (window.__themeDevice564v7) return;
+  window.__themeDevice564v7 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
@@ -17,6 +18,9 @@
   var ALLOWED_ANIM = { low:1, mid:1, high:1 };
   var ALLOWED_FX = { low:1, mid:1, high:1, off:1 };
   var ALLOWED_SHADOW = { none:1, low:1, mid:1, high:1 };
+  var ALLOWED_THEME = {
+    princess:1, galaxy:1, rainbow:1, garden:1, ocean:1, strawberry:1, winter:1, sunset:1
+  };
 
   function clamp(n, min, max, fallback){
     n = Number(n);
@@ -26,12 +30,31 @@
     return n;
   }
 
+  /** Accept only #rgb/#rrggbb/#rrggbbaa or rgb()/rgba(); else empty */
+  function sanitizeColor(c){
+    c = String(c || '').trim();
+    if (!c) return '';
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c)) {
+      return c.toLowerCase();
+    }
+    if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(c)) {
+      return c.replace(/\s+/g, '');
+    }
+    return '';
+  }
+
+  function sanitizeThemeId(id){
+    id = String(id || '').trim().toLowerCase().replace(/[^a-z0-9\-_]/g, '');
+    if (ALLOWED_THEME[id]) return id;
+    return '';
+  }
+
   function sanitize(d){
     d = d || {};
     var out = defaultAppearance();
-    out.themeId = String(d.themeId || '').slice(0, 40);
-    out.accent = String(d.accent || '').slice(0, 32);
-    out.bg = String(d.bg || '').slice(0, 32);
+    out.themeId = sanitizeThemeId(d.themeId);
+    out.accent = sanitizeColor(d.accent);
+    out.bg = sanitizeColor(d.bg);
     out.radius = clamp(d.radius, 8, 32, 16);
     out.decor = ALLOWED_DECOR[d.decor] ? d.decor : 'none';
     out.anim = ALLOWED_ANIM[d.anim] ? d.anim : 'low';
@@ -270,7 +293,6 @@
     }
   }catch(e){}
 
-  // Restart / cold boot: re-apply local overlay after short delay
   setTimeout(function(){
     try{
       var d = read();
@@ -283,6 +305,8 @@
     read: read,
     write: write,
     sanitize: sanitize,
+    sanitizeColor: sanitizeColor,
+    sanitizeThemeId: sanitizeThemeId,
     applyVisualOnly: applyVisualOnly,
     applyOverlayPrefs: applyOverlayPrefs,
     captureFromDom: captureFromDom,
@@ -295,5 +319,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.6 active (validated + restart reapply)');
+  console.log('theme-device-v564.7 active (strict color validation)');
 })();
