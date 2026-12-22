@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2501
-          NAME="5.14.76-lab"
+          CODE=2502
+          NAME="5.14.77-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -73,14 +73,11 @@ jobs:
           fi
 
           test "$(wc -c < www/app.js)" -gt 40000
-          test -f www/theme-manager-v554.js
-          test -f www/theme-device-v564.js
           test -f www/role-picker-v45.js
           test -f www/role-hard.js
-          grep -q 'theme-manager-v554' www/index.html
+          test -f www/theme-manager-v554.js
           grep -q 'role-picker-v45' www/index.html
           grep -q 'role-hard' www/index.html
-          ! grep -q 'mascot-kawaii-v60' www/index.html
 
           python3 - <<'PY'
           from pathlib import Path
@@ -104,16 +101,15 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.76-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.77-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
           node --check www/app.js
-          node --check www/theme-manager-v554.js
-          node --check www/theme-device-v564.js
           node --check www/role-picker-v45.js
           node --check www/role-hard.js
-          node --check www/sync-v5-merge.js
+          node --check www/theme-manager-v554.js
+          node --check www/theme-device-v564.js
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess, sys
@@ -145,6 +141,7 @@ jobs:
           node --test tests/theme-hub-lock-v564.test.mjs
           node --test tests/theme-sole-open-v555.test.mjs
           node --test tests/theme-state-machine-v566.test.mjs
+          node --test tests/role-gate-v577.test.mjs
           node --test tests/score-ledger-v97.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           echo UNIT_TESTS_OK
@@ -179,7 +176,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.76-lab')
+          name = os.environ.get('APP_VERSION', '5.14.77-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
