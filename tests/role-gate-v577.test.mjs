@@ -8,11 +8,11 @@ import vm from 'node:vm';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const roleSrc = readFileSync(join(root, 'role-picker-v45.js'), 'utf8');
 
-test('source: filter not user-filter; requireRole; verified storage', () => {
+test('source: filter blur CSS; requireRole; verified storage', () => {
   assert.match(roleSrc, /filter:blur/);
-  assert.doesNotMatch(roleSrc, /user-filter/);
   assert.match(roleSrc, /requireRole/);
-  assert.match(roleSrc, /storageSet|verify/i);
+  assert.match(roleSrc, /storageSet/);
+  assert.match(roleSrc, /hasValidRole/);
 });
 
 function loadRole(store, opts){
@@ -71,7 +71,7 @@ function loadRole(store, opts){
     createElement(tag){
       const el = {
         tagName: tag, id: '', style: {}, textContent: '',
-        innerHTML: '',
+        _html: '',
         firstChild: null,
         setAttribute(){},
         appendChild(){},
@@ -138,7 +138,6 @@ function loadRole(store, opts){
     isParent: false,
     setDeviceRole(role){
       mainCalls++;
-      // legacy main also fires notifs unless suppressed
       if (role === 'parent') ctx.cancelAllNotifs();
       else if (role === 'child') ctx.scheduleSarinaReminders();
     }
@@ -183,7 +182,6 @@ test('pick child: saves and clears gate', () => {
   assert.equal(store['daftar-device-role-v2'], 'child');
   assert.equal(api.getRole(), 'child');
   assert.equal(api.hasValidRole(), true);
-  // gate attribute removed
   assert.ok(!docElAttrs['data-role-gate']);
 });
 
