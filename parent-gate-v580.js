@@ -1,11 +1,11 @@
-/* parent-gate-v580.1 (5.14.81): central Parent-only access control
- * Property traps protect mutation APIs as soon as they are assigned —
- * authorization must not depend only on delayed polling.
+/* parent-gate-v580.2 (5.14.82): central Parent-only access control
+ * Property traps with installation status; fail-closed when unguardable.
  */
 (function(){
-  if (window.__parentGate580v1) return;
-  window.__parentGate580v1 = true;
+  if (window.__parentGate580v2) return;
+  window.__parentGate580v2 = true;
   window.__parentGate580 = true;
+  window.__parentGate580v1 = true;
 
   var PARENT_ONLY_ACTS = {
     'del-task-perm': 1,
@@ -29,6 +29,8 @@
     'toggle-device-role': 1
   };
 
+  var trapStatus = Object.create(null);
+
   function roleApi(){
     try{ return window.__rolePicker45api || null; }catch(e){ return null; }
   }
@@ -36,8 +38,9 @@
   function getRole(){
     var api = roleApi();
     if (api && typeof api.getRole === 'function') {
-      try{ return api.getRole() || ''; }catch(e){}
+      try{ return api.getRole() || ''; }catch(e){ return ''; }
     }
+    // UI/display may still read LS; authorization decisions must use assertParent/requireParent
     try{
       var r = String(localStorage.getItem('daftar-device-role-v2') || '').toLowerCase();
       if (r === 'parent' || r === 'child') return r;
@@ -50,9 +53,15 @@
     if (api && typeof api.requireParent === 'function') {
       try{ return api.requireParent(); }catch(e){ return { ok: false, role: '', reason: 'auth_error' }; }
     }
-    var role = getRole();
-    if (role === 'parent') return { ok: true, role: 'parent', reason: '' };
-    return { ok: false, role: role, reason: role ? 'wrong_role' : 'no_role' };
+    if (api && typeof api.getRole === 'function') {
+      try{
+        var role = api.getRole();
+        if (role === 'parent') return { ok: true, role: 'parent', reason: '' };
+        return { ok: false, role: role || '', reason: role ? 'wrong_role' : 'no_role' };
+      }catch(e){ return { ok: false, role: '', reason: 'auth_error' }; }
+    }
+    // No role API — fail closed for management authorization
+    return { ok: false, role: '', reason: 'auth_api_unavailable' };
   }
 
   function assertParent(){
@@ -60,7 +69,7 @@
     if (!res.ok) {
       try{
         if (typeof showToast === 'function') {
-          showToast(res.reason === 'no_role'
+          showToast(res.reason === 'no_role' || res.reason === 'auth_api_unavailable'
             ? '\u0627\u0628\u062a\u062f\u0627 \u0646\u0642\u0634 \u062f\u0633\u062a\u06af\u0627\u0647 \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f'
             : '\u0641\u0642\u0637 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0645\u062c\u0627\u0632 \u0628\u0647 \u0627\u06cc\u0646 \u0639\u0645\u0644\u06cc\u0627\u062a \u0647\u0633\u062a\u0646\u062f');
         }
@@ -89,13 +98,12 @@
 
   function guardApiObject(api, keys){
     if (!api || typeof api !== 'object') return api;
-    if (api.__pg580obj) return api;
     keys.forEach(function(k){
       if (typeof api[k] === 'function' && !api[k].__parentGate580) {
         api[k] = guardFn(api[k], k);
       }
     });
-    api.__pg580obj = true;
+    try{ api.__pg580obj = true; }catch(e){}
     return api;
   }
 
@@ -119,9 +127,30 @@
     }catch(e){}
   }
 
+  /**
+   * Install a property trap. Records success/failure in trapStatus.
+   * @returns {boolean} true if trap is active
+   */
   function trapWindowProp(name, onSet){
     try{
-      var cur = window[name];
+      var desc = null;
+      try{ desc = Object.getOwnPropertyDescriptor(window, name); }catch(e){}
+      if (desc && desc.configurable === false) {
+        trapStatus[name] = { ok: false, reason: 'non_configurable' };
+        // Best effort: guard current value once
+        try{
+          if (desc.value !== undefined && onSet) {
+            var guarded = onSet(desc.value);
+            if (typeof guarded === 'function' && window[name] !== guarded) {
+              try{ window[name] = guarded; }catch(e2){}
+            }
+          }
+        }catch(e3){}
+        return false;
+      }
+
+      var cur;
+      try{ cur = window[name]; }catch(e){ cur = undefined; }
       var held = cur;
       Object.defineProperty(window, name, {
         configurable: true,
@@ -135,7 +164,12 @@
       if (cur !== undefined) {
         held = onSet ? onSet(cur) : cur;
       }
-    }catch(e){}
+      trapStatus[name] = { ok: true, reason: 'trapped' };
+      return true;
+    }catch(e){
+      trapStatus[name] = { ok: false, reason: String(e && e.message || e) };
+      return false;
+    }
   }
 
   trapWindowProp('__itemPurge552api', function(api){
@@ -198,8 +232,9 @@
     isParentOnlyAct: isParentOnlyAct,
     getRole: getRole,
     installApiGuards: installApiGuards,
+    trapStatus: trapStatus,
     PARENT_ONLY_ACTS: PARENT_ONLY_ACTS
   };
 
-  console.log('parent-gate-v580.1 active (5.14.81 traps)');
+  console.log('parent-gate-v580.2 active (5.14.82 trap status)');
 })();
