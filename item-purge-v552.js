@@ -1,8 +1,22 @@
-/* item-purge-v552.2: permanent title delete + strict dedupe health/rewards/tasks (no revive) */
+/* item-purge-v552.2: permanent title delete + strict dedupe health/rewards/tasks (no revive)
+ * 5.14.80: Parent-only hardDelete
+ */
 (function(){
   if (window.__itemPurge552v2) return;
   window.__itemPurge552v2 = true;
   window.__itemPurge552 = true;
+
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
 
   function titleKey(x){
     if (x == null) return '';
@@ -109,6 +123,7 @@
   }
 
   function hardDelete(col, id){
+    if (!parentOk()) return;
     if (typeof S === 'undefined') return;
     removeByTitle(col, id);
     if (col === 'tasks') {
@@ -177,6 +192,7 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+      if (!parentOk()) return;
       var label = a === 'del-task-perm' ? '\u062a\u0633\u06a9' : (a === 'del-reward' ? '\u067e\u0627\u062f\u0627\u0634' : '\u0633\u0644\u0627\u0645\u062a');
       if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+label+'\xbb\u061f (\u062f\u06cc\u06af\u0631 \u0628\u0631\u0646\u0645\u06cc\u200c\u06af\u0631\u062f\u062f)')) return;
       var col = a === 'del-task-perm' ? 'tasks' : (a === 'del-reward' ? 'rewards' : 'healthItems');
@@ -239,5 +255,5 @@
     dedupeList: dedupeList,
     titleKey: titleKey
   };
-  console.log('item-purge-v552.2 active (title purge + strict dedupe)');
+  console.log('item-purge-v552.2 active (title purge + parent gate)');
 })();
