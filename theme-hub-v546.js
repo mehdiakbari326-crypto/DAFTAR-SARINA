@@ -65,7 +65,6 @@
     }).join('');
     st.textContent = [
       themeRules,
-      /* Scrollable theme panel — critical for mobile */
       '#shThemePanel, #themeHubHost546{',
       '  display:block;',
       '  max-height:min(78vh, 720px);',
@@ -78,49 +77,20 @@
       '  position:relative;',
       '  z-index:40;',
       '}',
-      'body.theme-hub-open{',
-      '  /* keep page from jumping; panel itself scrolls */',
-      '  overscroll-behavior:none;',
-      '}',
-      'body.theme-hub-open #shThemePanel,',
-      'body.theme-hub-open #themeHubHost546{',
-      '  max-height:min(78vh, 720px);',
-      '  overflow-y:auto!important;',
-      '}',
-      '#themeHub546{',
-      '  direction:rtl;',
-      '  padding:12px 12px 40px;',
-      '  max-width:520px;',
-      '  margin:0 auto;',
-      '  pointer-events:auto!important;',
-      '  touch-action:manipulation;',
-      '}',
+      'body.theme-hub-open{overscroll-behavior:none;}',
+      'body.theme-hub-open #shThemePanel, body.theme-hub-open #themeHubHost546{max-height:min(78vh, 720px);overflow-y:auto!important;}',
+      '#themeHub546{direction:rtl;padding:12px 12px 40px;max-width:520px;margin:0 auto;pointer-events:auto!important;touch-action:manipulation;}',
       '#themeHub546 h2{margin:0 0 8px;font-size:18px}',
       '#themeHub546 .th-sec{margin:16px 0;padding:12px;border-radius:18px;background:var(--surface,#fff);border:1px solid var(--line,#EDE4FF)}',
       '#themeHub546 .th-sec h3{margin:0 0 10px;font-size:14px}',
       '#themeHub546 .th-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
-      '#themeHub546 .th-card{',
-      '  border:2px solid var(--line,#EDE4FF);',
-      '  border-radius:16px;',
-      '  padding:10px;',
-      '  text-align:center;',
-      '  background:#fff;',
-      '  cursor:pointer;',
-      '  pointer-events:auto!important;',
-      '  touch-action:manipulation;',
-      '  -webkit-tap-highlight-color:rgba(155,109,255,.2);',
-      '  user-select:none;',
-      '}',
+      '#themeHub546 .th-card{border:2px solid var(--line,#EDE4FF);border-radius:16px;padding:10px;text-align:center;background:#fff;cursor:pointer;pointer-events:auto!important;touch-action:manipulation;-webkit-tap-highlight-color:rgba(155,109,255,.2);user-select:none;}',
       '#themeHub546 .th-card.on{border-color:var(--accent,#9B6DFF);outline:2px solid var(--accent,#9B6DFF);background:var(--accent-soft,#F3ECFF)}',
       '#themeHub546 .th-swatch{height:56px;border-radius:12px;margin-bottom:8px;pointer-events:none}',
       '#themeHub546 .th-name{font-weight:800;font-size:13px;pointer-events:none}',
       '#themeHub546 .th-sub{font-size:11px;opacity:.75;margin-top:2px;pointer-events:none}',
       '#themeHub546 .th-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
-      '#themeHub546 .th-chip{',
-      '  border-radius:999px;padding:6px 12px;border:1px solid var(--line);',
-      '  background:#fff;font-size:12px;font-weight:700;',
-      '  cursor:pointer;pointer-events:auto!important;touch-action:manipulation;',
-      '}',
+      '#themeHub546 .th-chip{border-radius:999px;padding:6px 12px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;cursor:pointer;pointer-events:auto!important;touch-action:manipulation;}',
       '#themeHub546 .th-chip.on{background:var(--accent-soft);border-color:var(--accent)}',
       '#themeHub546 .th-actions{display:flex;gap:8px;margin-top:12px}',
       '#themeHub546 .th-actions button{flex:1;border-radius:14px;padding:12px;font-weight:800;border:none;background:var(--accent,#9B6DFF);color:#fff;cursor:pointer;pointer-events:auto!important}',
@@ -129,9 +99,7 @@
       '#shMascotOpen,#shMascotPanel,#shMascotBtn{display:none!important}',
       '.sh-mini #shMascotOpen{display:none!important}',
       'body.theme-hub-open .foot [data-special="mascot"]{display:none!important}',
-      /* Kill any full-screen invisible overlay that blocks taps inside hub */
-      'body.theme-hub-open .modal-backdrop,',
-      'body.theme-hub-open .overlay-block{pointer-events:none!important}'
+      'body.theme-hub-open .modal-backdrop,body.theme-hub-open .overlay-block{pointer-events:none!important}'
     ].join('');
   }
 
@@ -286,6 +254,7 @@
     }catch(e){}
   }
 
+  // External theme open owned solely by theme-manager (do not openHub here)
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
