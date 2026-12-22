@@ -1,17 +1,18 @@
-/* theme-device-v564.2: pure device-local appearance store
- * NEVER writes S.themePrefs / S.theme / saveProfile.
+/* theme-device-v564.3: pure device-local appearance store
+ * NEVER writes S.themePrefs / S.theme / S._fieldMeta / saveProfile.
  * familyTheme stays in S; deviceAppearance overlays visually only.
- * Single deferred reapply timer — no recursive chains while hub open.
+ * Timers driven only by open/close — max one hub-wait retry.
  */
 (function(){
-  if (window.__themeDevice564v2) return;
-  window.__themeDevice564v2 = true;
+  if (window.__themeDevice564v3) return;
+  window.__themeDevice564v3 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
   var STATUS_KEY = 'sarina-device-appearance-status';
   var deferredTimer = null;
   var lastApplyAt = 0;
+  var hubWaitUsed = false;
 
   function defaultAppearance(){
     return {
@@ -47,6 +48,7 @@
   }
 
   function write(d){
+    // Device-only key — never touches S
     try{
       localStorage.setItem(KEY, JSON.stringify(d || defaultAppearance()));
       setStatus('save_ok', '');
@@ -75,12 +77,14 @@
 
   function isHubOpen(){
     try{
-      if (window.__themeHubOpenLock) return true;
-      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
       if (window.__themeManager554api && typeof window.__themeManager554api.getPanelState === 'function') {
         var st = window.__themeManager554api.getPanelState();
-        if (st === 'open' || st === 'opening') return true;
+        if (st === 'open' || st === 'opening' || st === 'closing') return true;
       }
+      if (window.__themeManager554api && typeof window.__themeManager554api.isHubPanelVisible === 'function') {
+        if (window.__themeManager554api.isHubPanelVisible()) return true;
+      }
+      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
     }catch(e){}
     return false;
   }
@@ -95,11 +99,10 @@
     return '';
   }
 
-  // Apply order: 1) family theme id  2) device overlay prefs (no family write)
+  // Apply order: 1) family theme id (read-only)  2) device overlay prefs (no family write)
   function applyVisualOnly(d){
     d = d || read();
     lastApplyAt = Date.now();
-    // Family owns theme id for sync; only use device themeId if family empty
     try{
       var fam = familyThemeId();
       var useId = fam || d.themeId || '';
@@ -137,6 +140,7 @@
         if (document.body) document.body.setAttribute('data-fx', d.fx || 'low');
       }
     }catch(e){}
+    // Explicit: never write S.theme / S._fieldMeta / saveProfile from device layer
   }
 
   function captureFromDom(){
@@ -192,7 +196,7 @@
     }
   }
 
-  // Single deferred scheduler — replaces recursive setTimeout chains
+  // Bounded scheduler: at most one hub-wait retry, never unbounded
   function scheduleReapply(reason, delayMs){
     clearDeferred();
     var ms = typeof delayMs === 'number' ? delayMs : 320;
@@ -200,10 +204,15 @@
       deferredTimer = null;
       try{
         if (isHubOpen()) {
-          // Hub still open: wait once more, do not recurse unbounded
-          scheduleReapply(reason || 'hub-wait', 600);
+          if (!hubWaitUsed) {
+            hubWaitUsed = true;
+            scheduleReapply(reason || 'hub-wait', 600);
+          } else {
+            setStatus('reapply_skipped_hub_open', reason || '');
+          }
           return;
         }
+        hubWaitUsed = false;
         var d = read();
         if (hasDeviceMarks(d)) applyVisualOnly(d);
         setStatus('reapply_ok', reason || '');
@@ -216,10 +225,10 @@
   function reapplyDeviceOverlay(reason){
     try{
       if (isHubOpen()) {
+        hubWaitUsed = false;
         scheduleReapply(reason || 'deferred', 500);
         return;
       }
-      // Debounce rapid calls
       if (Date.now() - lastApplyAt < 120) {
         scheduleReapply(reason || 'debounce', 200);
         return;
@@ -229,20 +238,17 @@
     }catch(e){}
   }
 
-  // Boot: one staggered recovery path (not 4 independent competing timers)
+  // Boot recovery — event-driven after that (open/close only)
   scheduleReapply('boot', 400);
-  setTimeout(function(){ if (!isHubOpen()) reapplyDeviceOverlay('boot-late'); }, 1800);
 
-  document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest && e.target.closest('[data-act="theme-close"], #themeHubClose, .th-close');
-    if (!t) return;
-    scheduleReapply('hub-close', 280);
-  }, true);
-
+  // Listen to bus close only (manager emits); no parallel click close path
   try{
     if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
       window.__themePanelBus563api.onHub(function(payload){
-        if (payload && payload.kind === 'close') scheduleReapply('bus-close', 280);
+        if (payload && payload.kind === 'close') {
+          hubWaitUsed = false;
+          scheduleReapply('bus-close', 280);
+        }
       });
     }
   }catch(e){}
@@ -262,5 +268,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.2 active (single deferred scheduler + family/device order)');
+  console.log('theme-device-v564.3 active (bounded scheduler; no family metadata)');
 })();
