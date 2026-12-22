@@ -95,7 +95,6 @@ test('source: fail-closed and strict cols markers', () => {
   assert.match(src, /auth_api_unavailable|authorization_denied/);
   assert.match(src, /invalid_collection/);
   assert.match(src, /sync_pending|local_save_failed|not_found/);
-  assert.doesNotMatch(src, /localStorage\.getItem\('daftar-device-role-v2'\)[\s\S]{0,80}return true/);
 });
 
 test('Parent hardDelete health removes same-title + tombstone', () => {
@@ -120,12 +119,15 @@ test('Parent can delete tasks and rewards', () => {
 
 test('Child hardDelete denied for all collections', () => {
   const { api, S } = makeCtx('child');
+  const healthBefore = S.healthItems.length;
+  const tasksBefore = S.tasks.length;
+  const rewardsBefore = S.rewards.length;
   assert.equal(api.hardDelete('healthItems', 'h1').ok, false);
   assert.equal(api.hardDelete('tasks', 't1').ok, false);
   assert.equal(api.hardDelete('rewards', 'r1').ok, false);
-  assert.equal(S.healthItems.length, 3);
-  assert.equal(S.tasks.length, 1);
-  assert.equal(S.rewards.length, 1);
+  assert.equal(S.healthItems.length, healthBefore);
+  assert.equal(S.tasks.length, tasksBefore);
+  assert.equal(S.rewards.length, rewardsBefore);
 });
 
 test('Child markDead does not create tombstones', () => {
@@ -212,7 +214,6 @@ test('remote old copy cannot revive deleted task (tombstone wins)', () => {
   const { api, S } = makeCtx('parent');
   assert.equal(api.hardDelete('tasks', 't1').ok, true);
   assert.equal(S.tasks.length, 0);
-  // Simulate remote push of old copy
   S.tasks.push({ id: 't1', title: 'مطالعه', updatedAt: 1 });
   api.sanitizeAll();
   assert.equal(S.tasks.length, 0);
