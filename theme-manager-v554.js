@@ -1,7 +1,7 @@
-/* theme-manager-v554.1: sole owner of theme open + non-sticky lock + mascot strip */
+/* theme-manager-v554.2: sole owner of theme open + non-sticky lock + mascot strip */
 (function(){
-  if (window.__themeManager554v1) return;
-  window.__themeManager554v1 = true;
+  if (window.__themeManager554v2) return;
+  window.__themeManager554v2 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -223,15 +223,20 @@
   setTimeout(stripMascotUi, 2500);
   setTimeout(stripMascotUi, 6000);
 
-  // Periodic stuck-lock recovery (panel closed but lock true)
-  setInterval(function(){
-    try{
-      if (window.__themeHubOpenLock && !isHubPanelVisible()) {
-        var age = Date.now() - (Number(window.__themeHubOpenLockAt) || 0);
-        if (age > 1500) releaseHubLock();
-      }
-    }catch(e){}
-  }, 2000);
+  // Stuck-lock recovery without setInterval (vm/test safe)
+  function scheduleLockWatch(n){
+    if (n > 12) return;
+    setTimeout(function(){
+      try{
+        if (window.__themeHubOpenLock && !isHubPanelVisible()) {
+          var age = Date.now() - (Number(window.__themeHubOpenLockAt) || 0);
+          if (age > 1500) releaseHubLock();
+        }
+      }catch(e){}
+      scheduleLockWatch(n + 1);
+    }, 2000);
+  }
+  scheduleLockWatch(0);
 
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
@@ -242,5 +247,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.1 active (non-sticky hub lock + interactive pick)');
+  console.log('theme-manager-v554.2 active (non-sticky hub lock + interactive pick)');
 })();
