@@ -66,7 +66,7 @@ jobs:
             if [ -f "$f" ]; then cp "$f" "www/$f"; fi
           done
           BLOB_SHA="585efac004c605bf4f15e3e116151ab98a3c17fd"
-          if [ -f app.js ]; then
+          if [ -f app.js ] && [ "$(wc -c < app.js)" -gt 40000 ]; then
             cp app.js www/app.js
           else
             gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -d > www/app.js
@@ -157,28 +157,81 @@ jobs:
           npx esbuild cloud-auth-entry.js --bundle --platform=browser --format=iife --target=es2020 --outfile=www/cloud-auth-entry.bundle.js
           test -s www/cloud-auth-entry.bundle.js
 
-      - name: Sync Capacitor Android
+      - name: Create Android project
         run: |
           set -e
-          npx cap sync android
+          rm -rf android
+          npx cap add android
+          test -f android/app/build.gradle
 
-      - name: Patch Android version
+      - name: Configure version and signing
         env:
           APP_VERSION: ${{ steps.ver.outputs.name }}
           APP_VERSION_CODE: ${{ steps.ver.outputs.code }}
         run: |
           set -e
+          mkdir -p android/app
+          if [ -f debug.keystore.b64 ]; then base64 -d debug.keystore.b64 > android/app/debug.keystore; fi
+          GRADLE=android/app/build.gradle
+          test -f "$GRADLE"
           python3 - <<'PY'
           from pathlib import Path
           import os, re
-          gradle = Path('android/app/build.gradle')
-          t = gradle.read_text(encoding='utf-8')
-          code = os.environ['APP_VERSION_CODE']
-          name = os.environ['APP_VERSION']
-          t = re.sub(r'versionCode\s+\d+', 'versionCode ' + code, t)
-          t = re.sub(r'versionName\s+"[^"]*"', 'versionName "' + name + '"', t)
-          gradle.write_text(t, encoding='utf-8')
-          print('versionCode', code, 'versionName', name)
+          code = os.environ.get('APP_VERSION_CODE', '1')
+          name = os.environ.get('APP_VERSION', '5.14.64-lab')
+          p = Path('android/app/build.gradle')
+          t = p.read_text(encoding='utf-8')
+          t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
+          t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', 'applicationId "com.sarina.daftar.lab"', t)
+          t = re.sub(r'namespace\s*=?\s*["\'][^"\']+["\']', 'namespace "com.sarina.daftar.lab"', t)
+          if re.search(r'versionName\s+"[^"]*"', t):
+              t = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', t)
+          else:
+              t = t.replace(f'versionCode {code}', f'versionCode {code}\n        versionName "{name}"')
+          if "apply from: 'signing.gradle'" not in t and Path('android/app/debug.keystore').exists():
+              t = t.rstrip() + "\napply from: 'signing.gradle'\n"
+          p.write_text(t, encoding='utf-8')
+          PY
+          if [ -f android/app/debug.keystore ]; then
+            printf '%s\n' 'android {' '    signingConfigs {' '        fixedDebug {' '            storeFile file("debug.keystore")' '            keyAlias "androiddebugkey"' '            storePassword "android"' '            keyPassword "android"' '        }' '    }' '    buildTypes {' '        debug {' '            signingConfig signingConfigs.fixedDebug' '        }' '    }' '}' > android/app/signing.gradle
+          fi
+
+      - name: Add notification permissions
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if [ -f "$MANIFEST" ] && ! grep -q POST_NOTIFICATIONS "$MANIFEST"; then
+            sed -i 's|<application|    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' "$MANIFEST"
+          fi
+
+      - name: App icon
+        run: |
+          pip install pillow
+          python3 make_icons.py android/app/src/main/res lab
+
+      - name: Sync web files
+        run: npx cap sync android
+
+      - name: Force lab package identity
+        run: |
+          set -e
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          PKG = "com.sarina.daftar.lab"
+          NAME = "سارینا LAB"
+          for rel in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              p = Path(rel)
+              if not p.exists(): continue
+              t = p.read_text(encoding="utf-8")
+              t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId "{PKG}"', t)
+              t = re.sub(r'namespace\s*=?\s*["\'][^"\']+["\']', f'namespace "{PKG}"', t)
+              p.write_text(t, encoding="utf-8")
+          sp = Path("android/app/src/main/res/values/strings.xml")
+          if sp.exists():
+              t = sp.read_text(encoding="utf-8")
+              t = re.sub(r'<string name="app_name">[^<]*</string>', f'<string name="app_name">{NAME}</string>', t)
+              sp.write_text(t, encoding="utf-8")
+          print('package', PKG)
           PY
 
       - name: Build APK
