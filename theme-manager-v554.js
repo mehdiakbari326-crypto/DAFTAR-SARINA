@@ -1,11 +1,12 @@
-/* theme-manager-v554.9: 5.14.70
- * - openHubOnce: if state=open but DOM closed, reset state (hub.close path)
- * - panelState primary for idempotent double-call
- * - stuck lock recovers when not visible
+/* theme-manager-v554.10: 5.14.70
+ * openHubOnce:
+ *  - panelState primary for idempotent double-call (no-DOM tests)
+ *  - if body exists and DOM closed while state open → reset (hub.close path)
+ *  - stuck lock recovers when not visible
  */
 (function(){
-  if (window.__themeManager554v9) return;
-  window.__themeManager554v9 = true;
+  if (window.__themeManager554v10) return;
+  window.__themeManager554v10 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -138,18 +139,19 @@
   function openHubOnce(){
     try{
       var now = Date.now();
+      var hasBody = !!(document && document.body);
       var visible = isHubPanelVisible();
 
-      // Sync: hub.close() may clear DOM without updating manager state
-      if ((panelState === 'open' || panelState === 'opening') && !visible) {
+      // Real DOM close path: hub.close() cleared body class but manager state still open
+      if ((panelState === 'open' || panelState === 'opening') && !visible && hasBody) {
         panelState = 'closed';
         releaseHubLock();
       }
 
-      // Idempotent: already open (state + DOM)
-      if ((panelState === 'open' || panelState === 'opening') && visible) return;
+      // Idempotent: state says open (works even without DOM body)
       if (panelState === 'open' || panelState === 'opening') return;
 
+      // DOM already open
       if (visible) {
         panelState = 'open';
         return;
@@ -355,5 +357,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.9 active (5.14.70 state+DOM sync)');
+  console.log('theme-manager-v554.10 active (5.14.70)');
 })();
