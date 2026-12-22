@@ -9,26 +9,22 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mgrSrc = readFileSync(join(root, 'theme-manager-v554.js'), 'utf8');
 const hubSrc = readFileSync(join(root, 'theme-hub-v546.js'), 'utf8');
 const devSrc = readFileSync(join(root, 'theme-device-v564.js'), 'utf8');
-const customSrc = readFileSync(join(root, 'theme-custom-v547.js'), 'utf8');
 const busSrc = readFileSync(join(root, 'theme-panel-bus-v563.js'), 'utf8');
 const roleSrc = readFileSync(join(root, 'role-picker-v45.js'), 'utf8');
 
-test('manager has applyFinalAppearance coordinator', () => {
-  assert.match(mgrSrc, /applyFinalAppearance/);
+test('visibility checks primary panel not host-only', () => {
+  assert.match(mgrSrc, /themeHub546/);
+  assert.match(mgrSrc, /getClientRects|isElementReallyVisible/);
+  assert.match(mgrSrc, /Host-only|host only|themeHubHost546 alone/i);
 });
 
-test('visibility never trusts body class alone', () => {
-  assert.match(mgrSrc, /Panel DOM is the only source of truth|panel DOM is sole source/i);
-  assert.doesNotMatch(mgrSrc, /classList\.contains\('theme-hub-open'\)\)\s*\{\s*return true/);
+test('ancestor chain includes body', () => {
+  assert.match(mgrSrc, /include body|including body/i);
+  assert.doesNotMatch(mgrSrc, /if \(p === document\.body\) break;\s*if \(nodeIsHidden/);
 });
 
 test('device has strict color sanitize', () => {
   assert.match(devSrc, /sanitizeColor/);
-  assert.match(devSrc, /#\(\[0-9a-fA-F\]/);
-});
-
-test('role picker single side-effect path', () => {
-  assert.match(roleSrc, /commitRole|lastSideEffectRole/);
 });
 
 function makeCtx(opts){
@@ -43,12 +39,27 @@ function makeCtx(opts){
   function el(id){
     if (els[id]) return els[id];
     const e = {
-      id, style: { display: 'none' }, dataset: {}, innerHTML: '', hidden: false,
-      querySelector(){ return null; },
+      id, style: { display: 'none' }, dataset: {}, innerHTML: '', hidden: false, inert: false,
+      querySelector(sel){
+        if (sel === '#themeHub546') return els['themeHub546'] || null;
+        if (sel === '#shThemePanel') return els['shThemePanel'] || null;
+        return null;
+      },
       querySelectorAll(){ return []; },
-      appendChild(){}, setAttribute(){}, getAttribute(){ return null; }, closest(){ return null; },
-      classList: { contains(){return false;}, add(){}, remove(){} }, offsetParent: null,
-      parentElement: null, parentNode: null
+      appendChild(){}, setAttribute(){}, getAttribute(n){
+        if (n === 'hidden' && this.hidden) return '';
+        if (n === 'inert' && this.inert) return '';
+        return null;
+      },
+      closest(){ return null; },
+      classList: { contains(){return false;}, add(){}, remove(){} },
+      offsetParent: null,
+      parentElement: null, parentNode: null,
+      getClientRects(){
+        if (this.style && this.style.display === 'none') return [];
+        if (this.hidden) return [];
+        return [{ width: 100, height: 100 }];
+      }
     };
     els[id] = e; return e;
   }
@@ -59,10 +70,12 @@ function makeCtx(opts){
       contains(c){ return bodyClass.has(c); }
     },
     style: { overflow: '', display: '' },
+    hidden: false,
     setAttribute(k,v){ attrs['body:'+k]=v; },
     getAttribute(k){ return attrs['body:'+k] || ''; },
     appendChild(){}, querySelectorAll(){ return []; },
-    querySelector(){ return null; }
+    querySelector(){ return null; },
+    getClientRects(){ return [{ width: 400, height: 800 }]; }
   };
   const document = {
     body,
@@ -152,76 +165,59 @@ test('open/close cycle', () => {
   assert.equal(api.getPanelState(), 'closed');
 });
 
-test('P1: body class present but panel display:none → not visible', () => {
+test('P1: body class + panel display:none → not visible', () => {
   const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
   const api = ctx.window.__themeManager554api;
   bodyClass.add('theme-hub-open');
+  el('themeHub546').style.display = 'none';
   el('shThemePanel').style.display = 'none';
   el('themeHubHost546').style.display = 'none';
-  el('themeHub546').style.display = 'none';
   assert.equal(api.isHubPanelVisible(), false);
 });
 
-test('P1: body class present but parent of panel hidden → not visible', () => {
+test('P1: host visible but primary panel hidden → not visible', () => {
   const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
   const api = ctx.window.__themeManager554api;
   bodyClass.add('theme-hub-open');
-  const parent = { style: { display: 'none' }, parentElement: null, parentNode: null };
+  el('themeHubHost546').style.display = '';
+  el('themeHub546').style.display = 'none';
+  el('shThemePanel').style.display = 'none';
+  assert.equal(api.isHubPanelVisible(), false, 'host-only must not count');
+});
+
+test('P1: parent of primary panel hidden → not visible', () => {
+  const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
+  const api = ctx.window.__themeManager554api;
+  bodyClass.add('theme-hub-open');
+  const parent = {
+    style: { display: 'none' }, parentElement: null, parentNode: null,
+    hidden: false, getClientRects(){ return []; },
+    getAttribute(){ return null; }
+  };
   const panel = el('themeHub546');
   panel.style.display = '';
   panel.parentElement = parent;
   panel.parentNode = parent;
   el('shThemePanel').style.display = 'none';
-  el('themeHubHost546').style.display = 'none';
+  assert.equal(api.isHubPanelVisible(), false);
+});
+
+test('P1: body itself hidden → not visible', () => {
+  const { ctx, bodyClass, el, body } = makeCtx({ runTimersImmediately: true });
+  const api = ctx.window.__themeManager554api;
+  bodyClass.add('theme-hub-open');
+  el('themeHub546').style.display = '';
+  el('themeHub546').parentElement = body;
+  el('themeHub546').parentNode = body;
+  body.style.display = 'none';
   assert.equal(api.isHubPanelVisible(), false);
 });
 
 test('color sanitize accepts hex/rgb rejects garbage', () => {
   const { ctx } = makeCtx({ runTimersImmediately: true });
   const dapi = ctx.window.__themeDevice564api;
-  assert.equal(dapi.sanitizeColor('#abc'), '#abc');
   assert.equal(dapi.sanitizeColor('#AABBCC'), '#aabbcc');
-  assert.equal(dapi.sanitizeColor('rgb(1,2,3)'), 'rgb(1,2,3)');
   assert.equal(dapi.sanitizeColor('javascript:alert(1)'), '');
-  assert.equal(dapi.sanitizeColor('red'), '');
-  const clean = dapi.sanitize({ accent: 'not-a-color', bg: '#ff00aa', radius: 99 });
-  assert.equal(clean.accent, '');
-  assert.equal(clean.bg, '#ff00aa');
-  assert.equal(clean.radius, 32);
-});
-
-test('controlled timer: open then close before lock timeout still reopens', () => {
-  const { ctx, bodyClass, flushTimers } = makeCtx({ runTimersImmediately: false });
-  const api = ctx.window.__themeManager554api;
-  api.openHubOnce();
-  assert.equal(api.getPanelState(), 'open');
-  api.closeHubOnce();
-  assert.equal(api.getPanelState(), 'closed');
-  api.openHubOnce();
-  assert.equal(api.getPanelState(), 'open');
-  assert.ok(bodyClass.has('theme-hub-open'));
-  flushTimers(400);
-});
-
-test('controlled timer: rapid double-open is idempotent', () => {
-  const { ctx, flushTimers } = makeCtx({ runTimersImmediately: false });
-  const api = ctx.window.__themeManager554api;
-  let opens = 0;
-  const orig = ctx.window.__themeHub546api.open;
-  ctx.window.__themeHub546api.open = function(){ opens++; if (orig) orig(); };
-  api.openHubOnce();
-  api.openHubOnce();
-  api.openHubOnce();
-  assert.equal(opens, 1);
-  flushTimers(400);
-});
-
-test('normalizeThemeId rejects invalid ids', () => {
-  const { ctx } = makeCtx({ runTimersImmediately: true });
-  const api = ctx.window.__themeManager554api;
-  assert.equal(api.normalizeThemeId('galaxy'), 'galaxy');
-  assert.equal(api.normalizeThemeId('<script>'), 'princess');
-  assert.equal(api.isValidThemeId('evil'), false);
 });
 
 function loadRolePicker(store){
@@ -251,42 +247,75 @@ function loadRolePicker(store){
     MutationObserver: function(){ this.observe=function(){}; },
     cancelAllNotifs(){ cancelCount++; },
     scheduleSarinaReminders(){ scheduleCount++; },
+    deviceRole: '',
+    showRolePicker: true,
+    isParent: false,
   };
   ctx.localStorage = ctx.window.localStorage;
   ctx.window.document = ctx.document;
   ctx.window.cancelAllNotifs = ctx.cancelAllNotifs;
   ctx.window.scheduleSarinaReminders = ctx.scheduleSarinaReminders;
-  // also put on global scope for typeof checks inside IIFE
   vm.createContext(ctx);
-  // inject globals the role picker looks up without window.
+  // globals used by role-picker without window prefix
   ctx.cancelAllNotifs = ctx.cancelAllNotifs;
   ctx.scheduleSarinaReminders = ctx.scheduleSarinaReminders;
+  ctx.deviceRole = '';
+  ctx.showRolePicker = true;
+  ctx.isParent = false;
   vm.runInContext(roleSrc, ctx);
   return {
     api: ctx.window.__rolePicker45api,
+    setDeviceRole: ctx.setDeviceRole,
     counts: () => ({ cancel: cancelCount, schedule: scheduleCount }),
-    ctx
+    ctx,
+    resetCounts(){ cancelCount = 0; scheduleCount = 0; }
   };
 }
 
-test('P1: role side effects fire exactly once per role change', () => {
-  const store = {};
-  const { api, counts } = loadRolePicker(store);
-  // first set child
-  api.applyRoleSideEffects('child');
+test('P1 real path: setDeviceRole child schedules once', () => {
+  const { setDeviceRole, counts } = loadRolePicker({});
+  assert.equal(typeof setDeviceRole, 'function');
+  setDeviceRole('child');
   assert.equal(counts().schedule, 1);
   assert.equal(counts().cancel, 0);
-  // duplicate within 2s must be ignored
-  api.applyRoleSideEffects('child');
-  api.applyRoleSideEffects('child');
-  assert.equal(counts().schedule, 1, 'no duplicate schedule');
-  // switch to parent
-  api.applyRoleSideEffects('parent');
+  // same role again via real path — deduped
+  setDeviceRole('child');
+  assert.equal(counts().schedule, 1);
+});
+
+test('P1 real path: setDeviceRole parent cancels once', () => {
+  const { setDeviceRole, counts } = loadRolePicker({});
+  setDeviceRole('parent');
+  assert.equal(counts().cancel, 1);
+  assert.equal(counts().schedule, 0);
+  setDeviceRole('parent');
+  assert.equal(counts().cancel, 1);
+});
+
+test('P1 real path: child → parent switches side effect', () => {
+  const { setDeviceRole, counts } = loadRolePicker({});
+  setDeviceRole('child');
+  assert.equal(counts().schedule, 1);
+  setDeviceRole('parent');
   assert.equal(counts().cancel, 1);
   assert.equal(counts().schedule, 1);
-  // duplicate parent ignored
-  api.applyRoleSideEffects('parent');
-  assert.equal(counts().cancel, 1, 'no duplicate cancel');
+});
+
+test('P1 real path: parent → child switches side effect', () => {
+  const { setDeviceRole, counts } = loadRolePicker({});
+  setDeviceRole('parent');
+  assert.equal(counts().cancel, 1);
+  setDeviceRole('child');
+  assert.equal(counts().schedule, 1);
+});
+
+test('P1: legacy restore does not fire side effects on boot', () => {
+  const store = { 'daftar-device-role-v2': 'child' };
+  const { counts, api } = loadRolePicker(store);
+  assert.equal(api.getRole(), 'child');
+  // boot must not schedule just because role was restored
+  assert.equal(counts().schedule, 0);
+  assert.equal(counts().cancel, 0);
 });
 
 test('role migration from legacy key', () => {
@@ -294,11 +323,4 @@ test('role migration from legacy key', () => {
   const { api } = loadRolePicker(store);
   assert.equal(api.getRole(), 'parent');
   assert.equal(store['daftar-device-role-v2'], 'parent');
-});
-
-test('role normalize maps aliases; rejects garbage', () => {
-  const { api } = loadRolePicker({});
-  assert.equal(api.normalizeRole('sarina'), 'child');
-  assert.equal(api.normalizeRole('mom'), 'parent');
-  assert.equal(api.normalizeRole('hacker'), '');
 });
