@@ -1,9 +1,10 @@
-/* parent-gate-v580: central Parent-only access control for management operations
- * Depends on role-picker-v45 API when available.
- * Blocks UI and direct function paths for Child / no-role.
+/* parent-gate-v580.1 (5.14.81): central Parent-only access control
+ * Property traps protect mutation APIs as soon as they are assigned —
+ * authorization must not depend only on delayed polling.
  */
 (function(){
-  if (window.__parentGate580) return;
+  if (window.__parentGate580v1) return;
+  window.__parentGate580v1 = true;
   window.__parentGate580 = true;
 
   var PARENT_ONLY_ACTS = {
@@ -23,7 +24,9 @@
     'add-reward': 1,
     'add-health': 1,
     'add-pos-beh': 1,
-    'add-neg-beh': 1
+    'add-neg-beh': 1,
+    'change-pin': 1,
+    'toggle-device-role': 1
   };
 
   function roleApi(){
@@ -45,7 +48,7 @@
   function requireParent(){
     var api = roleApi();
     if (api && typeof api.requireParent === 'function') {
-      try{ return api.requireParent(); }catch(e){}
+      try{ return api.requireParent(); }catch(e){ return { ok: false, role: '', reason: 'auth_error' }; }
     }
     var role = getRole();
     if (role === 'parent') return { ok: true, role: 'parent', reason: '' };
@@ -71,7 +74,6 @@
     return !!(act && PARENT_ONLY_ACTS[act]);
   }
 
-  /** Wrap a function so it only runs for Parent */
   function guardFn(fn, name){
     if (typeof fn !== 'function') return fn;
     if (fn.__parentGate580) return fn;
@@ -81,40 +83,35 @@
     };
     wrapped.__parentGate580 = true;
     wrapped.__guardedName = name || '';
+    try{ wrapped.__orig = fn; }catch(e){}
     return wrapped;
+  }
+
+  function guardApiObject(api, keys){
+    if (!api || typeof api !== 'object') return api;
+    if (api.__pg580obj) return api;
+    keys.forEach(function(k){
+      if (typeof api[k] === 'function' && !api[k].__parentGate580) {
+        api[k] = guardFn(api[k], k);
+      }
+    });
+    api.__pg580obj = true;
+    return api;
   }
 
   function installApiGuards(){
     try{
-      // early-delete API
       if (window.__earlyDeleteApi) {
-        var ed = window.__earlyDeleteApi;
-        if (typeof ed.delById === 'function' && !ed.delById.__parentGate580) {
-          ed.delById = guardFn(ed.delById, 'delById');
-        }
-        if (typeof ed.delBeh === 'function' && !ed.delBeh.__parentGate580) {
-          ed.delBeh = guardFn(ed.delBeh, 'delBeh');
-        }
+        guardApiObject(window.__earlyDeleteApi, ['delById', 'delBeh', 'tomb']);
       }
       if (typeof window.__hardDeleteHandle === 'function' && !window.__hardDeleteHandle.__parentGate580) {
         window.__hardDeleteHandle = guardFn(window.__hardDeleteHandle, '__hardDeleteHandle');
       }
-      // item-purge API
       if (window.__itemPurge552api) {
-        var ip = window.__itemPurge552api;
-        if (typeof ip.hardDelete === 'function' && !ip.hardDelete.__parentGate580) {
-          ip.hardDelete = guardFn(ip.hardDelete, 'hardDelete');
-        }
-        if (typeof ip.markDead === 'function' && !ip.markDead.__parentGate580) {
-          ip.markDead = guardFn(ip.markDead, 'markDead');
-        }
+        guardApiObject(window.__itemPurge552api, ['hardDelete', 'markDead']);
       }
-      // approve globals
       if (typeof window.approvePending === 'function' && !window.approvePending.__parentGate580) {
         window.approvePending = guardFn(window.approvePending, 'approvePending');
-      }
-      if (typeof approvePending === 'function' && !approvePending.__parentGate580) {
-        try{ approvePending = guardFn(approvePending, 'approvePending'); }catch(e){}
       }
       if (typeof window.rejectPending === 'function' && !window.rejectPending.__parentGate580) {
         window.rejectPending = guardFn(window.rejectPending, 'rejectPending');
@@ -122,7 +119,41 @@
     }catch(e){}
   }
 
-  // Capture-phase UI gate (before other handlers)
+  function trapWindowProp(name, onSet){
+    try{
+      var cur = window[name];
+      var held = cur;
+      Object.defineProperty(window, name, {
+        configurable: true,
+        enumerable: true,
+        get: function(){ return held; },
+        set: function(v){
+          held = onSet ? onSet(v) : v;
+          try{ installApiGuards(); }catch(e){}
+        }
+      });
+      if (cur !== undefined) {
+        held = onSet ? onSet(cur) : cur;
+      }
+    }catch(e){}
+  }
+
+  trapWindowProp('__itemPurge552api', function(api){
+    return guardApiObject(api, ['hardDelete', 'markDead']);
+  });
+  trapWindowProp('__earlyDeleteApi', function(api){
+    return guardApiObject(api, ['delById', 'delBeh', 'tomb']);
+  });
+  trapWindowProp('__hardDeleteHandle', function(fn){
+    return typeof fn === 'function' ? guardFn(fn, '__hardDeleteHandle') : fn;
+  });
+  trapWindowProp('approvePending', function(fn){
+    return typeof fn === 'function' ? guardFn(fn, 'approvePending') : fn;
+  });
+  trapWindowProp('rejectPending', function(fn){
+    return typeof fn === 'function' ? guardFn(fn, 'rejectPending') : fn;
+  });
+
   document.addEventListener('click', function(e){
     try{
       var t = e.target && e.target.closest && e.target.closest('[data-act]');
@@ -152,14 +183,13 @@
     }catch(err){}
   }, true);
 
-  // Install guards as modules load
   installApiGuards();
   var n = 0;
   (function boot(){
     installApiGuards();
-    if (++n < 40) setTimeout(boot, 200);
+    if (++n < 20) setTimeout(boot, 100);
   })();
-  setInterval(installApiGuards, 5000);
+  setInterval(installApiGuards, 15000);
 
   window.__parentGate = {
     requireParent: requireParent,
@@ -167,8 +197,9 @@
     guardFn: guardFn,
     isParentOnlyAct: isParentOnlyAct,
     getRole: getRole,
+    installApiGuards: installApiGuards,
     PARENT_ONLY_ACTS: PARENT_ONLY_ACTS
   };
 
-  console.log('parent-gate-v580 active');
+  console.log('parent-gate-v580.1 active (5.14.81 traps)');
 })();
