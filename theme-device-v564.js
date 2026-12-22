@@ -1,10 +1,9 @@
-/* theme-device-v564.4: device overlay prefs only
- * NEVER sets data-theme (family owns theme id via manager).
- * Final order: manager.applyFinalAppearance → family then this overlay.
+/* theme-device-v564.5: device overlay prefs only when meaningful
+ * Default empty overlay must NOT rewrite family themePrefs visuals.
  */
 (function(){
-  if (window.__themeDevice564v4) return;
-  window.__themeDevice564v4 = true;
+  if (window.__themeDevice564v5) return;
+  window.__themeDevice564v5 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
@@ -87,9 +86,26 @@
     return false;
   }
 
-  // Overlay only — never touches data-theme / family theme id
+  function hasDeviceMarks(d){
+    d = d || {};
+    return !!(
+      d.accent || d.bg ||
+      (d.decor && d.decor !== 'none') ||
+      (d.fx && d.fx !== 'low') ||
+      (d.anim && d.anim !== 'low') ||
+      (Number(d.radius) && Number(d.radius) !== 16) ||
+      (d.cardShadow && d.cardShadow !== 'mid') ||
+      (d.cardOpacity && Number(d.cardOpacity) !== 100)
+    );
+  }
+
+  // Only apply when device has real marks — never push empty defaults over family
   function applyOverlayPrefs(d){
     d = d || read();
+    if (!hasDeviceMarks(d)) {
+      setStatus('overlay_skip_defaults', '');
+      return false;
+    }
     lastApplyAt = Date.now();
     try{
       var api = window.__themeCustom547api;
@@ -120,11 +136,12 @@
         if (document.body) document.body.setAttribute('data-fx', d.fx || 'low');
       }
     }catch(e){}
+    setStatus('overlay_ok', '');
+    return true;
   }
 
-  // Compat: applyVisualOnly → overlay only (no data-theme)
   function applyVisualOnly(d){
-    applyOverlayPrefs(d);
+    return applyOverlayPrefs(d);
   }
 
   function captureFromDom(){
@@ -160,19 +177,6 @@
     return d;
   }
 
-  function hasDeviceMarks(d){
-    d = d || {};
-    return !!(
-      d.accent || d.bg ||
-      (d.decor && d.decor !== 'none') ||
-      (d.fx && d.fx !== 'low') ||
-      (d.anim && d.anim !== 'low') ||
-      (Number(d.radius) && Number(d.radius) !== 16) ||
-      (d.cardShadow && d.cardShadow !== 'mid') ||
-      (d.cardOpacity && Number(d.cardOpacity) !== 100)
-    );
-  }
-
   function clearDeferred(){
     if (deferredTimer != null) {
       try{ clearTimeout(deferredTimer); }catch(e){}
@@ -196,7 +200,6 @@
           return;
         }
         hubWaitUsed = false;
-        // Prefer manager coordinator when available
         if (window.__themeManager554api && typeof window.__themeManager554api.applyFinalAppearance === 'function') {
           window.__themeManager554api.applyFinalAppearance(reason || 'device-reapply');
         } else {
@@ -230,8 +233,6 @@
     }catch(e){}
   }
 
-  // No independent boot reapply — manager coordinates boot final apply
-  // Only listen for close bus as safety net
   try{
     if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
       window.__themePanelBus563api.onHub(function(payload){
@@ -259,5 +260,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.4 active (overlay prefs only; coordinator yields)');
+  console.log('theme-device-v564.5 active (skip default overlay rewrite)');
 })();
