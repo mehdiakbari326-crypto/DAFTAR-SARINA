@@ -1,9 +1,10 @@
-/* theme-device-v564.5: device overlay prefs only when meaningful
- * Default empty overlay must NOT rewrite family themePrefs visuals.
+/* theme-device-v564.6: validated device overlay (5.14.70)
+ * - clamp radius/opacity/enums on read+write
+ * - boot reapply when marks exist (restart preserve)
  */
 (function(){
-  if (window.__themeDevice564v5) return;
-  window.__themeDevice564v5 = true;
+  if (window.__themeDevice564v6) return;
+  window.__themeDevice564v6 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
@@ -11,6 +12,35 @@
   var deferredTimer = null;
   var lastApplyAt = 0;
   var hubWaitUsed = false;
+
+  var ALLOWED_DECOR = { none:1, stars:1, hearts:1, clouds:1, flowers:1, rainbow:1 };
+  var ALLOWED_ANIM = { low:1, mid:1, high:1 };
+  var ALLOWED_FX = { low:1, mid:1, high:1, off:1 };
+  var ALLOWED_SHADOW = { none:1, low:1, mid:1, high:1 };
+
+  function clamp(n, min, max, fallback){
+    n = Number(n);
+    if (!isFinite(n)) return fallback;
+    if (n < min) return min;
+    if (n > max) return max;
+    return n;
+  }
+
+  function sanitize(d){
+    d = d || {};
+    var out = defaultAppearance();
+    out.themeId = String(d.themeId || '').slice(0, 40);
+    out.accent = String(d.accent || '').slice(0, 32);
+    out.bg = String(d.bg || '').slice(0, 32);
+    out.radius = clamp(d.radius, 8, 32, 16);
+    out.decor = ALLOWED_DECOR[d.decor] ? d.decor : 'none';
+    out.anim = ALLOWED_ANIM[d.anim] ? d.anim : 'low';
+    out.cardOpacity = clamp(d.cardOpacity, 0, 100, 100);
+    out.cardShadow = ALLOWED_SHADOW[d.cardShadow] ? d.cardShadow : 'mid';
+    out.fx = ALLOWED_FX[d.fx] ? d.fx : 'low';
+    out.v = 1;
+    return out;
+  }
 
   function defaultAppearance(){
     return {
@@ -33,11 +63,7 @@
       var raw = localStorage.getItem(KEY);
       if (raw) {
         var o = JSON.parse(raw);
-        if (o && typeof o === 'object') {
-          Object.keys(d).forEach(function(k){
-            if (o[k] != null) d[k] = o[k];
-          });
-        }
+        if (o && typeof o === 'object') d = sanitize(o);
       }
     }catch(e){
       setStatus('load_fail', String(e && e.message || e));
@@ -47,7 +73,8 @@
 
   function write(d){
     try{
-      localStorage.setItem(KEY, JSON.stringify(d || defaultAppearance()));
+      var clean = sanitize(d || defaultAppearance());
+      localStorage.setItem(KEY, JSON.stringify(clean));
       setStatus('save_ok', '');
       return true;
     }catch(e){
@@ -95,13 +122,12 @@
       (d.anim && d.anim !== 'low') ||
       (Number(d.radius) && Number(d.radius) !== 16) ||
       (d.cardShadow && d.cardShadow !== 'mid') ||
-      (d.cardOpacity && Number(d.cardOpacity) !== 100)
+      (d.cardOpacity != null && Number(d.cardOpacity) !== 100)
     );
   }
 
-  // Only apply when device has real marks — never push empty defaults over family
   function applyOverlayPrefs(d){
-    d = d || read();
+    d = sanitize(d || read());
     if (!hasDeviceMarks(d)) {
       setStatus('overlay_skip_defaults', '');
       return false;
@@ -174,7 +200,7 @@
         d.fx = (document.body && document.body.getAttribute('data-fx')) || 'low';
       }
     }catch(e){}
-    return d;
+    return sanitize(d);
   }
 
   function clearDeferred(){
@@ -244,10 +270,19 @@
     }
   }catch(e){}
 
+  // Restart / cold boot: re-apply local overlay after short delay
+  setTimeout(function(){
+    try{
+      var d = read();
+      if (hasDeviceMarks(d)) applyOverlayPrefs(d);
+    }catch(e){}
+  }, 500);
+
   window.__themeDevice564api = {
     KEY: KEY,
     read: read,
     write: write,
+    sanitize: sanitize,
     applyVisualOnly: applyVisualOnly,
     applyOverlayPrefs: applyOverlayPrefs,
     captureFromDom: captureFromDom,
@@ -260,5 +295,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.5 active (skip default overlay rewrite)');
+  console.log('theme-device-v564.6 active (validated + restart reapply)');
 })();
