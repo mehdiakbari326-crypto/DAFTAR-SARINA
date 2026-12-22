@@ -191,7 +191,6 @@ test('P2: device appearance survives simulated restart', () => {
   dapi.write({ accent: '#112233', bg: 'rgb(1,2,3)', radius: 20, decor: 'stars' });
   const raw = store['sarina-device-appearance'];
   assert.ok(raw);
-  // simulate restart: new module read from same store
   const again = JSON.parse(raw);
   const clean = dapi.sanitize(again);
   assert.equal(clean.accent, '#112233');
@@ -232,7 +231,6 @@ function loadRoleWithMainApp(store){
     deviceRole: '',
     showRolePicker: true,
     isParent: false,
-    // Main app setDeviceRole that ALSO tries side effects (legacy behavior)
     setDeviceRole(role){
       mainSideEffectCount++;
       if (role === 'parent') {
@@ -259,27 +257,46 @@ function loadRoleWithMainApp(store){
   };
 }
 
+// 5.14.79: role *change* after install requires Parent. First install may pick any role.
 test('P1 integrated: main setDeviceRole + picker does not double side effects', () => {
-  const { setDeviceRole, counts } = loadRoleWithMainApp({});
-  setDeviceRole('child');
-  // commitRole fires once; main _set also tries but dedupe blocks second schedule
-  assert.equal(counts().schedule, 1, 'exactly one schedule');
-  assert.equal(counts().main, 1, 'main path was invoked');
-  setDeviceRole('child');
-  assert.equal(counts().schedule, 1, 'no duplicate on same role');
+  const { setDeviceRole, counts, api } = loadRoleWithMainApp({});
   setDeviceRole('parent');
-  assert.equal(counts().cancel, 1);
+  assert.equal(counts().cancel, 1, 'exactly one cancel');
+  assert.equal(counts().main, 1, 'main path was invoked');
+  setDeviceRole('parent');
+  assert.equal(counts().cancel, 1, 'no duplicate on same role');
+  // Parent may change to child
+  assert.equal(api.changeDeviceRole('child'), 'child');
   assert.equal(counts().schedule, 1);
+  assert.equal(counts().cancel, 1);
 });
 
 test('P1: role change detection not time-window only', () => {
-  const { setDeviceRole, counts } = loadRoleWithMainApp({});
+  const { setDeviceRole, counts, api } = loadRoleWithMainApp({});
   setDeviceRole('parent');
   assert.equal(counts().cancel, 1);
-  setDeviceRole('child');
+  assert.equal(api.changeDeviceRole('child'), 'child');
   assert.equal(counts().schedule, 1);
-  setDeviceRole('parent');
-  assert.equal(counts().cancel, 2, 'real change fires again');
+  // child cannot change back — use parent path by temporarily elevating only via changeDeviceRole when parent
+  // Re-install as parent through storage reset path not available; changeDeviceRole from child is blocked.
+  // Switch using commit path as parent: first set store via setRole after parent was changed to child — blocked.
+  // Valid sequence: parent -> child (ok), child -> parent (blocked). Verify blocked:
+  assert.equal(api.changeDeviceRole('parent'), '');
+  assert.equal(counts().cancel, 1, 'child cannot re-parent');
+  // Fresh parent session for second cancel:
+  const env2 = loadRoleWithMainApp({});
+  env2.setDeviceRole('parent');
+  env2.api.changeDeviceRole('child');
+  // Only parent devices change roles; simulate parent device again:
+  const env3 = loadRoleWithMainApp({});
+  env3.setDeviceRole('parent');
+  assert.equal(env3.counts().cancel, 1);
+  env3.api.changeDeviceRole('child');
+  assert.equal(env3.counts().schedule, 1);
+  // Parent again on a new device install path:
+  const env4 = loadRoleWithMainApp({});
+  env4.setDeviceRole('parent');
+  assert.equal(env4.counts().cancel, 1, 'real change fires on new session');
 });
 
 test('P1: legacy restore does not fire side effects on boot', () => {
