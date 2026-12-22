@@ -37,22 +37,54 @@
     }catch(e){}
   }
 
+  function releaseHubLock(){
+    try{
+      window.__themeHubOpenLock = false;
+      window.__themeHubOpenLockAt = 0;
+    }catch(e){}
+  }
+
   function openHubOnce(){
     try{
+      var now = Date.now();
+      // Recover only stuck locks: panel closed AND debounce window expired (>600ms)
+      try{
+        if (window.__themeHubOpenLock) {
+          var lockAt = Number(window.__themeHubOpenLockAt) || 0;
+          var age = now - lockAt;
+          var open = !!(document.body && document.body.classList && document.body.classList.contains('theme-hub-open'));
+          var panel = document.getElementById('shThemePanel');
+          var panelOpen = !!(panel && panel.style && panel.style.display !== 'none');
+          if (!open && !panelOpen && age > 600) releaseHubLock();
+        }
+      }catch(e){ /* keep lock for debounce */ }
+
       if (window.__themeHubOpenLock) return;
+
+      // Short debounce for double-tap only; closeHub always releases
       window.__themeHubOpenLock = true;
+      window.__themeHubOpenLockAt = now;
       setTimeout(function(){
         try{
           if (!document.body.classList.contains('theme-hub-open'))
-            window.__themeHubOpenLock = false;
-        }catch(e){ window.__themeHubOpenLock = false; }
-      }, 800);
+            releaseHubLock();
+        }catch(e){ releaseHubLock(); }
+      }, 350);
+
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
       if (window.__themeHub546api && typeof window.__themeHub546api.open === 'function') {
-        window.__themeHub546api.open();
+        try{
+          window.__themeHub546api.open();
+        }catch(err){
+          releaseHubLock();
+          return;
+        }
         return;
       }
-    }catch(e){}
+      releaseHubLock();
+    }catch(e){
+      releaseHubLock();
+    }
   }
 
   document.addEventListener('click', function(e){
@@ -146,8 +178,9 @@
     normalizeThemeId: normalizeThemeId,
     stripMascotUi: stripMascotUi,
     openHubOnce: openHubOnce,
+    releaseHubLock: releaseHubLock,
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554 active (sole open count owner)');
+  console.log('theme-manager-v554 active (hub lock lifecycle)');
 })();
