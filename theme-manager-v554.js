@@ -29,7 +29,7 @@
       });
       document.querySelectorAll('#mainTabs button, .fun-tabs button, .tabs button').forEach(function(b){
         var lab = (b.textContent || '') + ' ' + (b.getAttribute('aria-label')||'');
-        if (lab.indexOf('ماسکوت') >= 0 || b.getAttribute('data-v') === 'mascot' || b.getAttribute('data-act')==='mascot') {
+        if (lab.indexOf('\u0645\u0627\u0633\u06a9\u0648\u062a') >= 0 || b.getAttribute('data-v') === 'mascot' || b.getAttribute('data-act')==='mascot') {
           try{ if (b.parentNode) b.parentNode.removeChild(b); }catch(e){}
         }
       });
@@ -44,43 +44,67 @@
     }catch(e){}
   }
 
+  function isHubPanelVisible(){
+    try{
+      var panel = document.getElementById('shThemePanel');
+      if (panel && panel.style && panel.style.display === 'block') return true;
+      if (panel && panel.offsetParent) return true;
+      var host = document.getElementById('themeHubHost546');
+      if (host && host.style && host.style.display === 'block') return true;
+      if (document.body && document.body.classList.contains('theme-hub-open') && panel && panel.style.display === 'block')
+        return true;
+    }catch(e){}
+    return false;
+  }
+
   function openHubOnce(){
     try{
       var now = Date.now();
-      // Recover only stuck locks: panel closed AND debounce window expired (>600ms)
-      try{
-        if (window.__themeHubOpenLock) {
-          var lockAt = Number(window.__themeHubOpenLockAt) || 0;
-          var age = now - lockAt;
-          var open = !!(document.body && document.body.classList && document.body.classList.contains('theme-hub-open'));
-          var panel = document.getElementById('shThemePanel');
-          var panelOpen = !!(panel && panel.style && panel.style.display !== 'none');
-          if (!open && !panelOpen && age > 600) releaseHubLock();
-        }
-      }catch(e){ /* keep lock for debounce */ }
+      if (window.__themeHubOpenLock) {
+        var lockAt = Number(window.__themeHubOpenLockAt) || 0;
+        var age = now - lockAt;
+        // Hard debounce: ignore rapid double taps
+        if (age < 400) return;
+        // If panel is visibly open, do not re-enter
+        if (isHubPanelVisible()) return;
+        // Stuck lock with closed panel — recover
+        releaseHubLock();
+      }
 
-      if (window.__themeHubOpenLock) return;
-
-      // Short debounce for double-tap only; closeHub always releases
       window.__themeHubOpenLock = true;
       window.__themeHubOpenLockAt = now;
+      // Safety: never leave permanent lock (closeHub also releases)
       setTimeout(function(){
         try{
-          if (!document.body.classList.contains('theme-hub-open'))
-            releaseHubLock();
+          if (!isHubPanelVisible()) releaseHubLock();
         }catch(e){ releaseHubLock(); }
-      }, 350);
+      }, 800);
 
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
-      if (window.__themeHub546api && typeof window.__themeHub546api.open === 'function') {
+
+      var api = window.__themeHub546api;
+      if (api && typeof api.open === 'function') {
+        try{ api.open({ force: false }); }
+        catch(err){ releaseHubLock(); return; }
         try{
-          window.__themeHub546api.open();
-        }catch(err){
-          releaseHubLock();
-          return;
-        }
+          var panel = document.getElementById('shThemePanel');
+          if (panel) {
+            panel.style.display = 'block';
+            panel.style.visibility = 'visible';
+            panel.style.opacity = '1';
+            try{ panel.hidden = false; }catch(e2){}
+          }
+          if (document.body) document.body.classList.add('theme-hub-open');
+        }catch(e){}
         return;
       }
+      try{
+        var panel2 = document.getElementById('shThemePanel');
+        if (panel2) {
+          panel2.style.display = 'block';
+          if (document.body) document.body.classList.add('theme-hub-open');
+        }
+      }catch(e){}
       releaseHubLock();
     }catch(e){
       releaseHubLock();
@@ -182,5 +206,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554 active (hub lock lifecycle)');
+  console.log('theme-manager-v554 active (non-sticky hub lock)');
 })();
