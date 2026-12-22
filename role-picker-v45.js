@@ -1,24 +1,23 @@
-/* role-picker-v45.7: 5.14.77
- * Hard first-install Role Gate
- * - verified localStorage write
- * - focus trap / Escape blocked
- * - valid CSS filter blur for gate
- * - requireRole() central gate
- * - side effects only on real role change; no fragile global swap
+/* role-picker-v45.8: 5.14.78
+ * - Legacy migration only after verified primary write
+ * - requireRole / assertRole real access control
+ * - Side effects recorded only after successful execution
+ * - Focus trap + single modal instance
  */
 (function(){
-  if (window.__rolePicker457) return;
-  window.__rolePicker457 = true;
+  if (window.__rolePicker458) return;
+  window.__rolePicker458 = true;
 
   var ROLE_KEY = 'daftar-device-role-v2';
   var LEGACY_KEYS = ['daftar-device-role', 'device-role', 'sarina-device-role', 'role'];
   var lastSideEffectRole = '';
-  var lastSideEffectAt = 0;
   var lastSideEffectError = '';
+  var lastMigrateError = '';
   var gateObserver = null;
   var gateTimer = null;
   var bootDone = false;
   var watchStarted = false;
+  var ensuring = false;
 
   function normalizeRole(r){
     r = String(r || '').trim().toLowerCase();
@@ -40,30 +39,69 @@
     try{ localStorage.removeItem(key); }catch(e){}
   }
 
+  /**
+   * Only returns a role that is stably stored on ROLE_KEY.
+   * Legacy values are migrated with verify-after-write; failure => '' (gate stays open).
+   */
   function getRole(){
+    lastMigrateError = '';
     try{
-      var r = normalizeRole(storageGet(ROLE_KEY));
-      if (r) return r;
-      for (var i = 0; i < LEGACY_KEYS.length; i++) {
-        r = normalizeRole(storageGet(LEGACY_KEYS[i]));
-        if (r) {
-          if (storageSet(ROLE_KEY, r)) {
-            for (var j = 0; j < LEGACY_KEYS.length; j++) storageRemove(LEGACY_KEYS[j]);
-          }
-          return r;
-        }
-      }
-    }catch(e){}
-    return '';
-  }
+      var primary = normalizeRole(storageGet(ROLE_KEY));
+      if (primary) return primary;
 
-  function requireRole(){
-    return getRole();
+      var found = '';
+      for (var i = 0; i < LEGACY_KEYS.length; i++) {
+        var cand = normalizeRole(storageGet(LEGACY_KEYS[i]));
+        if (!cand) continue;
+        if (found && found !== cand) {
+          // conflicting legacy keys — do not auto-pick
+          lastMigrateError = 'conflict';
+          return '';
+        }
+        found = cand;
+      }
+      if (!found) return '';
+
+      if (!storageSet(ROLE_KEY, found)) {
+        lastMigrateError = 'write_fail';
+        return '';
+      }
+      if (normalizeRole(storageGet(ROLE_KEY)) !== found) {
+        lastMigrateError = 'readback_fail';
+        return '';
+      }
+      for (var j = 0; j < LEGACY_KEYS.length; j++) storageRemove(LEGACY_KEYS[j]);
+      return found;
+    }catch(e){
+      lastMigrateError = String(e && e.message || e);
+      return '';
+    }
   }
 
   function hasValidRole(){
     var r = getRole();
     return r === 'parent' || r === 'child';
+  }
+
+  /**
+   * Central access control.
+   * @returns {{ok:boolean, role:string, reason:string}}
+   */
+  function requireRole(needed){
+    var role = getRole();
+    if (!role) return { ok: false, role: '', reason: 'no_role' };
+    if (needed && needed !== role) return { ok: false, role: role, reason: 'wrong_role' };
+    return { ok: true, role: role, reason: '' };
+  }
+
+  /** Throws/returns false for sensitive ops when role missing */
+  function assertRole(needed){
+    var res = requireRole(needed);
+    if (!res.ok) {
+      try{ ensureOverlay(); }catch(e){}
+      return false;
+    }
+    return res.role;
   }
 
   function setRoleRaw(role){
@@ -125,7 +163,7 @@
   function showStoreError(msg){
     try{
       var el = document.getElementById('rolePickError');
-      if (el) { el.style.display = 'block'; el.textContent = msg || '\u0630\u062e\u06cc\u0631\u0647\u200c\u0633\u0627\u0632\u06cc \u0646\u0642\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f. \u062f\u0648\u0628\u0627\u0631\u0647 \u062a\u0644\u0627\u0634 \u06a9\u0646\u06cc\u062f.'; }
+      if (el) { el.style.display = 'block'; el.textContent = msg || '\u0630\u062e\u06cc\u0631\u0647\u200c\u0633\u0627\u0632\u06cc \u0646\u0642\u0634 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062f.'; }
       if (typeof showToast === 'function') showToast(msg || '\u062e\u0637\u0627 \u062f\u0631 \u0630\u062e\u06cc\u0631\u0647 \u0646\u0642\u0634');
     }catch(e){}
   }
@@ -145,6 +183,8 @@
   }
 
   function ensureOverlay(){
+    if (ensuring) return;
+    ensuring = true;
     try{
       injectGateCss();
       forcePickerIfNeeded();
@@ -160,15 +200,26 @@
       try{ document.documentElement.setAttribute('data-role-gate', '1'); }catch(e){}
       lockBodyScroll(true);
       syncGlobals('');
-      if (!document.getElementById('rolePickBackdrop')) {
+      // single instance only
+      var existing = document.getElementById('rolePickBackdrop');
+      if (!existing) {
         var wrap = document.createElement('div');
         wrap.innerHTML = pickerHtml();
         var node = wrap.firstChild;
         if (node) document.body.appendChild(node);
         setTimeout(focusFirstPick, 30);
+      } else {
+        // remove duplicates if any
+        try{
+          var all = document.querySelectorAll('#rolePickBackdrop');
+          for (var i = 1; i < all.length; i++) {
+            if (all[i].parentNode) all[i].parentNode.removeChild(all[i]);
+          }
+        }catch(e){}
       }
       startGateWatch();
     }catch(e){}
+    finally { ensuring = false; }
   }
 
   function startGateWatch(){
@@ -186,12 +237,12 @@
         var scheduled = false;
         gateObserver = new MutationObserver(function(){
           if (hasValidRole()) return;
-          if (scheduled) return;
+          if (scheduled || ensuring) return;
           scheduled = true;
           setTimeout(function(){
             scheduled = false;
             if (!hasValidRole() && !document.getElementById('rolePickBackdrop')) ensureOverlay();
-          }, 40);
+          }, 50);
         });
         gateObserver.observe(document.body, { childList: true, subtree: true });
       }
@@ -204,12 +255,14 @@
     if (gateObserver) { try{ gateObserver.disconnect(); }catch(e){} gateObserver = null; }
   }
 
+  /**
+   * Side effects only on real role change.
+   * lastSideEffectRole updated ONLY after successful run (allows retry on failure).
+   */
   function applyRoleSideEffects(role){
     role = normalizeRole(role);
     if (!role) return false;
     if (role === lastSideEffectRole) return false;
-    lastSideEffectRole = role;
-    lastSideEffectAt = Date.now();
     lastSideEffectError = '';
     try{
       if (role === 'parent') {
@@ -219,11 +272,13 @@
         try{ isParent = false; }catch(e){}
         if (typeof scheduleSarinaReminders === 'function') scheduleSarinaReminders();
       }
+      lastSideEffectRole = role;
+      return true;
     }catch(e){
       lastSideEffectError = String(e && e.message || e);
       try{ console.warn('role side-effect error', lastSideEffectError); }catch(err){}
+      return false;
     }
-    return true;
   }
 
   function commitRole(role){
@@ -237,6 +292,10 @@
     syncGlobals(saved);
     applyRoleSideEffects(saved);
     ensureOverlay();
+    try{
+      var btn = document.querySelector('main button, #app button, [data-act]');
+      if (btn && btn.focus) setTimeout(function(){ try{ btn.focus(); }catch(e){} }, 40);
+    }catch(e){}
     return saved;
   }
 
@@ -316,8 +375,9 @@
     }
     if (t.id === 'changeDeviceRoleBtn' || (t.closest && t.closest('#changeDeviceRoleBtn'))) {
       e.preventDefault(); e.stopPropagation();
-      if (!hasValidRole()) return;
+      if (!assertRole('parent') && !assertRole()) return;
       var cur = getRole();
+      if (!cur) return;
       var next = cur === 'parent' ? 'child' : 'parent';
       var msg = next === 'child'
         ? '\u062a\u0628\u0644\u062a \u0633\u0627\u0631\u06cc\u0646\u0627 \u0634\u0648\u062f\u061f'
@@ -372,6 +432,16 @@
         }
       }
     }
+  }, true);
+
+  // Catch programmatic focus leaving the modal
+  document.addEventListener('focusin', function(e){
+    if (hasValidRole()) return;
+    var root = document.getElementById('rolePickBackdrop');
+    if (!root) return;
+    if (e.target && root.contains(e.target)) return;
+    e.stopPropagation();
+    focusFirstPick();
   }, true);
 
   document.addEventListener('submit', function(e){
@@ -430,6 +500,7 @@
   window.__rolePicker45api = {
     getRole: getRole,
     requireRole: requireRole,
+    assertRole: assertRole,
     hasValidRole: hasValidRole,
     setRole: setRoleRaw,
     commitRole: commitRole,
@@ -437,8 +508,9 @@
     forcePickerIfNeeded: forcePickerIfNeeded,
     applyRoleSideEffects: applyRoleSideEffects,
     ensureOverlay: ensureOverlay,
-    lastSideEffectError: function(){ return lastSideEffectError; }
+    lastSideEffectError: function(){ return lastSideEffectError; },
+    lastMigrateError: function(){ return lastMigrateError; }
   };
 
-  console.log('role-picker-v45.7 active (5.14.77 hard gate), role=', getRole() || '(none — GATE)');
+  console.log('role-picker-v45.8 active (5.14.78), role=', getRole() || '(none — GATE)');
 })();
