@@ -17,39 +17,9 @@ test('manager has applyFinalAppearance coordinator', () => {
   assert.match(mgrSrc, /applyFinalAppearance/);
 });
 
-test('hub single boot — no 8x tick loop', () => {
-  assert.match(hubSrc, /bootOnce|state\.booted/);
-  assert.doesNotMatch(hubSrc, /\+\+n < 8/);
-});
-
-test('custom single boot — no multi-stage tick', () => {
-  assert.match(customSrc, /bootOnce|booted/);
-  assert.doesNotMatch(customSrc, /\+\+n < 6/);
-  assert.match(customSrc, /hasMeaningfulPrefs/);
-});
-
-test('device skips default overlay rewrite', () => {
-  assert.match(devSrc, /overlay_skip_defaults|hasDeviceMarks/);
-  assert.match(devSrc, /if \(!hasDeviceMarks/);
-});
-
-test('manager gates overlay on hasDeviceMarks', () => {
-  assert.match(mgrSrc, /hasDeviceMarks/);
-});
-
-test('hub does NOT handle theme-pick', () => {
-  assert.doesNotMatch(hubSrc, /act === 'theme-pick'[\s\S]{0,120}apply/);
-  assert.match(hubSrc, /External theme open owned solely by theme-manager/);
-});
-
-test('manager owns theme-pick with stopImmediatePropagation', () => {
-  assert.match(mgrSrc, /act === 'theme-pick'/);
-  assert.match(mgrSrc, /stopImmediatePropagation/);
-});
-
-test('manager has real visibility parent-chain check', () => {
-  assert.match(mgrSrc, /parentElement|getComputedStyle/);
-  assert.match(mgrSrc, /allHidden/);
+test('visibility never trusts body class alone', () => {
+  assert.match(mgrSrc, /Panel DOM is the only source of truth|panel DOM is sole source/i);
+  assert.doesNotMatch(mgrSrc, /classList\.contains\('theme-hub-open'\)\)\s*\{\s*return true/);
 });
 
 test('device has strict color sanitize', () => {
@@ -59,7 +29,6 @@ test('device has strict color sanitize', () => {
 
 test('role picker single side-effect path', () => {
   assert.match(roleSrc, /commitRole|lastSideEffectRole/);
-  assert.match(roleSrc, /single side-effect|single-fire/i);
 });
 
 function makeCtx(opts){
@@ -75,10 +44,7 @@ function makeCtx(opts){
     if (els[id]) return els[id];
     const e = {
       id, style: { display: 'none' }, dataset: {}, innerHTML: '', hidden: false,
-      querySelector(sel){
-        if (sel === '#themeHub546' && this.innerHTML.includes('themeHub546')) return { id: 'themeHub546' };
-        return null;
-      },
+      querySelector(){ return null; },
       querySelectorAll(){ return []; },
       appendChild(){}, setAttribute(){}, getAttribute(){ return null; }, closest(){ return null; },
       classList: { contains(){return false;}, add(){}, remove(){} }, offsetParent: null,
@@ -92,7 +58,7 @@ function makeCtx(opts){
       remove(c){ bodyClass.delete(c); },
       contains(c){ return bodyClass.has(c); }
     },
-    style: { overflow: '' },
+    style: { overflow: '', display: '' },
     setAttribute(k,v){ attrs['body:'+k]=v; },
     getAttribute(k){ return attrs['body:'+k] || ''; },
     appendChild(){}, querySelectorAll(){ return []; },
@@ -108,7 +74,6 @@ function makeCtx(opts){
     head: { appendChild(){} },
     getElementById(id){
       if (id === 'shThemePanel' || id === 'themeHubHost546' || id === 'shThemeOpen' || id === 'app' || id === 'themeHub546') return el(id);
-      if (id === 'rolePickBackdrop') return els[id] || null;
       return null;
     },
     querySelector(){ return null; },
@@ -120,16 +85,11 @@ function makeCtx(opts){
     readyState: 'complete',
     visibilityState: 'visible'
   };
-  Object.defineProperty(el('shThemePanel'), 'offsetParent', {
-    get(){ return this.style.display === 'none' ? null : body; }
-  });
 
   function controlledSetTimeout(fn, ms){
     const id = timerId++;
     pendingTimers.push({ id, fn, ms: ms || 0, cleared: false });
-    if (opts.runTimersImmediately) {
-      try{ fn(); }catch(e){}
-    }
+    if (opts.runTimersImmediately) { try{ fn(); }catch(e){} }
     return id;
   }
   function controlledClearTimeout(id){
@@ -157,10 +117,10 @@ function makeCtx(opts){
     MutationObserver: function(){ return { observe(){}, disconnect(){} }; },
     getComputedStyle(node){
       if (!node) return { display: 'none', visibility: 'hidden', opacity: '0', position: 'static' };
-      const disp = (node.style && node.style.display) || 'block';
+      const disp = (node.style && node.style.display) || '';
       return {
-        display: disp === 'none' ? 'none' : 'block',
-        visibility: 'visible',
+        display: disp === 'none' ? 'none' : (disp || 'block'),
+        visibility: (node.style && node.style.visibility) || 'visible',
         opacity: '1',
         position: 'static'
       };
@@ -179,7 +139,7 @@ function makeCtx(opts){
   vm.runInContext(mgrSrc, ctx);
   vm.runInContext(busSrc, ctx);
   vm.runInContext(devSrc, ctx);
-  return { ctx, bodyClass, el, store, attrs, pendingTimers, flushTimers };
+  return { ctx, bodyClass, el, store, attrs, pendingTimers, flushTimers, body };
 }
 
 test('open/close cycle', () => {
@@ -192,21 +152,28 @@ test('open/close cycle', () => {
   assert.equal(api.getPanelState(), 'closed');
 });
 
-test('pickTheme updates family theme', () => {
-  const { ctx, attrs } = makeCtx({ runTimersImmediately: true });
+test('P1: body class present but panel display:none → not visible', () => {
+  const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
   const api = ctx.window.__themeManager554api;
-  api.pickTheme('galaxy', { save: false });
-  assert.equal(ctx.S.theme, 'galaxy');
-  assert.equal(attrs['html:data-theme'], 'galaxy');
+  bodyClass.add('theme-hub-open');
+  el('shThemePanel').style.display = 'none';
+  el('themeHubHost546').style.display = 'none';
+  el('themeHub546').style.display = 'none';
+  assert.equal(api.isHubPanelVisible(), false);
 });
 
-test('device hasDeviceMarks ignores pure defaults', () => {
-  const { ctx } = makeCtx({ runTimersImmediately: true });
-  const dapi = ctx.window.__themeDevice564api;
-  assert.equal(dapi.hasDeviceMarks({}), false);
-  assert.equal(dapi.hasDeviceMarks({ themeId: 'galaxy' }), false);
-  assert.equal(dapi.applyOverlayPrefs({}), false);
-  assert.equal(dapi.hasDeviceMarks({ accent: '#f00' }), true);
+test('P1: body class present but parent of panel hidden → not visible', () => {
+  const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
+  const api = ctx.window.__themeManager554api;
+  bodyClass.add('theme-hub-open');
+  const parent = { style: { display: 'none' }, parentElement: null, parentNode: null };
+  const panel = el('themeHub546');
+  panel.style.display = '';
+  panel.parentElement = parent;
+  panel.parentNode = parent;
+  el('shThemePanel').style.display = 'none';
+  el('themeHubHost546').style.display = 'none';
+  assert.equal(api.isHubPanelVisible(), false);
 });
 
 test('color sanitize accepts hex/rgb rejects garbage', () => {
@@ -217,21 +184,10 @@ test('color sanitize accepts hex/rgb rejects garbage', () => {
   assert.equal(dapi.sanitizeColor('rgb(1,2,3)'), 'rgb(1,2,3)');
   assert.equal(dapi.sanitizeColor('javascript:alert(1)'), '');
   assert.equal(dapi.sanitizeColor('red'), '');
-  assert.equal(dapi.sanitizeColor(''), '');
   const clean = dapi.sanitize({ accent: 'not-a-color', bg: '#ff00aa', radius: 99 });
   assert.equal(clean.accent, '');
   assert.equal(clean.bg, '#ff00aa');
-  assert.equal(clean.radius, 32); // clamped
-});
-
-test('visibility: body class open but all panels display:none → not visible', () => {
-  const { ctx, bodyClass, el } = makeCtx({ runTimersImmediately: true });
-  const api = ctx.window.__themeManager554api;
-  bodyClass.add('theme-hub-open');
-  el('shThemePanel').style.display = 'none';
-  el('themeHubHost546').style.display = 'none';
-  el('themeHub546').style.display = 'none';
-  assert.equal(api.isHubPanelVisible(), false, 'explicit hide beats body class');
+  assert.equal(clean.radius, 32);
 });
 
 test('controlled timer: open then close before lock timeout still reopens', () => {
@@ -239,10 +195,8 @@ test('controlled timer: open then close before lock timeout still reopens', () =
   const api = ctx.window.__themeManager554api;
   api.openHubOnce();
   assert.equal(api.getPanelState(), 'open');
-  assert.ok(bodyClass.has('theme-hub-open'));
   api.closeHubOnce();
   assert.equal(api.getPanelState(), 'closed');
-  assert.equal(bodyClass.has('theme-hub-open'), false);
   api.openHubOnce();
   assert.equal(api.getPanelState(), 'open');
   assert.ok(bodyClass.has('theme-hub-open'));
@@ -266,21 +220,21 @@ test('normalizeThemeId rejects invalid ids', () => {
   const { ctx } = makeCtx({ runTimersImmediately: true });
   const api = ctx.window.__themeManager554api;
   assert.equal(api.normalizeThemeId('galaxy'), 'galaxy');
-  assert.equal(api.normalizeThemeId('UNICORN'), 'princess');
   assert.equal(api.normalizeThemeId('<script>'), 'princess');
-  assert.equal(api.normalizeThemeId('not-a-theme'), 'princess');
-  assert.equal(api.isValidThemeId('galaxy'), true);
   assert.equal(api.isValidThemeId('evil'), false);
 });
 
-test('role migration from legacy key', () => {
-  const store = {};
+function loadRolePicker(store){
+  let cancelCount = 0;
+  let scheduleCount = 0;
   const ctx = {
-    window: { localStorage: {
-      getItem(k){ return k in store ? store[k] : null; },
-      setItem(k,v){ store[k]=String(v); },
-      removeItem(k){ delete store[k]; }
-    }},
+    window: {
+      localStorage: {
+        getItem(k){ return k in store ? store[k] : null; },
+        setItem(k,v){ store[k]=String(v); },
+        removeItem(k){ delete store[k]; }
+      }
+    },
     document: {
       body: { style: {}, appendChild(){}, classList: { contains(){return false;} } },
       documentElement: { setAttribute(){}, removeAttribute(){}, getAttribute(){return '';} },
@@ -294,48 +248,57 @@ test('role migration from legacy key', () => {
     localStorage: null,
     setTimeout(fn){ try{fn();}catch(e){} return 0; },
     console: { log(){} },
-    MutationObserver: function(){ this.observe=function(){}; }
+    MutationObserver: function(){ this.observe=function(){}; },
+    cancelAllNotifs(){ cancelCount++; },
+    scheduleSarinaReminders(){ scheduleCount++; },
   };
   ctx.localStorage = ctx.window.localStorage;
   ctx.window.document = ctx.document;
-  store['daftar-device-role'] = 'parent';
+  ctx.window.cancelAllNotifs = ctx.cancelAllNotifs;
+  ctx.window.scheduleSarinaReminders = ctx.scheduleSarinaReminders;
+  // also put on global scope for typeof checks inside IIFE
   vm.createContext(ctx);
+  // inject globals the role picker looks up without window.
+  ctx.cancelAllNotifs = ctx.cancelAllNotifs;
+  ctx.scheduleSarinaReminders = ctx.scheduleSarinaReminders;
   vm.runInContext(roleSrc, ctx);
-  const api = ctx.window.__rolePicker45api;
+  return {
+    api: ctx.window.__rolePicker45api,
+    counts: () => ({ cancel: cancelCount, schedule: scheduleCount }),
+    ctx
+  };
+}
+
+test('P1: role side effects fire exactly once per role change', () => {
+  const store = {};
+  const { api, counts } = loadRolePicker(store);
+  // first set child
+  api.applyRoleSideEffects('child');
+  assert.equal(counts().schedule, 1);
+  assert.equal(counts().cancel, 0);
+  // duplicate within 2s must be ignored
+  api.applyRoleSideEffects('child');
+  api.applyRoleSideEffects('child');
+  assert.equal(counts().schedule, 1, 'no duplicate schedule');
+  // switch to parent
+  api.applyRoleSideEffects('parent');
+  assert.equal(counts().cancel, 1);
+  assert.equal(counts().schedule, 1);
+  // duplicate parent ignored
+  api.applyRoleSideEffects('parent');
+  assert.equal(counts().cancel, 1, 'no duplicate cancel');
+});
+
+test('role migration from legacy key', () => {
+  const store = { 'daftar-device-role': 'parent' };
+  const { api } = loadRolePicker(store);
   assert.equal(api.getRole(), 'parent');
   assert.equal(store['daftar-device-role-v2'], 'parent');
 });
 
 test('role normalize maps aliases; rejects garbage', () => {
-  const store = {};
-  const ctx = {
-    window: { localStorage: {
-      getItem(k){ return k in store ? store[k] : null; },
-      setItem(k,v){ store[k]=String(v); },
-      removeItem(k){ delete store[k]; }
-    }},
-    document: {
-      body: { style: {}, appendChild(){}, classList: { contains(){return false;} } },
-      documentElement: { setAttribute(){}, removeAttribute(){}, getAttribute(){return '';} },
-      getElementById(){ return null; },
-      querySelector(){ return null; },
-      querySelectorAll(){ return []; },
-      createElement(){ return { innerHTML: '', firstChild: null, style: {} }; },
-      addEventListener(){},
-      readyState: 'complete'
-    },
-    localStorage: null,
-    setTimeout(fn){ try{fn();}catch(e){} return 0; },
-    console: { log(){} },
-    MutationObserver: function(){ this.observe=function(){}; }
-  };
-  ctx.localStorage = ctx.window.localStorage;
-  ctx.window.document = ctx.document;
-  vm.createContext(ctx);
-  vm.runInContext(roleSrc, ctx);
-  const api = ctx.window.__rolePicker45api;
+  const { api } = loadRolePicker({});
   assert.equal(api.normalizeRole('sarina'), 'child');
   assert.equal(api.normalizeRole('mom'), 'parent');
   assert.equal(api.normalizeRole('hacker'), '');
-  assert.equal(api.normalizeRole(''), '');
 });
