@@ -1,33 +1,89 @@
-/* item-purge-v552.3: permanent title delete + strict dedupe (5.14.81)
- * Independent Parent auth on every mutation (hardDelete, markDead).
- * Fail-closed: missing role / no auth API / auth throw => deny.
+/* item-purge-v552.4 (5.14.82)
+ * - Strict fail-closed Parent auth (no LocalStorage fallback)
+ * - Only tasks|rewards|healthItems collections
+ * - Delete result: authorization_denied|invalid_collection|not_found|
+ *   deleted_local|local_save_failed|sync_pending
  */
 (function(){
-  if (window.__itemPurge552v3) return;
-  window.__itemPurge552v3 = true;
+  if (window.__itemPurge552v4) return;
+  window.__itemPurge552v4 = true;
   window.__itemPurge552 = true;
   window.__itemPurge552v2 = true;
+  window.__itemPurge552v3 = true;
 
-  /** Independent of parent-gate wrappers. Fail closed. */
-  function parentOk(){
+  var VALID_COLS = { tasks: 1, rewards: 1, healthItems: 1 };
+
+  /**
+   * Authoritative Parent check only via role/parent-gate API.
+   * Never trusts raw LocalStorage alone.
+   * @returns {{ok:boolean, reason:string}}
+   */
+  function authParent(){
     try{
-      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
-        return window.__parentGate.assertParent() === 'parent';
+      var gate = null;
+      try{ gate = window.__parentGate; }catch(e){}
+      var roleApi = null;
+      try{ roleApi = window.__rolePicker45api; }catch(e){}
+
+      if (gate && typeof gate.assertParent === 'function') {
+        try{
+          if (gate.assertParent() === 'parent') return { ok: true, reason: 'ok' };
+          return { ok: false, reason: 'authorization_denied' };
+        }catch(e){
+          return { ok: false, reason: 'authorization_failure' };
+        }
       }
-      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
-        return window.__rolePicker45api.assertParent() === 'parent';
+
+      if (roleApi && typeof roleApi.assertParent === 'function') {
+        try{
+          if (roleApi.assertParent() === 'parent') return { ok: true, reason: 'ok' };
+          return { ok: false, reason: 'authorization_denied' };
+        }catch(e){
+          return { ok: false, reason: 'authorization_failure' };
+        }
       }
-      if (window.__rolePicker45api && typeof window.__rolePicker45api.getRole === 'function') {
-        return window.__rolePicker45api.getRole() === 'parent';
+
+      if (roleApi && typeof roleApi.requireParent === 'function') {
+        try{
+          var r = roleApi.requireParent();
+          if (r && r.ok && r.role === 'parent') return { ok: true, reason: 'ok' };
+          if (r && r.reason === 'no_role') return { ok: false, reason: 'missing_role' };
+          return { ok: false, reason: 'authorization_denied' };
+        }catch(e){
+          return { ok: false, reason: 'authorization_failure' };
+        }
       }
-      try{
-        var r = String(localStorage.getItem('daftar-device-role-v2') || '').trim().toLowerCase();
-        if (r === 'parent') return true;
-      }catch(e2){}
-      return false;
+
+      if (roleApi && typeof roleApi.getRole === 'function') {
+        try{
+          var role = roleApi.getRole();
+          if (role === 'parent') return { ok: true, reason: 'ok' };
+          if (!role) return { ok: false, reason: 'missing_role' };
+          if (role !== 'parent' && role !== 'child') return { ok: false, reason: 'invalid_role' };
+          return { ok: false, reason: 'authorization_denied' };
+        }catch(e){
+          return { ok: false, reason: 'authorization_failure' };
+        }
+      }
+
+      // No authoritative API available — fail closed (do NOT read LocalStorage)
+      return { ok: false, reason: 'auth_api_unavailable' };
     }catch(e){
-      return false;
+      return { ok: false, reason: 'authorization_failure' };
     }
+  }
+
+  function parentOk(){
+    return authParent().ok;
+  }
+
+  function isValidCol(col){
+    return !!(col && VALID_COLS[col]);
+  }
+
+  function listName(col){
+    if (!isValidCol(col)) return null;
+    return col;
   }
 
   function titleKey(x){
@@ -38,40 +94,55 @@
   }
 
   function ensureCol(col){
-    if (typeof S === 'undefined') return {};
+    if (typeof S === 'undefined' || !isValidCol(col)) return null;
     S._v5Tombstones = S._v5Tombstones || {};
     S._v5Tombstones[col] = S._v5Tombstones[col] || {};
     return S._v5Tombstones[col];
   }
 
-  /** Mutation: Parent-only. Creates/updates tombstones. */
   function markDead(col, item){
-    if (!parentOk()) return false;
+    var auth = authParent();
+    if (!auth.ok) return { ok: false, reason: auth.reason };
+    if (!isValidCol(col)) return { ok: false, reason: 'invalid_collection' };
     var key = titleKey(item);
-    if (!key && !(item && item.id != null)) return false;
+    if (!key && !(item && item.id != null)) return { ok: false, reason: 'not_found' };
     var dead = ensureCol(col);
+    if (!dead) return { ok: false, reason: 'invalid_collection' };
     var stamp = Date.now();
+    var idStr = item && item.id != null ? String(item.id) : '';
+    var eventId = 'purge-'+col+'-'+stamp.toString(36)+'-'+(idStr || key || 'x').slice(0, 12);
+    // Prevent duplicate delete events for same id+col within same ms bucket
+    try{
+      if (idStr && dead[idStr] && dead[idStr]._deleted && dead[idStr].eventId) {
+        // refresh timestamp but keep original eventId
+        dead[idStr].updatedAt = stamp;
+        if (key) dead[key] = dead[idStr];
+        return { ok: true, reason: 'deleted_local', eventId: dead[idStr].eventId, duplicate: true };
+      }
+    }catch(e){}
     var entry = {
       _deleted: true,
       at: stamp,
       updatedAt: stamp,
-      eventId: 'purge-'+col+'-'+stamp.toString(36),
+      eventId: eventId,
       title: key || '',
-      id: item && item.id != null ? String(item.id) : ''
+      id: idStr
     };
     if (key) dead[key] = entry;
-    if (item && item.id != null) dead[String(item.id)] = entry;
+    if (idStr) dead[idStr] = entry;
     try{
-      var arr = col === 'tasks' ? (S.tasks||[]) : (col === 'rewards' ? (S.rewards||[]) : (S.healthItems||[]));
+      var name = listName(col);
+      var arr = name && Array.isArray(S[name]) ? S[name] : [];
       arr.forEach(function(x){
         if (x && key && titleKey(x) === key && x.id != null) dead[String(x.id)] = entry;
       });
     }catch(e){}
-    return true;
+    return { ok: true, reason: 'deleted_local', eventId: eventId };
   }
 
   function isDead(col, item){
     try{
+      if (!isValidCol(col)) return false;
       var dead = ((S && S._v5Tombstones) || {})[col] || {};
       var key = titleKey(item);
       var t = (key && dead[key]) || (item && item.id != null && dead[String(item.id)]);
@@ -90,6 +161,7 @@
   }
 
   function dedupeList(list, col){
+    if (!isValidCol(col)) return Array.isArray(list) ? list.slice() : [];
     var arr = Array.isArray(list) ? list.slice() : [];
     var best = Object.create(null);
     var noTitle = [];
@@ -109,22 +181,64 @@
   }
 
   function purgeDead(list, col){
+    if (!isValidCol(col)) return Array.isArray(list) ? list.slice() : [];
     return (Array.isArray(list) ? list : []).filter(function(x){
       return x && !isDead(col, x);
     });
   }
 
-  function listName(col){
-    return col === 'tasks' ? 'tasks' : (col === 'rewards' ? 'rewards' : 'healthItems');
+  /**
+   * @returns {{ok:boolean, reason:string, saved?:boolean}}
+   */
+  function persist(){
+    try{
+      S.updatedAt = Date.now();
+      var wrote = false;
+      try{
+        if (typeof saveProfile === 'function') { saveProfile(); wrote = true; }
+        else if (typeof lsSave === 'function') { lsSave(); wrote = true; }
+        else {
+          try{
+            var key = (typeof LS === 'string' && LS) ? LS : 'daftar-sarina-v9';
+            localStorage.setItem(key, JSON.stringify(S));
+            wrote = true;
+          }catch(e2){
+            return { ok: false, reason: 'local_save_failed', saved: false };
+          }
+        }
+      }catch(e){
+        return { ok: false, reason: 'local_save_failed', saved: false };
+      }
+      var syncQueued = false;
+      try{
+        if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') {
+          window.__sarinaSync.push();
+          syncQueued = true;
+        } else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') {
+          window.__sarinaCoreSync.push();
+          syncQueued = true;
+        }
+      }catch(e){}
+      return {
+        ok: true,
+        reason: syncQueued ? 'sync_pending' : 'deleted_local',
+        saved: wrote,
+        syncConfirmed: false
+      };
+    }catch(e){
+      return { ok: false, reason: 'local_save_failed', saved: false };
+    }
   }
 
   function removeByTitle(col, id){
     var name = listName(col);
+    if (!name) return { found: false, key: null };
     var list = Array.isArray(S[name]) ? S[name] : [];
     var item = list.find(function(x){ return x && String(x.id) === String(id); });
     if (!item) {
+      var before = list.length;
       S[name] = list.filter(function(x){ return !(x && String(x.id)===String(id)); });
-      return null;
+      return { found: before !== S[name].length, key: null, item: null };
     }
     var key = titleKey(item);
     markDead(col, item);
@@ -134,14 +248,28 @@
       if (key && titleKey(x) === key) return false;
       return true;
     });
-    return key;
+    return { found: true, key: key, item: item };
   }
 
-  /** Mutation: Parent-only permanent delete. */
   function hardDelete(col, id){
-    if (!parentOk()) return { ok: false, reason: 'not-parent' };
-    if (typeof S === 'undefined') return { ok: false, reason: 'no-S' };
-    removeByTitle(col, id);
+    var auth = authParent();
+    if (!auth.ok) return { ok: false, reason: auth.reason, syncConfirmed: false };
+    if (!isValidCol(col)) return { ok: false, reason: 'invalid_collection', syncConfirmed: false };
+    if (typeof S === 'undefined') return { ok: false, reason: 'not_found', syncConfirmed: false };
+    id = id == null ? '' : String(id);
+    if (!id) return { ok: false, reason: 'not_found', syncConfirmed: false };
+
+    var name = listName(col);
+    var beforeLen = Array.isArray(S[name]) ? S[name].length : 0;
+    var rm = removeByTitle(col, id);
+    if (!rm.found && beforeLen === (Array.isArray(S[name]) ? S[name].length : 0)) {
+      // Still place tombstone for id so remote cannot revive
+      markDead(col, { id: id, title: '' });
+      var p0 = persist();
+      if (!p0.ok) return { ok: false, reason: 'local_save_failed', syncConfirmed: false };
+      return { ok: true, reason: 'not_found', tombstoned: true, syncConfirmed: false };
+    }
+
     if (col === 'tasks') {
       try{
         var days = S.days || {};
@@ -156,11 +284,20 @@
         });
       }catch(e){}
     }
-    persist();
-    return { ok: true, col: col, id: id };
+
+    var p = persist();
+    if (!p.ok) {
+      return { ok: false, reason: 'local_save_failed', syncConfirmed: false };
+    }
+    return {
+      ok: true,
+      reason: p.reason === 'sync_pending' ? 'sync_pending' : 'deleted_local',
+      col: col,
+      id: id,
+      syncConfirmed: false
+    };
   }
 
-  /** Read-only hygiene — safe for all roles */
   function sanitizeAll(){
     if (typeof S === 'undefined') return;
     try{
@@ -173,18 +310,6 @@
       if (Array.isArray(S.tasks)) {
         S.tasks = dedupeList(purgeDead(S.tasks, 'tasks'), 'tasks');
       }
-    }catch(e){}
-  }
-
-  function persist(){
-    try{
-      S.updatedAt = Date.now();
-      if (typeof saveProfile === 'function') saveProfile();
-      else if (typeof lsSave === 'function') lsSave();
-    }catch(e){}
-    try{
-      if (window.__sarinaSync && typeof window.__sarinaSync.push === 'function') window.__sarinaSync.push();
-      else if (window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push === 'function') window.__sarinaCoreSync.push();
     }catch(e){}
   }
 
@@ -217,23 +342,28 @@
       var label = a === 'del-task-perm' ? '\u062a\u0633\u06a9' : (a === 'del-reward' ? '\u067e\u0627\u062f\u0627\u0634' : '\u0633\u0644\u0627\u0645\u062a');
       if (!confirm('\u062d\u0630\u0641 \u06a9\u0627\u0645\u0644 \xab'+label+'\xbb\u061f (\u062f\u06cc\u06af\u0631 \u0628\u0631\u0646\u0645\u06cc\u200c\u06af\u0631\u062f\u062f)')) return;
       var col = a === 'del-task-perm' ? 'tasks' : (a === 'del-reward' ? 'rewards' : 'healthItems');
-      hardDelete(col, id);
+      var res = hardDelete(col, id);
+      try{
+        if (typeof showToast === 'function') {
+          if (res.ok) showToast('\u062d\u0630\u0641 \u0634\u062f \u2713');
+          else showToast('\u062d\u0630\u0641 \u0646\u0634\u062f: '+(res.reason||''));
+        }
+      }catch(err){}
       try{ if (typeof render === 'function') render(); }catch(err){}
-      try{ if (typeof showToast === 'function') showToast('\u062d\u0630\u0641 \u0634\u062f \u2713'); }catch(err){}
     }
   }, true);
 
   function wrapRemote(){
     try{
       var api = window.__stableCore94api;
-      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v3) return false;
+      if (!api || typeof api.applyRemote !== 'function' || api.applyRemote.__purge552v4) return false;
       var orig = api.applyRemote;
       api.applyRemote = function(remote){
         var ok = orig.apply(this, arguments);
         try{ sanitizeAll(); }catch(e){}
         return ok;
       };
-      api.applyRemote.__purge552v3 = true;
+      api.applyRemote.__purge552v4 = true;
       return true;
     }catch(e){ return false; }
   }
@@ -275,7 +405,10 @@
     isDead: isDead,
     dedupeList: dedupeList,
     titleKey: titleKey,
-    parentOk: parentOk
+    parentOk: parentOk,
+    authParent: authParent,
+    isValidCol: isValidCol,
+    VALID_COLS: VALID_COLS
   };
-  console.log('item-purge-v552.3 active (5.14.81 independent parent auth)');
+  console.log('item-purge-v552.4 active (5.14.82 fail-closed + strict cols)');
 })();
