@@ -1,4 +1,4 @@
-/* Settings UI: readable labels + edit for health items and behaviors */
+/* Settings UI: readable labels (5.14.83 parentOk) + edit for health items and behaviors */
 (function(){
   try{
     var st=document.createElement('style');
@@ -23,6 +23,18 @@
     document.head.appendChild(st);
   }catch(e){}
 
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
+
   function healthSettingsHTML(){
     var hi=getHealthItems();
     var h='<section class="card"><div class="card-h"><h2>🥗 مدیریت سلامتی</h2></div>';
@@ -40,23 +52,18 @@
         h+='</div></div>';
       });
     }else{
-      h+='<p class="muted">آیتمی نیست.</p>';
+      h+='<p class="muted">موردی ثبت نشده</p>';
     }
-    h+='<form class="add3" id="healthFormSet" style="margin-top:10px">';
-    h+='<input class="inp" id="healthTitleIn" placeholder="نام">';
-    h+='<input class="inp" id="healthDaysIn" placeholder="روز" inputmode="numeric">';
-    h+='<button class="btn" type="submit">+</button></form>';
-    // preset chips
-    if(typeof PRESET_HEALTH!=='undefined'){
-      h+='<div class="chips" style="margin-top:8px">';
-      PRESET_HEALTH.forEach(function(p){
-        var exists=(S.healthItems||[]).some(function(x){return x.title===p.t});
-        if(!exists){
+    try{
+      var presets=(typeof HEALTH_PRESETS!=='undefined'&&HEALTH_PRESETS)||[];
+      if(presets.length){
+        h+='<div style="margin-top:10px;display:flex;flex-wrap:wrap">';
+        presets.forEach(function(p){
           h+='<button type="button" class="chip" data-act="chip-health" data-t="'+esc(p.t)+'" data-e="'+esc(p.e)+'" data-d="'+p.d+'">'+p.e+' '+esc(p.t)+'</button>';
-        }
-      });
-      h+='</div>';
-    }
+        });
+        h+='</div>';
+      }
+    }catch(e){}
     h+='</section>';
     return h;
   }
@@ -65,52 +72,42 @@
     var pos=getPosBehaviors();
     var neg=getNegBehaviors();
     var h='<section class="card"><div class="card-h"><h2>🌸 مدیریت رفتارهای امروز</h2></div>';
-    h+='<p class="muted" style="margin:0 0 6px">مثبت</p><div class="chips">';
-    pos.forEach(function(c,i){
-      h+='<span class="chip-edit"><span class="chip-label">'+esc(c)+'</span>';
+    h+='<p class="muted" style="margin:0 0 8px">رفتار مثبت</p>';
+    pos.forEach(function(t,i){
+      h+='<div class="chip-edit"><span class="chip-label">'+esc(t)+'</span>';
       h+='<span class="chip-btns">';
       h+='<button type="button" class="edit-btn" data-act="edit-pos-beh" data-i="'+i+'">ویرایش</button>';
       h+='<button type="button" class="del" data-act="del-pos-beh" data-i="'+i+'">×</button>';
-      h+='</span></span>';
+      h+='</span></div>';
     });
-    h+='</div>';
-    h+='<form class="add" id="posBehForm" style="margin-top:8px"><input class="inp" id="posBehIn" placeholder="رفتار مثبت جدید..."><button class="btn" type="submit">+</button></form>';
-    h+='<p class="muted" style="margin:12px 0 6px">منفی</p><div class="chips">';
-    neg.forEach(function(c,i){
-      h+='<span class="chip-edit"><span class="chip-label">'+esc(c)+'</span>';
+    h+='<p class="muted" style="margin:12px 0 8px">رفتار منفی</p>';
+    neg.forEach(function(t,i){
+      h+='<div class="chip-edit"><span class="chip-label">'+esc(t)+'</span>';
       h+='<span class="chip-btns">';
       h+='<button type="button" class="edit-btn" data-act="edit-neg-beh" data-i="'+i+'">ویرایش</button>';
       h+='<button type="button" class="del" data-act="del-neg-beh" data-i="'+i+'">×</button>';
-      h+='</span></span>';
+      h+='</span></div>';
     });
-    h+='</div>';
-    h+='<form class="add" id="negBehForm" style="margin-top:8px"><input class="inp" id="negBehIn" placeholder="رفتار منفی جدید..."><button class="btn" type="submit">+</button></form>';
     h+='</section>';
     return h;
   }
 
-  // Replace broken health section + inject behaviors in settings
   var _settingsView=typeof settingsView==='function'?settingsView:null;
   if(_settingsView){
     settingsView=function(){
       var html=_settingsView();
       if(deviceRole==='child')return html;
       if(!isParent)return html;
-
-      // Replace entire health management section with readable version
       html=html.replace(
         /<section class="card"><div class="card-h"><h2>🥗 مدیریت سلامتی[\s\S]*?<\/section>/,
         healthSettingsHTML()
       );
-
-      // Replace or inject behaviors section
       if(html.indexOf('مدیریت رفتار')>=0){
         html=html.replace(
           /<section class="card"><div class="card-h"><h2>🌸 مدیریت رفتارهای امروز[\s\S]*?<\/section>/,
           behaviorsSettingsHTML()
         );
       }else{
-        // insert before rewards if present
         if(html.indexOf('مدیریت پاداش')>=0){
           html=html.replace(
             /(<section class="card"><div class="card-h"><h2>🎁)/,
@@ -128,6 +125,9 @@
     var t=e.target.closest('[data-act]');
     if(!t)return;
     var a=t.getAttribute('data-act');
+
+    var parentActs={ 'edit-health':1,'edit-pos-beh':1,'edit-neg-beh':1,'del-pos-beh':1,'del-neg-beh':1,'del-health':1,'add-pos-beh':1,'add-neg-beh':1,'add-health':1 };
+    if(parentActs[a] && !parentOk()){ e.preventDefault(); e.stopPropagation(); return; }
 
     if(a==='edit-health'){
       e.preventDefault();e.stopPropagation();
@@ -188,7 +188,10 @@
     if(a==='del-pos-beh'){
       e.preventDefault();e.stopPropagation();
       var pos2=getPosBehaviors().slice();
-      pos2.splice(+t.dataset.i,1);
+      var i2=+t.dataset.i;
+      if(i2<0||i2>=pos2.length)return;
+      if(!confirm('حذف شود؟'))return;
+      pos2.splice(i2,1);
       S.posBehaviors=pos2;
       saveProfile();render();
       return;
@@ -196,34 +199,13 @@
     if(a==='del-neg-beh'){
       e.preventDefault();e.stopPropagation();
       var neg2=getNegBehaviors().slice();
-      neg2.splice(+t.dataset.i,1);
+      var j2=+t.dataset.i;
+      if(j2<0||j2>=neg2.length)return;
+      if(!confirm('حذف شود؟'))return;
+      neg2.splice(j2,1);
       S.negBehaviors=neg2;
       saveProfile();render();
       return;
     }
   },true);
-
-  document.addEventListener('submit',function(e){
-    var form=e.target;
-    if(form.id==='posBehForm'){
-      e.preventDefault();e.stopPropagation();
-      var v=(document.getElementById('posBehIn').value||'').trim();
-      if(!v)return;
-      var pos=getPosBehaviors().slice();
-      pos.push(v);
-      S.posBehaviors=pos;
-      saveProfile();render();
-    }
-    if(form.id==='negBehForm'){
-      e.preventDefault();e.stopPropagation();
-      var v2=(document.getElementById('negBehIn').value||'').trim();
-      if(!v2)return;
-      var neg=getNegBehaviors().slice();
-      neg.push(v2);
-      S.negBehaviors=neg;
-      saveProfile();render();
-    }
-  },true);
-
-  console.log('settings-ui.js loaded');
 })();
