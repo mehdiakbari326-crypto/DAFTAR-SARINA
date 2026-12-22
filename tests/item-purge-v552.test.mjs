@@ -9,11 +9,31 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(join(root, 'item-purge-v552.js'), 'utf8');
 const index = readFileSync(join(root, 'index.html'), 'utf8');
 
+function makeCtx(S){
+  const ctx = {
+    window: {
+      __parentGate: { assertParent(){ return 'parent'; } }
+    },
+    document: { addEventListener(){} },
+    S,
+    saveProfile(){},
+    console: { log(){} },
+    setTimeout: (fn)=>{ try{fn();}catch(e){} return 0; },
+    setInterval: ()=>0,
+    confirm: ()=>true
+  };
+  ctx.window = Object.assign(ctx.window, { document: ctx.document, S });
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  return ctx;
+}
+
 test('purge module loaded from index', () => {
   assert.match(index, /item-purge-v552\.js/);
   assert.match(src, /hardDelete/);
   assert.match(src, /dedupeList/);
   assert.match(src, /del-reward/);
+  assert.match(src, /parentOk|assertParent/);
 });
 
 test('delete by title removes all same-title rows and marks tombstone', () => {
@@ -27,19 +47,7 @@ test('delete by title removes all same-title rows and marks tombstone', () => {
     tasks: [],
     _v5Tombstones: {}
   };
-  const ctx = {
-    window: {},
-    document: { addEventListener(){} },
-    S,
-    saveProfile(){},
-    console: { log(){} },
-    setTimeout: (fn)=>{ try{fn();}catch(e){} return 0; },
-    setInterval: ()=>0,
-    confirm: ()=>true
-  };
-  ctx.window = Object.assign(ctx.window, { document: ctx.document });
-  vm.createContext(ctx);
-  vm.runInContext(src, ctx);
+  const ctx = makeCtx(S);
   ctx.window.__itemPurge552api.sanitizeAll();
   const ice = S.healthItems.find(x => x.title === '\u0628\u0633\u062a\u0646\u06cc');
   assert.ok(ice);
@@ -61,19 +69,7 @@ test('dedupe keeps single best row per title', () => {
     tasks: [],
     _v5Tombstones: {}
   };
-  const ctx = {
-    window: {},
-    document: { addEventListener(){} },
-    S,
-    saveProfile(){},
-    console: { log(){} },
-    setTimeout: (fn)=>{ try{fn();}catch(e){} return 0; },
-    setInterval: ()=>0,
-    confirm: ()=>true
-  };
-  ctx.window = Object.assign(ctx.window, { document: ctx.document });
-  vm.createContext(ctx);
-  vm.runInContext(src, ctx);
+  const ctx = makeCtx(S);
   ctx.window.__itemPurge552api.sanitizeAll();
   assert.equal(S.healthItems.length, 2);
   const n = S.healthItems.find(x => x.title === '\u0646\u0648\u0634\u0627\u0628\u0647');
@@ -93,19 +89,7 @@ test('tombstoned title stays out after sanitize (simulates sync revive attempt)'
       }
     }
   };
-  const ctx = {
-    window: {},
-    document: { addEventListener(){} },
-    S,
-    saveProfile(){},
-    console: { log(){} },
-    setTimeout: (fn)=>{ try{fn();}catch(e){} return 0; },
-    setInterval: ()=>0,
-    confirm: ()=>true
-  };
-  ctx.window = Object.assign(ctx.window, { document: ctx.document });
-  vm.createContext(ctx);
-  vm.runInContext(src, ctx);
+  const ctx = makeCtx(S);
   ctx.window.__itemPurge552api.sanitizeAll();
   assert.equal(S.healthItems.length, 0);
 });
