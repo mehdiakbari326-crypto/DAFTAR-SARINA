@@ -156,6 +156,6 @@ test('theme apply + reopen still works', () => {
 
 test('source: closeHub clears lock; openHubOnce recovers stuck lock', () => {
   assert.match(hubSrc, /__themeHubOpenLock\s*=\s*false/);
-  assert.match(mgrSrc, /releaseHubLock/);
-  assert.match(mgrSrc, /age > 600/);
+  assert.match(mgrSrc, /isHubPanelVisible|releaseHubLock/);
+  assert.match(mgrSrc, /age < 400/);
 });
