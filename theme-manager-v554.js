@@ -1,7 +1,7 @@
-/* theme-manager-v554.2: sole owner of theme open + non-sticky lock + mascot strip */
+/* theme-manager-v554.3: sole owner of theme open/pick + panel state machine */
 (function(){
-  if (window.__themeManager554v2) return;
-  window.__themeManager554v2 = true;
+  if (window.__themeManager554v3) return;
+  window.__themeManager554v3 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -12,6 +12,18 @@
     unicorn:'princess', candy:'strawberry', mint:'garden', lavender:'galaxy',
     forest:'garden', sky:'ocean', peach:'sunset', berry:'strawberry'
   };
+
+  // Panel state machine: closed | opening | open | closing
+  var panelState = 'closed';
+  var stateAt = 0;
+
+  function setPanelState(next){
+    panelState = next;
+    stateAt = Date.now();
+    try{ window.__themePanelState = next; }catch(e){}
+  }
+
+  function getPanelState(){ return panelState; }
 
   function normalizeThemeId(id){
     id = String(id || '').trim();
@@ -43,6 +55,9 @@
       window.__themeHubOpenLock = false;
       window.__themeHubOpenLockAt = 0;
     }catch(e){}
+    if (panelState === 'opening' || panelState === 'closing') {
+      setPanelState(isHubPanelVisible() ? 'open' : 'closed');
+    }
   }
 
   function isHubPanelVisible(){
@@ -51,6 +66,7 @@
       if (panel) {
         var d = (panel.style && panel.style.display) || '';
         if (d === 'none') return false;
+        if (panel.hidden === true) return false;
         if (d === 'block' || d === 'flex') return true;
         if (panel.offsetParent) return true;
         if (panel.getClientRects && panel.getClientRects().length) return true;
@@ -70,27 +86,81 @@
     return false;
   }
 
+  function notifyClose(){
+    try{
+      if (window.__themePanelBus563api && typeof window.__themePanelBus563api.emit === 'function') {
+        window.__themePanelBus563api.emit('close');
+      }
+    }catch(e){}
+    try{
+      if (window.__themeDevice564api && typeof window.__themeDevice564api.reapplyDeviceOverlay === 'function') {
+        window.__themeDevice564api.reapplyDeviceOverlay('hub-close');
+      }
+    }catch(e){}
+  }
+
+  function closeHubOnce(){
+    if (panelState === 'closing' || panelState === 'closed') {
+      if (!isHubPanelVisible()) {
+        setPanelState('closed');
+        releaseHubLock();
+        return;
+      }
+    }
+    setPanelState('closing');
+    try{
+      var api = window.__themeHub546api;
+      if (api && typeof api.close === 'function') api.close();
+      else {
+        var panel = document.getElementById('shThemePanel');
+        if (panel) panel.style.display = 'none';
+        var host = document.getElementById('themeHubHost546');
+        if (host) host.style.display = 'none';
+        if (document.body) document.body.classList.remove('theme-hub-open');
+      }
+    }catch(e){}
+    releaseHubLock();
+    setPanelState('closed');
+    notifyClose();
+  }
+
   function openHubOnce(){
     try{
       var now = Date.now();
+
+      // State machine guards
+      if (panelState === 'opening') return;
+      if (panelState === 'open' && isHubPanelVisible()) return;
+      if (panelState === 'closing' && (now - stateAt) < 300) return;
+
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
         // Hard debounce: ignore rapid double taps
         if (age < 400) return;
         // If panel is visibly open, do not re-enter
-        if (isHubPanelVisible()) return;
+        if (isHubPanelVisible()) {
+          setPanelState('open');
+          return;
+        }
         // Stuck lock with closed panel — recover
         releaseHubLock();
       }
 
+      setPanelState('opening');
       window.__themeHubOpenLock = true;
       window.__themeHubOpenLockAt = now;
+
       // Safety: never leave permanent lock
       setTimeout(function(){
         try{
-          if (!isHubPanelVisible()) releaseHubLock();
-        }catch(e){ releaseHubLock(); }
+          if (!isHubPanelVisible()) {
+            releaseHubLock();
+            setPanelState('closed');
+          } else {
+            setPanelState('open');
+          }
+        }catch(e){ releaseHubLock(); setPanelState('closed'); }
       }, 900);
 
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
@@ -98,7 +168,7 @@
       var api = window.__themeHub546api;
       if (api && typeof api.open === 'function') {
         try{ api.open({ force: false }); }
-        catch(err){ releaseHubLock(); return; }
+        catch(err){ releaseHubLock(); setPanelState('closed'); return; }
         try{
           var panel = document.getElementById('shThemePanel');
           if (panel) {
@@ -108,15 +178,21 @@
             panel.style.pointerEvents = 'auto';
             panel.style.maxHeight = 'min(78vh, 720px)';
             panel.style.overflowY = 'auto';
+            panel.style.webkitOverflowScrolling = 'touch';
             try{ panel.hidden = false; }catch(e2){}
           }
           if (document.body) document.body.classList.add('theme-hub-open');
         }catch(e){}
-        // After open settles, if still not visible unlock
         setTimeout(function(){
           try{
-            if (!isHubPanelVisible()) releaseHubLock();
-          }catch(e){ releaseHubLock(); }
+            if (!isHubPanelVisible()) {
+              releaseHubLock();
+              setPanelState('closed');
+            } else {
+              setPanelState('open');
+              releaseHubLock(); // non-sticky: allow re-open later
+            }
+          }catch(e){ releaseHubLock(); setPanelState('closed'); }
         }, 200);
         return;
       }
@@ -128,12 +204,15 @@
           if (document.body) document.body.classList.add('theme-hub-open');
         }
       }catch(e){}
+      setPanelState(isHubPanelVisible() ? 'open' : 'closed');
       releaseHubLock();
     }catch(e){
       releaseHubLock();
+      setPanelState('closed');
     }
   }
 
+  // Sole owner of theme open + pick listeners
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('[data-act], [data-special], button, a, #shThemeOpen, #shMascotOpen, #shMascotBtn');
     if (!t) return;
@@ -171,11 +250,12 @@
         }catch(err){}
         // Keep hub open after pick; only release sticky open lock
         try{ releaseHubLock(); }catch(err){}
+        setPanelState('open');
       }
     }
 
     if (act === 'theme-close') {
-      try{ releaseHubLock(); }catch(err){}
+      try{ closeHubOnce(); }catch(err){ releaseHubLock(); }
     }
   }, true);
 
@@ -187,6 +267,11 @@
           p.style.display = 'none';
           p.innerHTML = '';
         }
+        // Sync state with DOM
+        try{
+          if (panelState === 'open' && !isHubPanelVisible()) setPanelState('closed');
+          if (panelState === 'closed' && isHubPanelVisible()) setPanelState('open');
+        }catch(e){}
       });
       var host = document.getElementById('app') || document.body;
       if (host) obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style','class'] });
@@ -228,22 +313,28 @@
       try{
         if (window.__themeHubOpenLock && !isHubPanelVisible()) {
           var age = Date.now() - (Number(window.__themeHubOpenLockAt) || 0);
-          if (age > 1500) releaseHubLock();
+          if (age > 1500) {
+            releaseHubLock();
+            setPanelState('closed');
+          }
         }
       }catch(e){}
       scheduleLockWatch(n + 1);
     }, 2000);
   }
   scheduleLockWatch(0);
+  setPanelState('closed');
 
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
     stripMascotUi: stripMascotUi,
     openHubOnce: openHubOnce,
+    closeHubOnce: closeHubOnce,
     releaseHubLock: releaseHubLock,
     isHubPanelVisible: isHubPanelVisible,
+    getPanelState: getPanelState,
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.2 active (non-sticky hub lock + interactive pick)');
+  console.log('theme-manager-v554.3 active (state machine + sole open/pick owner)');
 })();
