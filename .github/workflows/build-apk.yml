@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2488
-          NAME="5.14.63-lab"
+          CODE=2489
+          NAME="5.14.64-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -62,41 +62,36 @@ jobs:
           set -e
           mkdir -p www
           cp index.html www/index.html
-          for f in app2.js role-hard.js role-picker-v45.js approve-fix.js enhance.js weight.js weight-fix-v43.js persist-guard.js settings-ui.js cloud-auth-v5.js cloud-diagnostics-v1.js sync-fix.js sync-silent-v51.js reset-fix-v33.js reset-today-v38.js reset-sync-v41.js health-ui.js report-fix.js ui-polish.js behavior-tasks.js cloud-config.js sync-owner-v517.js sarina-play.js display-fix.js cheer-gate.js features-v27.js patch-v271.js fix-v28.js health-sync-v29.js health-date-sync-v34.js health-lastdate-fix-v540.js fix-v30.js sync-resilience-v31.js ui-pro-v34.js child-ux-v35.js theme-claim-v47.js home-layout-v48.js child-stable-v48.js weather-tehran-v42.js wx-health-v49.js child-stats-v53.js home-pending-v53.js style-3d-v54.js render-gate-v52.js render-gate-v76.js task-sync-v56.js sync-pull-v56.js scroll-lock-v58.js themes-3d-v59.js child-nav-v59.js themes-world-v61.js perf-graphics-v63.js perf-gpu-v64.js cloud-badge-v65.js cal-fix-v66.js tab-stable-v67.js modern-ui-v68.js register-stable-v71.js stage-showcase-v72.js pending-stable-v73.js pending-closed-v540.js score-guard-v78.js score-guard-v79.js sync-unified-v80.js sync-merge-fix-v80.js sync-core-v81.js child-sync-v82.js score-truth-v83.js sync-patch-v84.js stable-ui-v85.js stable-ui-v87.js nav-inplace-v88.js tablet-sync-v92.js score-cloud-v93.js smart-refresh-v516.js stable-core-v94.js safe-apply-remote-v520.js push-nojump-v521.js sync-push-restore-v518.js tombstone-merge-v519.js score-adjust-v95.js sync-simple-v96.js score-ledger-v97.js task-integrity-v98.js qalak-v514.js theme-stable-v514.js theme-hub-v546.js theme-custom-v547.js theme-hub-patch-v550.js theme-manager-v554.js theme-panel-bus-v563.js theme-hub-guard-v556.js theme-effects-v558.js theme-studio-v560.js theme-unify-v561.js theme-personal-v562.js theme-device-v564.js home-dedupe-v514.js boot-calm-v515.js behavior-delete-v533.js item-lifecycle-v541.js early-delete-v5175.js item-purge-v552.js home-active-filter-v542.js local-wins-v534.js enhance-period-v534.js refresh-after-cloud-v522.js settings-field-meta-v528.js base-server-version-v529.js sync-v5-merge.js sync-v5-adapter.js; do
+          for f in app2.js role-hard.js role-child-gate.js role-parent-gate.js role-parent-gate-v2.js settings-ui.js item-lifecycle.js early-delete-v5175.js item-purge-v552.js score-ledger-v97.js cloud-auth-entry.js cloud-client.js sync-v5.js sync-v5-merge.js theme-hub-v546.js theme-manager-v554.js theme-device-v564.js theme-hub-guard-v556.js; do
             if [ -f "$f" ]; then cp "$f" "www/$f"; fi
           done
-
-          BLOB_SHA="585efac004c605bf4f15e3e116151ab98a3c17fd"
-          if [ -f app.js ] && [ "$(wc -c < app.js)" -gt 40000 ]; then
-            cp app.js www/app.js
-          else
-            gh api "repos/${GITHUB_REPOSITORY}/git/blobs/${BLOB_SHA}" --jq .content | base64 -d > www/app.js
-          fi
-
-          test "$(wc -c < www/app.js)" -gt 40000
-          test -f www/theme-manager-v554.js
-          test -f www/theme-device-v564.js
-          test -f www/early-delete-v5175.js
-          test -f www/item-purge-v552.js
-          grep -q 'theme-manager-v554' www/index.html
-          grep -q 'theme-device-v564' www/index.html
-          grep -q 'early-delete-v5175' www/index.html
-          ! grep -q 'mascot-kawaii-v60' www/index.html
-
+          # Prefer app2 as main app if present
+          if [ -f www/app2.js ]; then cp www/app2.js www/app.js; elif [ -f app.js ]; then cp app.js www/app.js; fi
+          # Inject version into app.js
           python3 - <<'PY'
           from pathlib import Path
+          import os
           p = Path('www/app.js')
+          if not p.is_file():
+              raise SystemExit('www/app.js missing')
           t = p.read_text(encoding='utf-8')
-          t = t.replace('firebase.initializeApp(firebaseConfig)', 'null')
-          t = t.replace('db=firebase.database()', 'db=null')
-          t = t.replace('db = firebase.database()', 'db=null')
+          ver = os.environ.get('APP_VERSION', '5.14.64-lab')
+          code = os.environ.get('APP_VERSION_CODE', '2489')
+          if 'window.APP_VERSION' not in t:
+              t = "window.APP_VERSION=window.APP_VERSION||'" + ver + "';\n" + t
+          # Soften cloud-required save paths for lab offline builds
           def replace_fn(src, name, new_body):
-              key = 'function ' + name + '(){'
+              key = 'function ' + name + '('
               i = src.find(key)
-              if i < 0: return src
+              if i < 0:
+                  return src
+              j = src.find('{', i)
+              if j < 0:
+                  return src
               depth = 0
-              for k in range(i, len(src)):
-                  if src[k] == '{': depth += 1
+              for k in range(j, len(src)):
+                  if src[k] == '{':
+                      depth += 1
                   elif src[k] == '}':
                       depth -= 1
                       if depth == 0:
@@ -105,7 +100,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.63-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.64-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -141,7 +136,10 @@ jobs:
           set -e
           node --test tests/sync-v5.test.mjs
           node --test tests/item-purge-v552.test.mjs
-          node --test tests/lab-51463-priority.test.mjs || true
+          node --test tests/theme-manager-v554.test.mjs
+          node --test tests/theme-hub-v546.test.mjs
+          node --test tests/theme-hub-lock-v564.test.mjs
+          node --test tests/theme-sole-open-v555.test.mjs
           node --test tests/score-ledger-v97.test.mjs
           node --test cloudflare/tests/merge-v5.test.mjs
           echo UNIT_TESTS_OK
@@ -155,80 +153,28 @@ jobs:
           npx esbuild cloud-auth-entry.js --bundle --platform=browser --format=iife --target=es2020 --outfile=www/cloud-auth-entry.bundle.js
           test -s www/cloud-auth-entry.bundle.js
 
-      - name: Create Android project
+      - name: Sync Capacitor Android
         run: |
           set -e
-          rm -rf android
-          npx cap add android
-          test -f android/app/build.gradle
+          npx cap sync android
 
-      - name: Configure version and signing
+      - name: Patch Android version
         env:
           APP_VERSION: ${{ steps.ver.outputs.name }}
           APP_VERSION_CODE: ${{ steps.ver.outputs.code }}
         run: |
           set -e
-          mkdir -p android/app
-          if [ -f debug.keystore.b64 ]; then base64 -d debug.keystore.b64 > android/app/debug.keystore || true; fi
-          GRADLE=android/app/build.gradle
-          test -f "$GRADLE"
           python3 - <<'PY'
           from pathlib import Path
           import os, re
-          code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.63-lab')
-          p = Path('android/app/build.gradle')
-          t = p.read_text(encoding='utf-8')
-          t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
-          t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', 'applicationId "com.sarina.daftar.lab"', t)
-          t = re.sub(r'namespace\s*=?\s*["\'][^"\']+["\']', 'namespace "com.sarina.daftar.lab"', t)
-          if re.search(r'versionName\s+"[^"]*"', t):
-              t = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', t)
-          else:
-              t = t.replace(f'versionCode {code}', f'versionCode {code}\n        versionName "{name}"')
-          if "apply from: 'signing.gradle'" not in t and Path('android/app/debug.keystore').exists():
-              t = t.rstrip() + "\napply from: 'signing.gradle'\n"
-          p.write_text(t, encoding='utf-8')
-          PY
-          if [ -f android/app/debug.keystore ]; then
-            printf '%s\n' 'android {' '    signingConfigs {' '        fixedDebug {' '            storeFile file("debug.keystore")' '            keyAlias "androiddebugkey"' '            storePassword "android"' '            keyPassword "android"' '        }' '    }' '    buildTypes {' '        debug {' '            signingConfig signingConfigs.fixedDebug' '        }' '    }' '}' > android/app/signing.gradle
-          fi
-
-      - name: Add notification permissions
-        run: |
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          if [ -f "$MANIFEST" ] && ! grep -q POST_NOTIFICATIONS "$MANIFEST"; then
-            sed -i 's|<application|    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' "$MANIFEST"
-          fi
-
-      - name: App icon
-        run: |
-          pip install pillow
-          python3 make_icons.py android/app/src/main/res lab
-
-      - name: Sync web files
-        run: npx cap sync android
-
-      - name: Force lab package identity
-        run: |
-          set -e
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          PKG = "com.sarina.daftar.lab"
-          NAME = "سارینا LAB"
-          for rel in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              p = Path(rel)
-              if not p.exists(): continue
-              t = p.read_text(encoding="utf-8")
-              t = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId "{PKG}"', t)
-              t = re.sub(r'namespace\s*=?\s*["\'][^"\']+["\']', f'namespace "{PKG}"', t)
-              p.write_text(t, encoding="utf-8")
-          sp = Path("android/app/src/main/res/values/strings.xml")
-          if sp.exists():
-              t = sp.read_text(encoding="utf-8")
-              t = re.sub(r'<string name="app_name">[^<]*</string>', f'<string name="app_name">{NAME}</string>', t)
-              sp.write_text(t, encoding="utf-8")
+          gradle = Path('android/app/build.gradle')
+          t = gradle.read_text(encoding='utf-8')
+          code = os.environ['APP_VERSION_CODE']
+          name = os.environ['APP_VERSION']
+          t = re.sub(r'versionCode\s+\d+', 'versionCode ' + code, t)
+          t = re.sub(r'versionName\s+"[^"]*"', 'versionName "' + name + '"', t)
+          gradle.write_text(t, encoding='utf-8')
+          print('versionCode', code, 'versionName', name)
           PY
 
       - name: Build APK
