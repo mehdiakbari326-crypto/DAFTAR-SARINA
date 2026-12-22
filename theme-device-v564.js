@@ -1,11 +1,11 @@
-/* theme-device-v564.7: 5.14.72
- * - strict color validation: only #hex / rgb(a) accepted for accent & bg
- * - clamp radius/opacity/enums; reject invalid themeId
+/* theme-device-v564.8: 5.14.75
+ * - isHubOpen: Theme Manager API is sole authority when present; body class only as legacy fallback
+ * - sanitizeColor: numeric channel range 0-255 and alpha 0-1
  * - boot reapply when marks exist (restart preserve)
  */
 (function(){
-  if (window.__themeDevice564v7) return;
-  window.__themeDevice564v7 = true;
+  if (window.__themeDevice564v8) return;
+  window.__themeDevice564v8 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
@@ -30,15 +30,28 @@
     return n;
   }
 
-  /** Accept only #rgb/#rrggbb/#rrggbbaa or rgb()/rgba(); else empty */
+  function inRange(n, min, max){
+    n = Number(n);
+    return isFinite(n) && n >= min && n <= max;
+  }
+
+  /** Accept only #rgb/#rrggbb/#rrggbbaa or rgb()/rgba() with valid numeric ranges */
   function sanitizeColor(c){
     c = String(c || '').trim();
     if (!c) return '';
     if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(c)) {
       return c.toLowerCase();
     }
-    if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(c)) {
-      return c.replace(/\s+/g, '');
+    var m = c.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i);
+    if (m) {
+      var r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+      if (!inRange(r, 0, 255) || !inRange(g, 0, 255) || !inRange(b, 0, 255)) return '';
+      if (m[4] != null) {
+        var a = Number(m[4]);
+        if (!inRange(a, 0, 1)) return '';
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+      }
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
     }
     return '';
   }
@@ -122,15 +135,25 @@
     return { code: 'unknown', detail: '', at: 0 };
   }
 
+  /**
+   * When Theme Manager API exists it is the sole authority.
+   * Body class is only a legacy fallback when the API is absent.
+   */
   function isHubOpen(){
     try{
-      if (window.__themeManager554api && typeof window.__themeManager554api.getPanelState === 'function') {
-        var st = window.__themeManager554api.getPanelState();
-        if (st === 'open' || st === 'opening' || st === 'closing') return true;
+      var api = window.__themeManager554api;
+      if (api) {
+        if (typeof api.getPanelState === 'function') {
+          var st = api.getPanelState();
+          if (st === 'open' || st === 'opening' || st === 'closing') return true;
+          if (st === 'closed') return false;
+        }
+        if (typeof api.isHubPanelVisible === 'function') {
+          return !!api.isHubPanelVisible();
+        }
+        return false;
       }
-      if (window.__themeManager554api && typeof window.__themeManager554api.isHubPanelVisible === 'function') {
-        if (window.__themeManager554api.isHubPanelVisible()) return true;
-      }
+      // Legacy fallback only — no manager API
       if (document.body && document.body.classList.contains('theme-hub-open')) return true;
     }catch(e){}
     return false;
@@ -319,5 +342,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.7 active (strict color validation)');
+  console.log('theme-device-v564.8 active (manager-authority hub + numeric rgb)');
 })();
