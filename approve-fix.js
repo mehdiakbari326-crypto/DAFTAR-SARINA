@@ -1,5 +1,18 @@
-/* Hotfix: approve pending applies correctly + weight */
+/* Hotfix: approve pending applies correctly + weight
+ * 5.14.80: Parent-only approve
+ */
 (function(){
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
   function applyPendingFixed(item){
     if(!item)return;
     var p=item.payload||{};
@@ -30,6 +43,7 @@
     if(typeof updateStreak==='function')updateStreak();
   }
   function approvePendingFixed(id){
+    if(!parentOk())return;
     var item=(S.pendingChanges||[]).find(function(p){return p.id===id});
     if(!item||item.status!=='pending')return;
     applyPendingFixed(item);
@@ -45,6 +59,7 @@
     if(!t)return;
     e.preventDefault();
     e.stopPropagation();
+    if(!parentOk())return;
     approvePendingFixed(t.dataset.id);
   },true);
 })();
