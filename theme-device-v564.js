@@ -1,11 +1,10 @@
-/* theme-device-v564.3: pure device-local appearance store
- * NEVER writes family theme state or cloud profile.
- * familyTheme stays in S; deviceAppearance overlays visually only.
- * Timers driven only by open/close — max one hub-wait retry.
+/* theme-device-v564.4: device overlay prefs only
+ * NEVER sets data-theme (family owns theme id via manager).
+ * Final order: manager.applyFinalAppearance → family then this overlay.
  */
 (function(){
-  if (window.__themeDevice564v3) return;
-  window.__themeDevice564v3 = true;
+  if (window.__themeDevice564v4) return;
+  window.__themeDevice564v4 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
@@ -48,7 +47,6 @@
   }
 
   function write(d){
-    // Device-only key — never touches S
     try{
       localStorage.setItem(KEY, JSON.stringify(d || defaultAppearance()));
       setStatus('save_ok', '');
@@ -89,28 +87,10 @@
     return false;
   }
 
-  function familyThemeId(){
-    try{
-      if (typeof S !== 'undefined' && S && S.theme) return String(S.theme);
-    }catch(e){}
-    try{
-      return localStorage.getItem('sarina-theme') || '';
-    }catch(e){}
-    return '';
-  }
-
-  // Apply order: 1) family theme id (read-only)  2) device overlay prefs (no family write)
-  function applyVisualOnly(d){
+  // Overlay only — never touches data-theme / family theme id
+  function applyOverlayPrefs(d){
     d = d || read();
     lastApplyAt = Date.now();
-    try{
-      var fam = familyThemeId();
-      var useId = fam || d.themeId || '';
-      if (useId) {
-        document.documentElement.setAttribute('data-theme', useId);
-        if (document.body) document.body.setAttribute('data-theme', useId);
-      }
-    }catch(e){}
     try{
       var api = window.__themeCustom547api;
       if (api && api.applyVisual) {
@@ -140,6 +120,11 @@
         if (document.body) document.body.setAttribute('data-fx', d.fx || 'low');
       }
     }catch(e){}
+  }
+
+  // Compat: applyVisualOnly → overlay only (no data-theme)
+  function applyVisualOnly(d){
+    applyOverlayPrefs(d);
   }
 
   function captureFromDom(){
@@ -195,7 +180,6 @@
     }
   }
 
-  // Bounded scheduler: at most one hub-wait retry, never unbounded
   function scheduleReapply(reason, delayMs){
     clearDeferred();
     var ms = typeof delayMs === 'number' ? delayMs : 320;
@@ -212,8 +196,13 @@
           return;
         }
         hubWaitUsed = false;
-        var d = read();
-        if (hasDeviceMarks(d)) applyVisualOnly(d);
+        // Prefer manager coordinator when available
+        if (window.__themeManager554api && typeof window.__themeManager554api.applyFinalAppearance === 'function') {
+          window.__themeManager554api.applyFinalAppearance(reason || 'device-reapply');
+        } else {
+          var d = read();
+          if (hasDeviceMarks(d)) applyOverlayPrefs(d);
+        }
         setStatus('reapply_ok', reason || '');
       }catch(e){
         setStatus('reapply_fail', String(e && e.message || e));
@@ -232,20 +221,23 @@
         scheduleReapply(reason || 'debounce', 200);
         return;
       }
+      if (window.__themeManager554api && typeof window.__themeManager554api.applyFinalAppearance === 'function') {
+        window.__themeManager554api.applyFinalAppearance(reason || 'device-reapply');
+        return;
+      }
       var d = read();
-      if (hasDeviceMarks(d)) applyVisualOnly(d);
+      if (hasDeviceMarks(d)) applyOverlayPrefs(d);
     }catch(e){}
   }
 
-  // Boot recovery — event-driven after that (open/close only)
-  scheduleReapply('boot', 400);
-
+  // No independent boot reapply — manager coordinates boot final apply
+  // Only listen for close bus as safety net
   try{
     if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
       window.__themePanelBus563api.onHub(function(payload){
         if (payload && payload.kind === 'close') {
           hubWaitUsed = false;
-          scheduleReapply('bus-close', 280);
+          scheduleReapply('bus-close', 300);
         }
       });
     }
@@ -256,6 +248,7 @@
     read: read,
     write: write,
     applyVisualOnly: applyVisualOnly,
+    applyOverlayPrefs: applyOverlayPrefs,
     captureFromDom: captureFromDom,
     defaultAppearance: defaultAppearance,
     readStatus: readStatus,
@@ -266,5 +259,5 @@
     clearDeferred: clearDeferred,
     isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.3 active (bounded scheduler; device-only store)');
+  console.log('theme-device-v564.4 active (overlay prefs only; coordinator yields)');
 })();
