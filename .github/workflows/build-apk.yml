@@ -48,8 +48,8 @@ jobs:
       - name: Compute version
         id: ver
         run: |
-          CODE=2498
-          NAME="5.14.73-lab"
+          CODE=2499
+          NAME="5.14.74-lab"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -104,7 +104,7 @@ jobs:
           t = replace_fn(t, 'saveProfile', "lsSave();try{syncStatus='online';updateSyncDot()}catch(e){}")
           t = replace_fn(t, 'startFirebaseSync', "try{syncStatus='online';updateSyncDot()}catch(e){}")
           if 'window.APP_VERSION' not in t:
-              t = "window.APP_VERSION=window.APP_VERSION||'5.14.73-lab';\n" + t
+              t = "window.APP_VERSION=window.APP_VERSION||'5.14.74-lab';\n" + t
           p.write_text(t, encoding='utf-8')
           PY
 
@@ -179,7 +179,7 @@ jobs:
           from pathlib import Path
           import os, re
           code = os.environ.get('APP_VERSION_CODE', '1')
-          name = os.environ.get('APP_VERSION', '5.14.73-lab')
+          name = os.environ.get('APP_VERSION', '5.14.74-lab')
           p = Path('android/app/build.gradle')
           t = p.read_text(encoding='utf-8')
           t = re.sub(r'versionCode\s+\d+', f'versionCode {code}', t) if re.search(r'versionCode\s+\d+', t) else t.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {code}')
