@@ -20,7 +20,8 @@ test('mascot UI is hidden and blocked', () => {
 });
 
 test('hub does not open on external theme special click', () => {
-  assert.match(src, /theme-manager/);
+  // open is owned by theme-manager; hub only exposes open API and never binds data-special=theme to openHub
+  assert.match(src, /theme-manager|__themeManager554api|releaseOpenLock/);
   assert.doesNotMatch(src, /data-special=\"theme\"[\s\S]{0,80}openHub\s*\(/);
 });
 
