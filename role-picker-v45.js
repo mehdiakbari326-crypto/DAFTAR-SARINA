@@ -1,13 +1,12 @@
-/* role-picker-v45.4: 5.14.75
- * Side effects only on real role change (lastSideEffectRole)
- * Main-app setDeviceRole may still run; dedupe prevents double notifications
+/* role-picker-v45.5: 5.14.75
+ * Side effects only on real role change
+ * During wrapped setDeviceRole, suppress main-app re-fire of cancel/schedule
  */
 (function(){
-  if (window.__rolePicker454) return;
+  if (window.__rolePicker455) return;
+  window.__rolePicker455 = true;
   window.__rolePicker454 = true;
   window.__rolePicker453 = true;
-  window.__rolePicker452 = true;
-  window.__rolePicker451 = true;
 
   var ROLE_KEY = 'daftar-device-role-v2';
   var LEGACY_KEYS = [
@@ -118,7 +117,6 @@
     }catch(e){}
   }
 
-  /** Side effects only when role actually changes */
   function applyRoleSideEffects(role){
     role = normalizeRole(role);
     if (!role) return false;
@@ -149,11 +147,26 @@
   function patchSetRole(){
     var _set = (typeof setDeviceRole === 'function' && !setDeviceRole.__role45) ? setDeviceRole : null;
     var wrapped = function(role){
-      // commitRole owns storage + side effects once
       role = commitRole(role);
       if (_set) {
-        // Main app may also try side effects; our lastSideEffectRole blocks duplicates
-        try{ _set(role); }catch(e){}
+        // Suppress main-app re-fire of the same notification side effects
+        var prevCancel = typeof cancelAllNotifs === 'function' ? cancelAllNotifs : null;
+        var prevSched = typeof scheduleSarinaReminders === 'function' ? scheduleSarinaReminders : null;
+        var prevWinCancel = window.cancelAllNotifs;
+        var prevWinSched = window.scheduleSarinaReminders;
+        try{
+          if (prevCancel) cancelAllNotifs = function(){};
+          if (prevSched) scheduleSarinaReminders = function(){};
+          try{ window.cancelAllNotifs = function(){}; }catch(e){}
+          try{ window.scheduleSarinaReminders = function(){}; }catch(e){}
+          _set(role);
+        }catch(e){}
+        finally {
+          try{ if (prevCancel) cancelAllNotifs = prevCancel; }catch(e){}
+          try{ if (prevSched) scheduleSarinaReminders = prevSched; }catch(e){}
+          try{ window.cancelAllNotifs = prevWinCancel; }catch(e){}
+          try{ window.scheduleSarinaReminders = prevWinSched; }catch(e){}
+        }
       } else {
         try{ if (typeof render === 'function') render(); }catch(e){}
       }
@@ -257,5 +270,5 @@
     applyRoleSideEffects: applyRoleSideEffects
   };
 
-  console.log('role-picker-v45.4 active (role-change side-effects), role=', getRole() || '(none)');
+  console.log('role-picker-v45.5 active (no double side-effect), role=', getRole() || '(none)');
 })();
