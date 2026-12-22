@@ -1,13 +1,17 @@
-/* theme-device-v564: pure device-local appearance store
+/* theme-device-v564.2: pure device-local appearance store
  * NEVER writes S.themePrefs / S.theme / saveProfile.
  * familyTheme stays in S; deviceAppearance overlays visually only.
+ * Single deferred reapply timer — no recursive chains while hub open.
  */
 (function(){
-  if (window.__themeDevice564) return;
+  if (window.__themeDevice564v2) return;
+  window.__themeDevice564v2 = true;
   window.__themeDevice564 = true;
 
   var KEY = 'sarina-device-appearance';
   var STATUS_KEY = 'sarina-device-appearance-status';
+  var deferredTimer = null;
+  var lastApplyAt = 0;
 
   function defaultAppearance(){
     return {
@@ -69,12 +73,39 @@
     return { code: 'unknown', detail: '', at: 0 };
   }
 
+  function isHubOpen(){
+    try{
+      if (window.__themeHubOpenLock) return true;
+      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
+      if (window.__themeManager554api && typeof window.__themeManager554api.getPanelState === 'function') {
+        var st = window.__themeManager554api.getPanelState();
+        if (st === 'open' || st === 'opening') return true;
+      }
+    }catch(e){}
+    return false;
+  }
+
+  function familyThemeId(){
+    try{
+      if (typeof S !== 'undefined' && S && S.theme) return String(S.theme);
+    }catch(e){}
+    try{
+      return localStorage.getItem('sarina-theme') || '';
+    }catch(e){}
+    return '';
+  }
+
+  // Apply order: 1) family theme id  2) device overlay prefs (no family write)
   function applyVisualOnly(d){
     d = d || read();
+    lastApplyAt = Date.now();
+    // Family owns theme id for sync; only use device themeId if family empty
     try{
-      if (d.themeId) {
-        document.documentElement.setAttribute('data-theme', d.themeId);
-        document.body.setAttribute('data-theme', d.themeId);
+      var fam = familyThemeId();
+      var useId = fam || d.themeId || '';
+      if (useId) {
+        document.documentElement.setAttribute('data-theme', useId);
+        if (document.body) document.body.setAttribute('data-theme', useId);
       }
     }catch(e){}
     try{
@@ -103,7 +134,7 @@
         window.__themePersonal562api.writeFx(d.fx || 'low');
         if (window.__themePersonal562api.applyFx) window.__themePersonal562api.applyFx(d.fx || 'low');
       } else {
-        document.body.setAttribute('data-fx', d.fx || 'low');
+        if (document.body) document.body.setAttribute('data-fx', d.fx || 'low');
       }
     }catch(e){}
   }
@@ -135,7 +166,7 @@
       if (window.__themePersonal562api && window.__themePersonal562api.readFx) {
         d.fx = window.__themePersonal562api.readFx();
       } else {
-        d.fx = document.body.getAttribute('data-fx') || 'low';
+        d.fx = (document.body && document.body.getAttribute('data-fx')) || 'low';
       }
     }catch(e){}
     return d;
@@ -144,7 +175,7 @@
   function hasDeviceMarks(d){
     d = d || {};
     return !!(
-      d.accent || d.bg || d.themeId ||
+      d.accent || d.bg ||
       (d.decor && d.decor !== 'none') ||
       (d.fx && d.fx !== 'low') ||
       (d.anim && d.anim !== 'low') ||
@@ -154,10 +185,43 @@
     );
   }
 
+  function clearDeferred(){
+    if (deferredTimer != null) {
+      try{ clearTimeout(deferredTimer); }catch(e){}
+      deferredTimer = null;
+    }
+  }
+
+  // Single deferred scheduler — replaces recursive setTimeout chains
+  function scheduleReapply(reason, delayMs){
+    clearDeferred();
+    var ms = typeof delayMs === 'number' ? delayMs : 320;
+    deferredTimer = setTimeout(function(){
+      deferredTimer = null;
+      try{
+        if (isHubOpen()) {
+          // Hub still open: wait once more, do not recurse unbounded
+          scheduleReapply(reason || 'hub-wait', 600);
+          return;
+        }
+        var d = read();
+        if (hasDeviceMarks(d)) applyVisualOnly(d);
+        setStatus('reapply_ok', reason || '');
+      }catch(e){
+        setStatus('reapply_fail', String(e && e.message || e));
+      }
+    }, ms);
+  }
+
   function reapplyDeviceOverlay(reason){
     try{
-      if (window.__themeHubOpenLock || (document.body && document.body.classList.contains('theme-hub-open'))) {
-        setTimeout(function(){ reapplyDeviceOverlay('deferred'); }, 500);
+      if (isHubOpen()) {
+        scheduleReapply(reason || 'deferred', 500);
+        return;
+      }
+      // Debounce rapid calls
+      if (Date.now() - lastApplyAt < 120) {
+        scheduleReapply(reason || 'debounce', 200);
         return;
       }
       var d = read();
@@ -165,15 +229,23 @@
     }catch(e){}
   }
 
-  [300, 800, 1600, 3000].forEach(function(ms){
-    setTimeout(function(){ reapplyDeviceOverlay('boot-'+ms); }, ms);
-  });
+  // Boot: one staggered recovery path (not 4 independent competing timers)
+  scheduleReapply('boot', 400);
+  setTimeout(function(){ if (!isHubOpen()) reapplyDeviceOverlay('boot-late'); }, 1800);
 
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('[data-act="theme-close"], #themeHubClose, .th-close');
     if (!t) return;
-    setTimeout(function(){ reapplyDeviceOverlay('hub-close'); }, 250);
+    scheduleReapply('hub-close', 280);
   }, true);
+
+  try{
+    if (window.__themePanelBus563api && window.__themePanelBus563api.onHub) {
+      window.__themePanelBus563api.onHub(function(payload){
+        if (payload && payload.kind === 'close') scheduleReapply('bus-close', 280);
+      });
+    }
+  }catch(e){}
 
   window.__themeDevice564api = {
     KEY: KEY,
@@ -185,7 +257,10 @@
     readStatus: readStatus,
     setStatus: setStatus,
     hasDeviceMarks: hasDeviceMarks,
-    reapplyDeviceOverlay: reapplyDeviceOverlay
+    reapplyDeviceOverlay: reapplyDeviceOverlay,
+    scheduleReapply: scheduleReapply,
+    clearDeferred: clearDeferred,
+    isHubOpen: isHubOpen
   };
-  console.log('theme-device-v564.1 active (device overlay recovery + hub yield)');
+  console.log('theme-device-v564.2 active (single deferred scheduler + family/device order)');
 })();
