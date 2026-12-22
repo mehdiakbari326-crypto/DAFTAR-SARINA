@@ -1,9 +1,11 @@
-/* theme-hub-v546.3: 8 presets; panel visible only when open; scrollable */
+/* theme-hub-v546.4: UI-only panel — display, build, highlight; NO event ownership
+ * External open/pick/close owned solely by theme-manager.
+ * applyVisual = DOM only; applyMetadata is manager responsibility.
+ */
 (function(){
-  if (window.__themeHub546v3) return;
-  window.__themeHub546v3 = true;
+  if (window.__themeHub546v4) return;
+  window.__themeHub546v4 = true;
   window.__themeHub546 = true;
-  window.__themeOwner546 = true;
 
   var PRESETS = [
     { id: 'princess',  name: '\u067e\u0631\u0646\u0633\u0633\u06cc',     sub: '\u0635\u0648\u0631\u062a\u06cc\u060c \u06cc\u0627\u0633\u06cc\u060c \u0637\u0644\u0627\u06cc\u06cc',     emoji: '\ud83d\udc51', bg: '#FFF5FB', ink: '#5B1A4A', accent: '#FF6BCB', soft: '#FFE3F4', line: '#FFD6EC', hero: 'linear-gradient(145deg,#FF6BCB,#FF9AD5 45%,#FFD36E)' },
@@ -65,7 +67,6 @@
     }).join('');
     st.textContent = [
       themeRules,
-      /* Hidden by default; only visible when hub is open */
       '#shThemePanel, #themeHubHost546{',
       '  display:none;',
       '  max-height:min(78vh, 720px);',
@@ -113,17 +114,9 @@
     ].join('');
   }
 
-  function applyThemeLocal(id, opts){
-    opts = opts || {};
+  // Visual-only apply: DOM + localStorage display keys. NO S._fieldMeta, NO saveProfile.
+  function applyVisual(id){
     if (!ALLOW[id]) id = 'princess';
-    try{
-      if (typeof S !== 'undefined' && S) {
-        S.theme = id;
-        S.updatedAt = Date.now();
-        S._fieldMeta = S._fieldMeta || {};
-        S._fieldMeta.theme = { at: Date.now(), eventId: 'theme-'+id };
-      }
-    }catch(e){}
     try{
       document.documentElement.setAttribute('data-theme', id);
       if (document.body) document.body.setAttribute('data-theme', id);
@@ -132,11 +125,37 @@
       localStorage.setItem('sarina-theme-anim', state.anim || 'low');
     }catch(e){}
     try{ if (typeof applyTheme === 'function') applyTheme(); }catch(e){}
-    if (opts.save) {
-      try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
-      try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
-    }
     highlightSelected(id);
+    try{
+      var prev = document.getElementById('themePreview546');
+      var p = PRESETS.find(function(x){ return x.id === id; });
+      if (prev && p) prev.textContent = '\u062a\u0645 \u0641\u0639\u0644\u06cc: ' + p.name;
+    }catch(e){}
+    return id;
+  }
+
+  // Full apply kept for API compat; metadata path used by manager only when save:true
+  function applyThemeLocal(id, opts){
+    opts = opts || {};
+    id = applyVisual(id);
+    if (opts.save || opts.metadata) {
+      try{
+        if (typeof S !== 'undefined' && S) {
+          S.theme = id;
+          S.updatedAt = Date.now();
+          S._fieldMeta = S._fieldMeta || {};
+          S._fieldMeta.theme = { at: Date.now(), eventId: 'theme-'+id };
+        }
+      }catch(e){}
+      if (opts.save) {
+        try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
+        try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
+      }
+    } else {
+      // Keep S.theme in sync for local consistency without fieldMeta push noise
+      try{ if (typeof S !== 'undefined' && S) S.theme = id; }catch(e){}
+    }
+    return id;
   }
 
   function highlightSelected(id){
@@ -238,11 +257,10 @@
     }
   }
 
+  // DOM-only close — does not own lifecycle; manager calls this
   function closeHub(){
     state.open = false;
-    try{
-      document.body.classList.remove('theme-hub-open');
-    }catch(e){}
+    try{ document.body.classList.remove('theme-hub-open'); }catch(e){}
     releaseOpenLock();
     var panel = document.getElementById('shThemePanel');
     if (panel) { panel.style.display = 'none'; }
@@ -265,49 +283,27 @@
     }catch(e){}
   }
 
+  // Hub listener: ONLY local UI chips (decor/anim). theme-pick/close/save owned by manager.
   // External theme open owned solely by theme-manager (do not openHub here)
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
+    var t = e.target && e.target.closest && e.target.closest('button, [data-act]');
     if (!t) return;
     var act = t.getAttribute('data-act');
-    if (act === 'theme-pick') {
-      e.preventDefault(); e.stopPropagation();
-      var id = t.getAttribute('data-t');
-      applyThemeLocal(id, { save: false });
-      try{
-        var prev = document.getElementById('themePreview546');
-        var p = PRESETS.find(function(x){ return x.id === id; });
-        if (prev && p) prev.textContent = '\u062a\u0645 \u0641\u0639\u0644\u06cc: ' + p.name;
-      }catch(err){}
-      return;
-    }
     if (act === 'theme-decor') {
       e.preventDefault(); e.stopPropagation();
       state.decor = t.getAttribute('data-d') || 'none';
       try{ localStorage.setItem('sarina-theme-decor', state.decor); }catch(err){}
-      refreshChips(); return;
+      refreshChips();
+      return;
     }
     if (act === 'theme-anim') {
       e.preventDefault(); e.stopPropagation();
       state.anim = t.getAttribute('data-a') || 'low';
       try{ localStorage.setItem('sarina-theme-anim', state.anim); }catch(err){}
-      refreshChips(); return;
-    }
-    if (act === 'theme-save') {
-      e.preventDefault(); e.stopPropagation();
-      applyThemeLocal(getThemeId(), { save: true });
-      try{ if (typeof showToast === 'function') showToast('\u062a\u0645 \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f \u2728'); }catch(err){}
+      refreshChips();
       return;
     }
-    if (act === 'theme-close') {
-      e.preventDefault(); e.stopPropagation(); closeHub(); return;
-    }
-    if (act === 'theme') {
-      e.preventDefault(); e.stopPropagation();
-      var tid = t.getAttribute('data-t');
-      if (tid && ALLOW[tid]) applyThemeLocal(tid, { save: true });
-      return;
-    }
+    // theme-pick / theme-close / theme-save / theme: intentionally NOT handled here
   }, true);
 
   function boot(){
@@ -316,7 +312,7 @@
       state.decor = localStorage.getItem('sarina-theme-decor') || 'none';
       state.anim = localStorage.getItem('sarina-theme-anim') || 'low';
     }catch(e){}
-    applyThemeLocal(getThemeId(), { save: false });
+    applyVisual(getThemeId());
     hideMascotUi();
   }
 
@@ -327,7 +323,7 @@
         var o = _r.apply(this, arguments);
         setTimeout(function(){
           hideMascotUi();
-          applyThemeLocal(getThemeId(), { save: false });
+          applyVisual(getThemeId());
         }, 80);
         return o;
       };
@@ -338,6 +334,15 @@
   var n = 0;
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
-  window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId, releaseOpenLock: releaseOpenLock };
-  console.log('theme-hub-v546.3 active (open-only visibility + scroll)');
+  window.__themeHub546api = {
+    open: openHub,
+    close: closeHub,
+    apply: applyThemeLocal,
+    applyVisual: applyVisual,
+    presets: PRESETS,
+    getThemeId: getThemeId,
+    highlightSelected: highlightSelected,
+    releaseOpenLock: releaseOpenLock
+  };
+  console.log('theme-hub-v546.4 active (UI-only; no pick/close ownership)');
 })();
