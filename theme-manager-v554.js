@@ -16,7 +16,7 @@
   };
 
   var applyTimer = null;
-  var panelState = 'closed'; // closed | opening | open | closing
+  var panelState = 'closed';
 
   function normalizeThemeId(id){
     id = String(id || '').trim();
@@ -47,6 +47,7 @@
 
   function isHubPanelVisible(){
     try{
+      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
       var el = document.getElementById('themeHub546')
         || document.getElementById('shThemePanel')
         || document.getElementById('themeHubHost546');
@@ -57,13 +58,11 @@
       } else if (el.style && el.style.display === 'none') {
         return false;
       }
-      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
       if (el.style && el.style.display && el.style.display !== 'none') return true;
       return false;
     }catch(e){ return false; }
   }
 
-  // themeId alone is family, not a device mark
   function hasDeviceMarks(d){
     if (!d || typeof d !== 'object') return false;
     if (d.accent) return true;
@@ -85,14 +84,12 @@
         || localStorage.getItem('sarina-theme')
         || 'princess'
       );
-
       try{
         if (typeof S !== 'undefined' && S) S.theme = familyId;
         document.documentElement.setAttribute('data-theme', familyId);
         if (document.body) document.body.setAttribute('data-theme', familyId);
         localStorage.setItem('sarina-theme', familyId);
       }catch(e){}
-
       try{
         var cApi = window.__themeCustom547api;
         if (cApi && typeof cApi.applyVisual === 'function') {
@@ -101,7 +98,6 @@
           else if (typeof cApi.apply === 'function') cApi.apply();
         }
       }catch(e){}
-
       try{
         var dApi = window.__themeDevice564api;
         if (dApi && typeof dApi.read === 'function') {
@@ -111,7 +107,6 @@
           }
         }
       }catch(e){}
-
       try{ window.__lastFinalAppearance = { themeId: familyId, at: Date.now() }; }catch(e){}
     }catch(e){}
   }
@@ -138,9 +133,19 @@
 
   function openHubOnce(){
     try{
-      if (window.__themeHubOpenLock) return;
+      var now = Date.now();
+      if (window.__themeHubOpenLock) {
+        var lockAt = Number(window.__themeHubOpenLockAt) || 0;
+        var age = now - lockAt;
+        // recover stuck lock when panel is not actually visible
+        if (age < 400 && isHubPanelVisible()) return;
+        if (age < 400 && lockAt > 0) return;
+        releaseHubLock();
+      }
       if (panelState === 'open' && isHubPanelVisible()) return;
+
       window.__themeHubOpenLock = true;
+      window.__themeHubOpenLockAt = now;
       panelState = 'opening';
       setTimeout(function(){ releaseHubLock(); }, 400);
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
