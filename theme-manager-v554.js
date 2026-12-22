@@ -1,6 +1,7 @@
-/* theme-manager-v554: sole owner of theme open + open count + mascot strip */
+/* theme-manager-v554.1: sole owner of theme open + non-sticky lock + mascot strip */
 (function(){
-  if (window.__themeManager554) return;
+  if (window.__themeManager554v1) return;
+  window.__themeManager554v1 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -47,12 +48,24 @@
   function isHubPanelVisible(){
     try{
       var panel = document.getElementById('shThemePanel');
-      if (panel && panel.style && panel.style.display === 'block') return true;
-      if (panel && panel.offsetParent) return true;
+      if (panel) {
+        var d = (panel.style && panel.style.display) || '';
+        if (d === 'none') return false;
+        if (d === 'block' || d === 'flex') return true;
+        if (panel.offsetParent) return true;
+        if (panel.getClientRects && panel.getClientRects().length) return true;
+      }
       var host = document.getElementById('themeHubHost546');
-      if (host && host.style && host.style.display === 'block') return true;
-      if (document.body && document.body.classList.contains('theme-hub-open') && panel && panel.style.display === 'block')
-        return true;
+      if (host) {
+        var hd = (host.style && host.style.display) || '';
+        if (hd === 'none') return false;
+        if (hd === 'block' || hd === 'flex') return true;
+        if (host.offsetParent) return true;
+      }
+      if (document.body && document.body.classList.contains('theme-hub-open')) {
+        if (panel && panel.style.display !== 'none') return true;
+        if (host && host.style.display !== 'none') return true;
+      }
     }catch(e){}
     return false;
   }
@@ -73,12 +86,12 @@
 
       window.__themeHubOpenLock = true;
       window.__themeHubOpenLockAt = now;
-      // Safety: never leave permanent lock (closeHub also releases)
+      // Safety: never leave permanent lock
       setTimeout(function(){
         try{
           if (!isHubPanelVisible()) releaseHubLock();
         }catch(e){ releaseHubLock(); }
-      }, 800);
+      }, 900);
 
       try{ window.__themeHubOpenCount = (window.__themeHubOpenCount || 0) + 1; }catch(e){}
 
@@ -92,16 +105,26 @@
             panel.style.display = 'block';
             panel.style.visibility = 'visible';
             panel.style.opacity = '1';
+            panel.style.pointerEvents = 'auto';
+            panel.style.maxHeight = 'min(78vh, 720px)';
+            panel.style.overflowY = 'auto';
             try{ panel.hidden = false; }catch(e2){}
           }
           if (document.body) document.body.classList.add('theme-hub-open');
         }catch(e){}
+        // After open settles, if still not visible unlock
+        setTimeout(function(){
+          try{
+            if (!isHubPanelVisible()) releaseHubLock();
+          }catch(e){ releaseHubLock(); }
+        }, 200);
         return;
       }
       try{
         var panel2 = document.getElementById('shThemePanel');
         if (panel2) {
           panel2.style.display = 'block';
+          panel2.style.pointerEvents = 'auto';
           if (document.body) document.body.classList.add('theme-hub-open');
         }
       }catch(e){}
@@ -135,7 +158,7 @@
 
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick' || act === 'theme') {
-      var tid = normalizeThemeId(t.getAttribute('data-theme') || t.getAttribute('data-id') || t.getAttribute('data-v') || '');
+      var tid = normalizeThemeId(t.getAttribute('data-theme') || t.getAttribute('data-id') || t.getAttribute('data-t') || t.getAttribute('data-v') || '');
       if (tid) {
         try{
           if (window.__themeHub546api && typeof window.__themeHub546api.apply === 'function') {
@@ -146,13 +169,15 @@
             localStorage.setItem('sarina-theme', tid);
           }
         }catch(err){}
-        try{
-          var modal = document.getElementById('shNavModal');
-          if (modal) modal.style.display = 'none';
-          var oldPanel = document.getElementById('shThemePanel');
-          if (oldPanel) oldPanel.style.display = 'none';
-        }catch(err){}
+        // Do NOT force-close the hub on pick — user may want to tweak more.
+        // Closing is only via theme-close / explicit closeHub.
+        // Still release any sticky open lock so re-open works later.
+        try{ releaseHubLock(); }catch(err){}
       }
+    }
+
+    if (act === 'theme-close') {
+      try{ releaseHubLock(); }catch(err){}
     }
   }, true);
 
@@ -160,7 +185,7 @@
     if (typeof MutationObserver !== 'undefined') {
       var obs = new MutationObserver(function(){
         var p = document.getElementById('shThemePanel');
-        if (p && p.style.display !== 'none' && p.querySelector('.sh-theme-btn') && !p.closest('#themeHub546')) {
+        if (p && p.style.display !== 'none' && p.querySelector('.sh-theme-btn') && !p.closest('#themeHub546') && !p.querySelector('#themeHub546')) {
           p.style.display = 'none';
           p.innerHTML = '';
         }
@@ -198,13 +223,24 @@
   setTimeout(stripMascotUi, 2500);
   setTimeout(stripMascotUi, 6000);
 
+  // Periodic stuck-lock recovery (panel closed but lock true)
+  setInterval(function(){
+    try{
+      if (window.__themeHubOpenLock && !isHubPanelVisible()) {
+        var age = Date.now() - (Number(window.__themeHubOpenLockAt) || 0);
+        if (age > 1500) releaseHubLock();
+      }
+    }catch(e){}
+  }, 2000);
+
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
     stripMascotUi: stripMascotUi,
     openHubOnce: openHubOnce,
     releaseHubLock: releaseHubLock,
+    isHubPanelVisible: isHubPanelVisible,
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554 active (non-sticky hub lock)');
+  console.log('theme-manager-v554.1 active (non-sticky hub lock + interactive pick)');
 })();
