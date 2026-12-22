@@ -1,7 +1,21 @@
-/* early-delete-v5178 — ID-only catalog delete + day scrub + title tombs for merge */
+/* early-delete-v5178 — ID-only catalog delete + day scrub + title tombs for merge
+ * 5.14.80: Parent-only via __parentGate / role-picker
+ */
 (function(){
   if (window.__earlyDelete5178) return;
   window.__earlyDelete5178 = true;
+
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
 
   function Sref(){
     try{
@@ -79,6 +93,7 @@
   }
 
   function delById(col, id){
+    if (!parentOk()) return {ok:false, reason:'not-parent'};
     var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
     id = id == null ? '' : String(id);
     if (!id) return {ok:false, reason:'no-id'};
@@ -102,6 +117,7 @@
   }
 
   function delBeh(col, index){
+    if (!parentOk()) return {ok:false, reason:'not-parent'};
     var s = Sref(); if (!s) return {ok:false, reason:'no-S'};
     var arr = Array.isArray(s[col]) ? s[col].slice() : [];
     var i = parseInt(index, 10);
@@ -117,6 +133,7 @@
   }
 
   function doDelete(el){
+    if (!parentOk()) return {ok:false, reason:'not-parent'};
     var a = el.getAttribute('data-act');
     var res = {ok:false};
     if (a === 'del-task-perm') res = delById('tasks', el.getAttribute('data-id') || (el.dataset && el.dataset.id));
@@ -149,6 +166,7 @@
   };
 
   window.__hardDeleteHandle = function(el){
+    if (!parentOk()) return;
     if (!el) return;
     if (!confirm('حذف شود؟')) return;
     doDelete(el);
@@ -172,10 +190,11 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+      if (!parentOk()) return;
       if (!confirm('حذف شود؟')) return;
       doDelete(t);
     }
   }, true);
 
-  console.log('early-delete-v5178 active on lab (ID-only catalog delete)');
+  console.log('early-delete-v5178 active on lab (ID-only + parent gate)');
 })();
