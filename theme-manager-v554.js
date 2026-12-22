@@ -94,16 +94,20 @@
   }
 
   // Single final apply path: Family theme id → Device overlay (never reverse)
-  function applyFinalAppearance(reason){
+  // forceThemeId: explicit id from pick (bypasses debounce)
+  function applyFinalAppearance(reason, forceThemeId){
     try{
       var now = Date.now();
-      if (now - lastFinalApplyAt < 80) return;
+      var forced = forceThemeId != null && forceThemeId !== '';
+      var isPick = !!(reason && String(reason).indexOf('pick') === 0);
+      if (!forced && !isPick && (now - lastFinalApplyAt < 80)) return;
       lastFinalApplyAt = now;
 
       var tid = normalizeThemeId(
-        (typeof S !== 'undefined' && S && S.theme) ||
-        localStorage.getItem('sarina-theme') ||
-        'princess'
+        forced ? forceThemeId :
+        ((typeof S !== 'undefined' && S && S.theme) ||
+          localStorage.getItem('sarina-theme') ||
+          'princess')
       );
 
       // 1) Family theme
@@ -138,7 +142,6 @@
         window.__themePanelBus563api.emit('close');
       }
     }catch(e){}
-    // Guaranteed deferred final apply after close
     setTimeout(function(){ applyFinalAppearance('hub-close'); }, 280);
   }
 
@@ -260,12 +263,11 @@
     try{ localStorage.setItem('sarina-theme', tid); }catch(e){}
   }
 
-  // Unified save path: visual + metadata + optional profile + final coordinator
   function pickTheme(tid, opts){
     opts = opts || {};
     tid = normalizeThemeId(tid);
     writeThemeMetadata(tid);
-    applyFinalAppearance(opts.save ? 'pick-save' : 'pick');
+    applyFinalAppearance(opts.save ? 'pick-save' : 'pick', tid);
     try{
       var hub = window.__themeHub546api;
       if (hub && hub.highlightSelected) hub.highlightSelected(tid);
@@ -376,7 +378,6 @@
     }
   }catch(e){}
 
-  // Fewer mascot sweeps
   setTimeout(stripMascotUi, 300);
   setTimeout(stripMascotUi, 1500);
 
@@ -398,7 +399,6 @@
   scheduleLockWatch(0);
   setPanelState('closed');
 
-  // Boot: one coordinated final apply after modules settle
   setTimeout(function(){ applyFinalAppearance('boot'); }, 500);
 
   window.__themeManager554api = {
