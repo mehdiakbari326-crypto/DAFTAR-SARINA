@@ -1,11 +1,10 @@
-/* theme-manager-v554.11: 5.14.71
- * P1: real isHubPanelVisible (parent chain + offsetParent + opacity)
- * P1: openHubOnce never re-locks when panel is already open
- * P2: strict themeId validation; reject unknown ids
+/* theme-manager-v554.12: 5.14.72
+ * Visibility: explicit display:none on panel ALWAYS wins over body class
+ * Color/theme validation delegated; themeId still strict here
  */
 (function(){
-  if (window.__themeManager554v11) return;
-  window.__themeManager554v11 = true;
+  if (window.__themeManager554v12) return;
+  window.__themeManager554v12 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -22,7 +21,6 @@
 
   function normalizeThemeId(id){
     id = String(id || '').trim().toLowerCase();
-    // strip invalid chars
     id = id.replace(/[^a-z0-9\-_]/g, '');
     if (ALLOWED[id]) return id;
     if (LEGACY_MAP[id]) return LEGACY_MAP[id];
@@ -53,53 +51,82 @@
     }catch(e){}
   }
 
-  /** Real visibility: body class OR element visible with parent chain check */
+  /**
+   * Real visibility rules (priority order):
+   * 1. If any known panel node has inline display:none → NOT visible
+   * 2. If computed style of panel is display:none / visibility:hidden / opacity:0 → NOT visible
+   * 3. If any ancestor is display:none → NOT visible
+   * 4. body.theme-hub-open → visible
+   * 5. panel computed display not none → visible
+   */
   function isHubPanelVisible(){
     try{
-      if (document.body && document.body.classList.contains('theme-hub-open')) {
-        // body class is authoritative when present
-        return true;
-      }
-      var el = document.getElementById('themeHub546')
-        || document.getElementById('shThemePanel')
-        || document.getElementById('themeHubHost546');
-      if (!el) return false;
+      var candidates = [
+        document.getElementById('themeHub546'),
+        document.getElementById('shThemePanel'),
+        document.getElementById('themeHubHost546')
+      ].filter(Boolean);
 
-      // walk up: if any ancestor is display:none / visibility:hidden, not visible
-      var node = el;
-      var depth = 0;
-      while (node && node !== document.documentElement && depth < 12) {
-        var st = null;
-        try{
-          st = window.getComputedStyle ? window.getComputedStyle(node) : null;
-        }catch(e){}
-        if (st) {
-          if (st.display === 'none' || st.visibility === 'hidden') return false;
-          if (Number(st.opacity) === 0) return false;
-        } else if (node.style) {
-          if (node.style.display === 'none' || node.style.visibility === 'hidden') return false;
+      // Rule 1+2: any explicit/computed hide on a panel node wins
+      var anyExplicitlyShown = false;
+      for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        if (el.style && el.style.display === 'none') {
+          // this node is hidden; check others
+          continue;
         }
-        // offsetParent null means not rendered (except for fixed/body)
-        if (node !== document.body && node.offsetParent === null) {
-          var pos = st && st.position;
-          if (pos !== 'fixed' && pos !== 'sticky') {
-            // only treat as hidden if also style.display is none-ish
-            if (node.style && node.style.display === 'none') return false;
+        var st = null;
+        try{ st = window.getComputedStyle ? window.getComputedStyle(el) : null; }catch(e){}
+        if (st) {
+          if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
+        }
+        // parent chain
+        var hiddenByParent = false;
+        var p = el.parentElement || el.parentNode;
+        var depth = 0;
+        while (p && p !== document.documentElement && depth < 12) {
+          if (p === document.body) break;
+          var pst = null;
+          try{ pst = window.getComputedStyle ? window.getComputedStyle(p) : null; }catch(e){}
+          if (pst && (pst.display === 'none' || pst.visibility === 'hidden')) {
+            hiddenByParent = true;
+            break;
+          }
+          if (p.style && p.style.display === 'none') {
+            hiddenByParent = true;
+            break;
+          }
+          p = p.parentElement || p.parentNode;
+          depth++;
+        }
+        if (hiddenByParent) continue;
+        anyExplicitlyShown = true;
+        break;
+      }
+
+      var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
+
+      // If every candidate is hidden (or none exist) but body says open:
+      // body class alone is NOT enough when panels are explicitly display:none
+      if (candidates.length > 0) {
+        var allHidden = true;
+        for (var j = 0; j < candidates.length; j++) {
+          var c = candidates[j];
+          if (!(c.style && c.style.display === 'none')) {
+            var cst = null;
+            try{ cst = window.getComputedStyle ? window.getComputedStyle(c) : null; }catch(e){}
+            if (!cst || (cst.display !== 'none' && cst.visibility !== 'hidden')) {
+              allHidden = false;
+              break;
+            }
           }
         }
-        node = node.parentElement || node.parentNode;
-        depth++;
+        if (allHidden) return false;
       }
 
-      // element itself must not be display:none
-      var elSt = window.getComputedStyle ? window.getComputedStyle(el) : null;
-      if (elSt) {
-        if (elSt.display === 'none' || elSt.visibility === 'hidden') return false;
-        if (Number(elSt.opacity) === 0) return false;
-        return true;
-      }
-      if (el.style && el.style.display === 'none') return false;
-      return !!(el.style && el.style.display && el.style.display !== 'none');
+      if (anyExplicitlyShown) return true;
+      if (bodyOpen) return true;
+      return false;
     }catch(e){ return false; }
   }
 
@@ -178,16 +205,13 @@
       var hasBody = !!(document && document.body);
       var visible = isHubPanelVisible();
 
-      // Real DOM close path: hub.close() cleared body class but manager state still open
       if ((panelState === 'open' || panelState === 'opening') && !visible && hasBody) {
         panelState = 'closed';
         releaseHubLock();
       }
 
-      // Idempotent: state says open (works even without DOM body)
       if (panelState === 'open' || panelState === 'opening') return;
 
-      // DOM already open — do not re-lock
       if (visible) {
         panelState = 'open';
         return;
@@ -196,9 +220,7 @@
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
-        // Only debounce when panel is genuinely visible
         if (visible && age < 400) return;
-        // Stuck lock recovery
         releaseHubLock();
       }
 
@@ -211,6 +233,15 @@
         window.__themeHub546api.open();
       }
       try{ if (document.body) document.body.classList.add('theme-hub-open'); }catch(e){}
+      // ensure panels are not left display:none from a prior close
+      try{
+        var p = document.getElementById('shThemePanel');
+        if (p && p.style.display === 'none') p.style.display = '';
+        var h = document.getElementById('themeHubHost546');
+        if (h && h.style.display === 'none') h.style.display = '';
+        var hub = document.getElementById('themeHub546');
+        if (hub && hub.style.display === 'none') hub.style.display = '';
+      }catch(e){}
       panelState = 'open';
     }catch(e){
       panelState = 'closed';
@@ -401,5 +432,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.11 active (5.14.71 visibility+validate)');
+  console.log('theme-manager-v554.12 active (5.14.72 visibility fix)');
 })();
