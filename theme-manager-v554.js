@@ -1,12 +1,11 @@
-/* theme-manager-v554.10: 5.14.70
- * openHubOnce:
- *  - panelState primary for idempotent double-call (no-DOM tests)
- *  - if body exists and DOM closed while state open → reset (hub.close path)
- *  - stuck lock recovers when not visible
+/* theme-manager-v554.11: 5.14.71
+ * P1: real isHubPanelVisible (parent chain + offsetParent + opacity)
+ * P1: openHubOnce never re-locks when panel is already open
+ * P2: strict themeId validation; reject unknown ids
  */
 (function(){
-  if (window.__themeManager554v10) return;
-  window.__themeManager554v10 = true;
+  if (window.__themeManager554v11) return;
+  window.__themeManager554v11 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -22,11 +21,17 @@
   var panelState = 'closed';
 
   function normalizeThemeId(id){
-    id = String(id || '').trim();
+    id = String(id || '').trim().toLowerCase();
+    // strip invalid chars
+    id = id.replace(/[^a-z0-9\-_]/g, '');
     if (ALLOWED[id]) return id;
     if (LEGACY_MAP[id]) return LEGACY_MAP[id];
-    if (id) return 'princess';
     return 'princess';
+  }
+
+  function isValidThemeId(id){
+    id = String(id || '').trim().toLowerCase();
+    return !!ALLOWED[id];
   }
 
   function getPanelState(){ return panelState; }
@@ -48,22 +53,53 @@
     }catch(e){}
   }
 
+  /** Real visibility: body class OR element visible with parent chain check */
   function isHubPanelVisible(){
     try{
-      var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
+      if (document.body && document.body.classList.contains('theme-hub-open')) {
+        // body class is authoritative when present
+        return true;
+      }
       var el = document.getElementById('themeHub546')
         || document.getElementById('shThemePanel')
         || document.getElementById('themeHubHost546');
-      var domOpen = false;
-      if (el) {
-        var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (!el) return false;
+
+      // walk up: if any ancestor is display:none / visibility:hidden, not visible
+      var node = el;
+      var depth = 0;
+      while (node && node !== document.documentElement && depth < 12) {
+        var st = null;
+        try{
+          st = window.getComputedStyle ? window.getComputedStyle(node) : null;
+        }catch(e){}
         if (st) {
-          if (st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0) domOpen = true;
-        } else if (el.style && el.style.display && el.style.display !== 'none') {
-          domOpen = true;
+          if (st.display === 'none' || st.visibility === 'hidden') return false;
+          if (Number(st.opacity) === 0) return false;
+        } else if (node.style) {
+          if (node.style.display === 'none' || node.style.visibility === 'hidden') return false;
         }
+        // offsetParent null means not rendered (except for fixed/body)
+        if (node !== document.body && node.offsetParent === null) {
+          var pos = st && st.position;
+          if (pos !== 'fixed' && pos !== 'sticky') {
+            // only treat as hidden if also style.display is none-ish
+            if (node.style && node.style.display === 'none') return false;
+          }
+        }
+        node = node.parentElement || node.parentNode;
+        depth++;
       }
-      return bodyOpen || domOpen;
+
+      // element itself must not be display:none
+      var elSt = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (elSt) {
+        if (elSt.display === 'none' || elSt.visibility === 'hidden') return false;
+        if (Number(elSt.opacity) === 0) return false;
+        return true;
+      }
+      if (el.style && el.style.display === 'none') return false;
+      return !!(el.style && el.style.display && el.style.display !== 'none');
     }catch(e){ return false; }
   }
 
@@ -151,7 +187,7 @@
       // Idempotent: state says open (works even without DOM body)
       if (panelState === 'open' || panelState === 'opening') return;
 
-      // DOM already open
+      // DOM already open — do not re-lock
       if (visible) {
         panelState = 'open';
         return;
@@ -160,7 +196,9 @@
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
+        // Only debounce when panel is genuinely visible
         if (visible && age < 400) return;
+        // Stuck lock recovery
         releaseHubLock();
       }
 
@@ -191,6 +229,10 @@
       if (panel) panel.style.display = 'none';
       var host = document.getElementById('themeHubHost546');
       if (host) host.style.display = 'none';
+      var hub = document.getElementById('themeHub546');
+      if (hub) {
+        try{ hub.style.display = 'none'; }catch(e){}
+      }
       releaseHubLock();
       panelState = 'closed';
       setTimeout(function(){ scheduleFinalAppearance('close'); }, 60);
@@ -203,6 +245,7 @@
   function pickTheme(tid, opts){
     opts = opts || {};
     tid = normalizeThemeId(tid);
+    if (!isValidThemeId(tid) && tid !== 'princess') tid = 'princess';
     try{
       if (typeof S !== 'undefined' && S) {
         S.theme = tid;
@@ -344,6 +387,7 @@
 
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
+    isValidThemeId: isValidThemeId,
     stripMascotUi: stripMascotUi,
     openHubOnce: openHubOnce,
     closeHubOnce: closeHubOnce,
@@ -357,5 +401,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.10 active (5.14.70)');
+  console.log('theme-manager-v554.11 active (5.14.71 visibility+validate)');
 })();
