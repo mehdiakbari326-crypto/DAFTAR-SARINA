@@ -1,9 +1,11 @@
-/* theme-manager-v554.6: sole event owner + applyFinalAppearance coordinator
- * Order: family theme id → family themePrefs → device overlay (only if hasDeviceMarks)
+/* theme-manager-v554.7: 5.14.70
+ * - openHubOnce: 2nd lock condition only blocks when panel is actually visible
+ * - isHubPanelVisible syncs panelState with DOM
+ * - applyFinalAppearance on boot/pageshow preserves device overlay after restart
  */
 (function(){
-  if (window.__themeManager554v6) return;
-  window.__themeManager554v6 = true;
+  if (window.__themeManager554v7) return;
+  window.__themeManager554v7 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -16,7 +18,7 @@
   };
 
   var applyTimer = null;
-  var panelState = 'closed';
+  var panelState = 'closed'; // closed | opening | open | closing
 
   function normalizeThemeId(id){
     id = String(id || '').trim();
@@ -45,21 +47,32 @@
     }catch(e){}
   }
 
+  /** DOM truth + State Machine sync */
   function isHubPanelVisible(){
     try{
-      if (document.body && document.body.classList.contains('theme-hub-open')) return true;
+      var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
       var el = document.getElementById('themeHub546')
         || document.getElementById('shThemePanel')
         || document.getElementById('themeHubHost546');
-      if (!el) return false;
-      var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
-      if (st) {
-        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
-      } else if (el.style && el.style.display === 'none') {
-        return false;
+      var domOpen = false;
+      if (el) {
+        var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (st) {
+          if (st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0) {
+            domOpen = true;
+          }
+        } else if (el.style && el.style.display && el.style.display !== 'none') {
+          domOpen = true;
+        }
       }
-      if (el.style && el.style.display && el.style.display !== 'none') return true;
-      return false;
+      var visible = bodyOpen || domOpen;
+      // keep state machine in sync with DOM
+      if (visible && (panelState === 'closed' || panelState === 'closing')) {
+        panelState = 'open';
+      } else if (!visible && (panelState === 'open' || panelState === 'opening')) {
+        panelState = 'closed';
+      }
+      return visible;
     }catch(e){ return false; }
   }
 
@@ -79,7 +92,8 @@
   function applyFinalAppearance(forceThemeId){
     try{
       var familyId = normalizeThemeId(
-        forceThemeId
+        (forceThemeId && ALLOWED[forceThemeId] ? forceThemeId : null)
+        || (typeof forceThemeId === 'string' && forceThemeId && !/reapply|boot|device|close|pick/.test(forceThemeId) ? forceThemeId : null)
         || (typeof S !== 'undefined' && S && S.theme)
         || localStorage.getItem('sarina-theme')
         || 'princess'
@@ -112,7 +126,7 @@
   }
 
   function scheduleFinalAppearance(forceThemeId){
-    if (forceThemeId) {
+    if (forceThemeId && ALLOWED[String(forceThemeId)]) {
       if (applyTimer) { clearTimeout(applyTimer); applyTimer = null; }
       applyFinalAppearance(forceThemeId);
       return;
@@ -120,7 +134,7 @@
     if (applyTimer) clearTimeout(applyTimer);
     applyTimer = setTimeout(function(){
       applyTimer = null;
-      applyFinalAppearance(null);
+      applyFinalAppearance(forceThemeId || null);
     }, 40);
   }
 
@@ -131,18 +145,25 @@
     }catch(e){}
   }
 
+  /**
+   * P1 fix: second lock condition only blocks when panel is actually visible.
+   * Stuck lock (lock=true, panel closed) always recovers regardless of age.
+   */
   function openHubOnce(){
     try{
       var now = Date.now();
+      var visible = isHubPanelVisible();
+
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
-        // recover stuck lock when panel is not actually visible
-        if (age < 400 && isHubPanelVisible()) return;
-        if (age < 400 && lockAt > 0) return;
+        // Only debounce when the panel is genuinely open/visible
+        if (visible && age < 400) return;
+        // Stuck lock OR expired lock → recover
         releaseHubLock();
       }
-      if (panelState === 'open' && isHubPanelVisible()) return;
+
+      if (panelState === 'open' && visible) return;
 
       window.__themeHubOpenLock = true;
       window.__themeHubOpenLockAt = now;
@@ -173,7 +194,7 @@
       if (host) host.style.display = 'none';
       releaseHubLock();
       panelState = 'closed';
-      setTimeout(function(){ scheduleFinalAppearance(null); }, 60);
+      setTimeout(function(){ scheduleFinalAppearance('close'); }, 60);
     }catch(e){
       panelState = 'closed';
       releaseHubLock();
@@ -278,6 +299,8 @@
           p.style.display = 'none';
           p.innerHTML = '';
         }
+        // keep state in sync when DOM changes externally
+        isHubPanelVisible();
       });
       var host = document.getElementById('app') || document.body;
       if (host) obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style','class'] });
@@ -307,11 +330,23 @@
     }
   }catch(e){}
 
+  // Boot + restart: re-apply family theme then device overlay (preserves local settings)
   setTimeout(function(){
     stripMascotUi();
-    scheduleFinalAppearance(null);
+    scheduleFinalAppearance('boot');
   }, 220);
   setTimeout(stripMascotUi, 800);
+
+  try{
+    window.addEventListener('pageshow', function(){
+      scheduleFinalAppearance('pageshow');
+    });
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'visible') {
+        scheduleFinalAppearance('visible');
+      }
+    });
+  }catch(e){}
 
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
@@ -328,5 +363,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.6 active (coordinator + sole owner)');
+  console.log('theme-manager-v554.7 active (5.14.70 lock+state+restart)');
 })();
