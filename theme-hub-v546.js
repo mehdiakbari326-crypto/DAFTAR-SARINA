@@ -1,7 +1,7 @@
-/* theme-hub-v546.2: 8 presets; scrollable panel; close always releases lock */
+/* theme-hub-v546.3: 8 presets; panel visible only when open; scrollable */
 (function(){
-  if (window.__themeHub546v2) return;
-  window.__themeHub546v2 = true;
+  if (window.__themeHub546v3) return;
+  window.__themeHub546v3 = true;
   window.__themeHub546 = true;
   window.__themeOwner546 = true;
 
@@ -65,8 +65,9 @@
     }).join('');
     st.textContent = [
       themeRules,
+      /* Hidden by default; only visible when hub is open */
       '#shThemePanel, #themeHubHost546{',
-      '  display:block;',
+      '  display:none;',
       '  max-height:min(78vh, 720px);',
       '  overflow-y:auto!important;',
       '  overflow-x:hidden!important;',
@@ -77,8 +78,17 @@
       '  position:relative;',
       '  z-index:40;',
       '}',
+      'body.theme-hub-open #shThemePanel,',
+      'body.theme-hub-open #themeHubHost546{',
+      '  display:block!important;',
+      '  visibility:visible!important;',
+      '  opacity:1!important;',
+      '  max-height:min(78vh, 720px);',
+      '  overflow-y:auto!important;',
+      '  -webkit-overflow-scrolling:touch;',
+      '  pointer-events:auto!important;',
+      '}',
       'body.theme-hub-open{overscroll-behavior:none;}',
-      'body.theme-hub-open #shThemePanel, body.theme-hub-open #themeHubHost546{max-height:min(78vh, 720px);overflow-y:auto!important;}',
       '#themeHub546{direction:rtl;padding:12px 12px 40px;max-width:520px;margin:0 auto;pointer-events:auto!important;touch-action:manipulation;}',
       '#themeHub546 h2{margin:0 0 8px;font-size:18px}',
       '#themeHub546 .th-sec{margin:16px 0;padding:12px;border-radius:18px;background:var(--surface,#fff);border:1px solid var(--line,#EDE4FF)}',
@@ -194,6 +204,7 @@
       panel.style.pointerEvents = 'auto';
       panel.style.maxHeight = 'min(78vh, 720px)';
       panel.style.overflowY = 'auto';
+      panel.style.webkitOverflowScrolling = 'touch';
       if (opts.force || !panel.dataset.themeHub546 || !panel.querySelector('#themeHub546')) {
         panel.innerHTML = buildHubHtml();
         panel.dataset.themeHub546 = '1';
@@ -328,5 +339,5 @@
   (function tick(){ boot(); if (++n < 8) setTimeout(tick, 400); })();
 
   window.__themeHub546api = { open: openHub, close: closeHub, apply: applyThemeLocal, presets: PRESETS, getThemeId: getThemeId, releaseOpenLock: releaseOpenLock };
-  console.log('theme-hub-v546.2 active (scrollable panel + lock release)');
+  console.log('theme-hub-v546.3 active (open-only visibility + scroll)');
 })();
