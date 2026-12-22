@@ -1,7 +1,19 @@
-/* item-lifecycle-v541: no silent presets; active/archive tasks; title tombstones for delete */
+/* item-lifecycle-v541 (5.14.83): soft delete + parentOk on mutations */
 (function(){
   if(window.__itemLifecycle541) return;
   window.__itemLifecycle541 = true;
+
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
 
   function ensureTombs(col){
     try{
@@ -21,74 +33,38 @@
 
   function markTitleDeleted(col, item){
     var key = titleKey(item);
-    if(!key) return;
-    var dead = ensureTombs(col);
+    var id = item && item.id != null ? String(item.id) : '';
+    if(!key && !id) return;
+    var tombs = ensureTombs(col);
     var stamp = Date.now();
-    dead[key] = {
+    var entry = {
       _deleted: true,
       at: stamp,
       updatedAt: stamp,
       eventId: 'del-title-'+col+'-'+stamp.toString(36),
       title: key,
-      id: item && item.id != null ? String(item.id) : ''
+      id: id
     };
-    if(item && item.id!=null){
-      dead[String(item.id)] = dead[key];
-    }
+    if(key) tombs[key] = entry;
+    if(id) tombs[id] = entry;
   }
 
   function isTitleDeleted(col, item){
     try{
-      var dead = ((S && S._v5Tombstones) || {})[col] || {};
+      var tombs = ((S&&S._v5Tombstones)||{})[col]||{};
       var key = titleKey(item);
-      var byTitle = key && dead[key];
-      var byId = item && item.id!=null && dead[String(item.id)];
-      var t = byTitle || byId;
+      var id = item && item.id != null ? String(item.id) : '';
+      var t = (key && tombs[key]) || (id && tombs[id]);
       if(!t) return false;
       if(t._deleted === false) return false;
       return !!(t._deleted || t.at || t.updatedAt);
     }catch(e){ return false; }
   }
 
-  function activeTasks(){
-    try{
-      var list = Array.isArray(S.tasks) ? S.tasks : [];
-      return list.filter(function(t){
-        if(!t) return false;
-        if(t.active === false || t.archived === true) return false;
-        if(isTitleDeleted('tasks', t)) return false;
-        return true;
-      });
-    }catch(e){ return []; }
-  }
-
-  function activeHealth(){
-    try{
-      var list = Array.isArray(S.healthItems) ? S.healthItems : [];
-      return list.filter(function(h){
-        if(!h) return false;
-        if(h.active === false || h.archived === true) return false;
-        if(isTitleDeleted('healthItems', h)) return false;
-        return true;
-      });
-    }catch(e){ return []; }
-  }
-
-  function archiveTask(id){
-    try{
-      var t = (S.tasks||[]).find(function(x){ return x && String(x.id)===String(id); });
-      if(!t) return false;
-      t.active = false;
-      t.archived = true;
-      t.updatedAt = Date.now();
-      t.eventId = 'arch-task-'+t.updatedAt.toString(36);
-      if(typeof saveProfile==='function') saveProfile();
-      return true;
-    }catch(e){ return false; }
-  }
-
   function softDeleteTask(id){
+    if(!parentOk()) return false;
     try{
+      if(typeof S==='undefined') return false;
       var list = Array.isArray(S.tasks) ? S.tasks : [];
       var item = list.find(function(x){ return x && String(x.id)===String(id); });
       if(item) markTitleDeleted('tasks', item);
@@ -99,11 +75,26 @@
   }
 
   function softDeleteHealth(id){
+    if(!parentOk()) return false;
     try{
+      if(typeof S==='undefined') return false;
       var list = Array.isArray(S.healthItems) ? S.healthItems : [];
       var item = list.find(function(x){ return x && String(x.id)===String(id); });
       if(item) markTitleDeleted('healthItems', item);
       S.healthItems = list.filter(function(x){ return !(x && String(x.id)===String(id)); });
+      if(typeof saveProfile==='function') saveProfile();
+      return true;
+    }catch(e){ return false; }
+  }
+
+  function archiveTask(id){
+    if(!parentOk()) return false;
+    try{
+      if(typeof S==='undefined') return false;
+      var list = Array.isArray(S.tasks) ? S.tasks : [];
+      list.forEach(function(x){
+        if(x && String(x.id)===String(id)){ x.active=false; x.archived=true; }
+      });
       if(typeof saveProfile==='function') saveProfile();
       return true;
     }catch(e){ return false; }
@@ -126,8 +117,6 @@
 
   function wrapGetters(){
     try{
-      window.getActiveTasks = activeTasks;
-      window.getActiveHealthItems = activeHealth;
       if(typeof window.getTasks==='function' && !window.getTasks.__lc541){
         var gt = window.getTasks;
         window.getTasks = function(){ return filterMergedTasks(gt.apply(this, arguments)); };
@@ -151,12 +140,14 @@
         var a = t.getAttribute('data-act');
         var id = t.getAttribute('data-id') || (t.dataset && t.dataset.id);
         if(a==='del-task-perm'){
+          if(!parentOk()) return;
           try{
             var item = ((S&&S.tasks)||[]).find(function(x){ return x && String(x.id)===String(id); });
             if(item) markTitleDeleted('tasks', item);
           }catch(err){}
         }
         if(a==='del-health'){
+          if(!parentOk()) return;
           try{
             var h = ((S&&S.healthItems)||[]).find(function(x){ return x && String(x.id)===String(id); });
             if(h) markTitleDeleted('healthItems', h);
@@ -166,63 +157,20 @@
     }catch(e){}
   }
 
-  function wrapApplyRemote(){
-    try{
-      var api = window.__stableCore94api;
-      if(!api || typeof api.applyRemote!=='function' || api.applyRemote.__lc541) return;
-      var orig = api.applyRemote;
-      api.applyRemote = function(remote){
-        var ok = orig.apply(this, arguments);
-        try{
-          if(typeof S!=='undefined'){
-            if(Array.isArray(S.tasks)) S.tasks = filterMergedTasks(S.tasks);
-            if(Array.isArray(S.healthItems)) S.healthItems = filterMergedHealth(S.healthItems);
-          }
-        }catch(e){}
-        return ok;
-      };
-      api.applyRemote.__lc541 = true;
-    }catch(e){}
-  }
-
-  function normalizeFlags(){
-    try{
-      if(typeof S==='undefined') return;
-      (S.tasks||[]).forEach(function(t){
-        if(!t) return;
-        if(t.archived === true) t.active = false;
-        else if(t.active == null) t.active = true;
-      });
-      (S.healthItems||[]).forEach(function(h){
-        if(!h) return;
-        if(h.archived === true) h.active = false;
-        else if(h.active == null) h.active = true;
-      });
-    }catch(e){}
-  }
-
-  function install(){
-    normalizeFlags();
+  var n=0;
+  (function boot(){
     wrapGetters();
     wrapDeletes();
-    wrapApplyRemote();
-  }
-
-  var n=0;
-  (function boot(){ install(); if(++n<40) setTimeout(boot, 150); })();
-  setInterval(install, 4000);
+    if(++n<40) setTimeout(boot, 150);
+  })();
 
   window.__itemLifecycle541api = {
-    activeTasks: activeTasks,
-    activeHealth: activeHealth,
-    archiveTask: archiveTask,
     softDeleteTask: softDeleteTask,
     softDeleteHealth: softDeleteHealth,
+    archiveTask: archiveTask,
     markTitleDeleted: markTitleDeleted,
     isTitleDeleted: isTitleDeleted,
-    filterMergedTasks: filterMergedTasks,
-    filterMergedHealth: filterMergedHealth,
-    titleKey: titleKey
+    parentOk: parentOk
   };
-  console.log('item-lifecycle-v541 active');
+  console.log('item-lifecycle-v541 active (5.14.83 parentOk)');
 })();

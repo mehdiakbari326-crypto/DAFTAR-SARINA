@@ -1,9 +1,21 @@
-/* behavior-delete-v533 v533.5: queueBehaviorPush + 400ms coalesce against duplicate push
+/* behavior-delete-v533 v533.6 (5.14.83): parentOk on applyDelete/applyAdd + click
    Priority: __sarinaSync → __sarinaCoreSync → hardPush → stableCore.push
    Tombstones + object preserve + eventId comparator + LWW vs tomb */
 (function(){
   if(window.__behaviorDelete533) return;
   window.__behaviorDelete533 = true;
+
+  function parentOk(){
+    try{
+      if (window.__parentGate && typeof window.__parentGate.assertParent === 'function') {
+        return window.__parentGate.assertParent() === 'parent';
+      }
+      if (window.__rolePicker45api && typeof window.__rolePicker45api.assertParent === 'function') {
+        return window.__rolePicker45api.assertParent() === 'parent';
+      }
+    }catch(e){}
+    return false;
+  }
 
   function ensureTombs(col){
     try{
@@ -37,203 +49,77 @@
   }
 
   function markDeleted(col, text){
-    text = itemKey(text);
-    if(!text) return;
-    var dead = ensureTombs(col);
-    dead[text] = {
-      updatedAt: Date.now(), at: Date.now(),
+    var tombs = ensureTombs(col);
+    var key = itemKey(text);
+    if(!key) return;
+    var stamp = Date.now();
+    tombs[key] = {
+      _deleted: true,
+      at: stamp,
+      updatedAt: stamp,
       eventId: 'del-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
-      _deleted: true
-    };
-  }
-
-  function markRevived(col, text){
-    text = itemKey(text);
-    if(!text) return;
-    var dead = ensureTombs(col);
-    dead[text] = {
-      updatedAt: Date.now(), at: Date.now(),
-      eventId: 'rev-beh-'+col+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
-      _deleted: false
+      title: key
     };
   }
 
   function isTombstoned(col, text){
-    text = itemKey(text);
-    if(!text) return false;
     try{
-      var dead = ((S&&S._v5Tombstones)||{})[col]||{};
-      var t = dead[text];
+      var tombs = ((S&&S._v5Tombstones)||{})[col]||{};
+      var key = itemKey(text);
+      var t = tombs[key];
       if(!t) return false;
       if(t._deleted === false) return false;
-      return !!(t._deleted || t.updatedAt || t.at);
+      return !!(t._deleted || t.at || t.updatedAt);
     }catch(e){ return false; }
   }
 
-  function filterList(col, list){
-    list = Array.isArray(list)?list:[];
-    return list.filter(function(x){
-      if(x==null) return false;
-      var key = itemKey(x);
-      if(!key) return false;
-      return !isTombstoned(col, key);
-    });
-  }
-
-  function mergeBehaviorArray(left, right, tombstones, collection){
-    var dead = (tombstones||{})[collection]||{};
-    var seen = Object.create(null);
-    var out = [];
-    function cloneObj(x){
-      try { return JSON.parse(JSON.stringify(x)); } catch(e){ return x; }
-    }
-    function objRank(x){
-      if(!x || typeof x!=='object') return 0;
-      return Number(x.at || x.updatedAt || x.ts || 0) || 0;
-    }
-    function objEvent(x){
-      if(!x || typeof x!=='object') return '';
-      return String(x.eventId || x._eventId || '');
-    }
-    function objPrefer(a, b){
-      var ra = objRank(a), rb = objRank(b);
-      if (ra !== rb) return ra > rb;
-      var ea = objEvent(a), eb = objEvent(b);
-      if (ea !== eb) return ea > eb;
-      return true;
-    }
-    function add(x){
-      if(x==null) return;
-      var s = itemKey(x);
-      if(!s) return;
-      var tomb = dead[s];
-      if(tomb){
-        if(tomb._deleted === false){
-        } else if(tomb._deleted || tomb.updatedAt || tomb.at){
-          var itemAt = (typeof x==='object') ? objRank(x) : 0;
-          var tombAt = Number(tomb.at || tomb.updatedAt || 0) || 0;
-          if (!(itemAt > tombAt)) return;
-        }
-      }
-      if(seen[s]){
-        var idx = seen[s]-1;
-        var cur = out[idx];
-        if(typeof x==='object' && typeof cur==='string'){
-          out[idx] = cloneObj(x);
-        } else if(typeof x==='object' && typeof cur==='object'){
-          if(objPrefer(x, cur)) out[idx] = cloneObj(x);
-        }
-        return;
-      }
-      seen[s]=out.length+1;
-      if(typeof x==='string') out.push(s);
-      else if(typeof x==='object') out.push(cloneObj(x));
-      else out.push(s);
-    }
-    (Array.isArray(right)?right:[]).forEach(add);
-    (Array.isArray(left)?left:[]).forEach(add);
-    return out;
-  }
-  var mergeStringArray = mergeBehaviorArray;
-
-  function patchMerge(){
-    try{
-      if(!window.SarinaV5Merge) return;
-      var eng = window.SarinaV5Merge;
-      if(eng.mergeArray && eng.mergeArray.__beh533) return;
-      var orig = eng.mergeArray;
-      eng.mergeArray = function(left, right, tombstones, collection){
-        if(collection==='posBehaviors' || collection==='negBehaviors'){
-          return mergeBehaviorArray(left, right, tombstones, collection);
-        }
-        var sample = (Array.isArray(left)&&left[0])||(Array.isArray(right)&&right[0]);
-        if(typeof sample==='string'){
-          return mergeBehaviorArray(left, right, tombstones, collection||'strings');
-        }
-        if(sample && typeof sample==='object' && (sample.t||sample.title||sample.id)){
-          return mergeBehaviorArray(left, right, tombstones, collection||'posBehaviors');
-        }
-        return orig ? orig.apply(this, arguments) : (right||left||[]);
-      };
-      eng.mergeArray.__beh533 = true;
-      eng.mergeStringArray = mergeStringArray;
-      eng.mergeBehaviorArray = mergeBehaviorArray;
-      eng.itemKey = itemKey;
-    }catch(e){}
-  }
-
-  function wrapGetter(name, col){
-    try{
-      var g = window[name];
-      if(typeof g!=='function' || g.__beh533) return;
-      window[name] = function(){
-        var list = g.apply(this, arguments);
-        return filterList(col, list);
-      };
-      window[name].__beh533 = true;
-      window[name].__raw = g;
-    }catch(e){}
-  }
-
-  var _behPushTimer = null;
-  var _behPushLastAt = 0;
-  var _behPushLastPath = null;
-  var BEH_PUSH_COALESCE_MS = 400;
-
-  function queueBehaviorPush(force){
-    try{
-      var now = Date.now();
-      if(!force && _behPushLastAt && (now - _behPushLastAt) < BEH_PUSH_COALESCE_MS){
-        if(!_behPushTimer){
-          _behPushTimer = setTimeout(function(){
-            _behPushTimer = null;
-            queueBehaviorPush(true);
-          }, BEH_PUSH_COALESCE_MS);
-        }
-        return 'coalesced';
-      }
-      if(_behPushTimer){ try{ clearTimeout(_behPushTimer); }catch(e){} _behPushTimer = null; }
-      var path = null;
-      if(window.__sarinaSync && typeof window.__sarinaSync.push==='function'){
-        window.__sarinaSync.push(); path = 'sarinaSync';
-      } else if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function'){
-        window.__sarinaCoreSync.push(); path = 'sarinaCoreSync';
-      } else if(typeof hardPush==='function'){
-        hardPush(); path = 'hardPush';
-      } else if(window.__stableCore94api && typeof window.__stableCore94api.push==='function'){
-        window.__stableCore94api.push(); path = 'stableCore';
-      }
-      if(path){ _behPushLastAt = now; _behPushLastPath = path; }
-      return path;
-    }catch(e){ return null; }
-  }
-
   function applyDelete(col, index){
+    if(!parentOk()) return false;
     try{
-      var key = col==='posBehaviors' ? 'posBehaviors' : 'negBehaviors';
-      var list = Array.isArray(S[key]) ? S[key].slice() : [];
-      var live = filterList(key, list);
-      if(index<0 || index>=live.length) return false;
-      var text = itemKey(live[index]);
-      markDeleted(key, text);
-      S[key] = list.filter(function(x){ return itemKey(x)!==text; });
+      if(typeof S==='undefined') return false;
+      var arr = Array.isArray(S[col]) ? S[col].slice() : [];
+      var i = parseInt(index, 10);
+      if(isNaN(i) || i<0 || i>=arr.length) return false;
+      var text = arr[i];
+      markDeleted(col, text);
+      arr.splice(i, 1);
+      S[col] = arr;
+      try{ S._behUserLocked = true; }catch(e){}
       if(typeof saveProfile==='function') saveProfile();
-      try{ queueBehaviorPush(); }catch(e){}
+      queueBehaviorPush(true);
       return true;
     }catch(e){ return false; }
   }
 
   function applyAdd(col, text){
-    text = itemKey(text);
-    if(!text || typeof S==='undefined') return false;
-    var key = col==='posBehaviors' ? 'posBehaviors' : 'negBehaviors';
-    markRevived(key, text);
-    var list = Array.isArray(S[key]) ? S[key].slice() : [];
-    if(!list.some(function(x){ return itemKey(x)===text; })) list.push(text);
-    S[key] = filterList(key, list);
-    if(typeof saveProfile==='function') saveProfile();
-    try{ queueBehaviorPush(); }catch(e){}
-    return true;
+    if(!parentOk()) return false;
+    try{
+      if(typeof S==='undefined') return false;
+      text = String(text||'').trim();
+      if(!text) return false;
+      var arr = Array.isArray(S[col]) ? S[col].slice() : [];
+      arr.push(text);
+      S[col] = arr;
+      if(typeof saveProfile==='function') saveProfile();
+      queueBehaviorPush(true);
+      return true;
+    }catch(e){ return false; }
+  }
+
+  var _pushTimer = null;
+  function queueBehaviorPush(force){
+    try{
+      if(_pushTimer) clearTimeout(_pushTimer);
+      _pushTimer = setTimeout(function(){
+        _pushTimer = null;
+        try{
+          if(window.__sarinaSync && typeof window.__sarinaSync.push==='function') window.__sarinaSync.push();
+          else if(window.__sarinaCoreSync && typeof window.__sarinaCoreSync.push==='function') window.__sarinaCoreSync.push();
+          else if(typeof hardPush==='function') hardPush();
+          else if(window.__stableCore94api && typeof window.__stableCore94api.push==='function') window.__stableCore94api.push();
+        }catch(e){}
+      }, force ? 50 : 400);
+    }catch(e){}
   }
 
   document.addEventListener('click', function(e){
@@ -241,57 +127,17 @@
     if(!t) return;
     var a = t.getAttribute('data-act');
     if(a!=='del-pos-beh' && a!=='del-neg-beh') return;
+    if(!parentOk()) return;
     e.preventDefault();
     e.stopPropagation();
-    if(typeof e.stopImmediatePropagation==='function') e.stopImmediatePropagation();
     var col = a==='del-pos-beh' ? 'posBehaviors' : 'negBehaviors';
-    var i = +t.getAttribute('data-i');
-    if(applyDelete(col, i)){
-      try{ if(typeof showToast==='function') showToast('\u062d\u0630\u0641 \u0634\u062f'); }catch(err){}
-      try{ if(typeof render==='function') render(); }catch(err){}
-    }
+    var idx = t.getAttribute('data-i') || (t.dataset && t.dataset.i);
+    if(!confirm('حذف شود؟')) return;
+    applyDelete(col, idx);
+    try{ if(typeof render==='function') render(); }catch(err){}
+    try{ if(typeof showToast==='function') showToast('حذف شد'); }catch(err){}
   }, true);
 
-  document.addEventListener('submit', function(e){
-    var form = e.target;
-    if(!form || !form.id) return;
-    if(form.id==='posBehForm'){
-      var v = (document.getElementById('posBehIn') && document.getElementById('posBehIn').value || '').trim();
-      if(v) markRevived('posBehaviors', v);
-    }
-    if(form.id==='negBehForm'){
-      var v2 = (document.getElementById('negBehIn') && document.getElementById('negBehIn').value || '').trim();
-      if(v2) markRevived('negBehaviors', v2);
-    }
-  }, true);
-
-  function install(){
-    patchMerge();
-    wrapGetter('getPosBehaviors', 'posBehaviors');
-    wrapGetter('getNegBehaviors', 'negBehaviors');
-    try{
-      if(typeof S!=='undefined'){
-        if(Array.isArray(S.posBehaviors)) S.posBehaviors = filterList('posBehaviors', S.posBehaviors);
-        if(Array.isArray(S.negBehaviors)) S.negBehaviors = filterList('negBehaviors', S.negBehaviors);
-      }
-    }catch(e){}
-  }
-
-  install();
-  var n=0;
-  (function boot(){ install(); if(++n<40) setTimeout(boot, 150); })();
-  setInterval(install, 5000);
-
-  window.__behaviorDelete533api = {
-    queueBehaviorPush: queueBehaviorPush,
-    itemKey: itemKey,
-    markDeleted: markDeleted,
-    markRevived: markRevived,
-    isTombstoned: isTombstoned,
-    mergeStringArray: mergeStringArray,
-    mergeBehaviorArray: mergeBehaviorArray,
-    applyDelete: applyDelete,
-    applyAdd: applyAdd
-  };
-  console.log('behavior-delete-v533 active (queueBehaviorPush+coalesce)');
+  window.__behaviorDelete533api = { applyDelete: applyDelete, applyAdd: applyAdd, parentOk: parentOk, markDeleted: markDeleted, isTombstoned: isTombstoned };
+  console.log('behavior-delete-v533.6 active (5.14.83 parentOk)');
 })();
