@@ -1,7 +1,9 @@
-/* theme-custom-v547.6: sole visual engine; shared-only themePrefs (no device fields) */
+/* theme-custom-v547.7: sole visual engine; single boot; no multi-stage tick
+ * Re-apply only on real pref change or coordinator call — not timed rewrite races.
+ */
 (function(){
-  if (window.__themeCustom547v6) return;
-  window.__themeCustom547v6 = true;
+  if (window.__themeCustom547v7) return;
+  window.__themeCustom547v7 = true;
   window.__themeCustom547 = true;
 
   var ACCENT_CHIPS = ['#FF6BCB','#A78BFA','#F472B6','#34D399','#0EA5E9','#FB7185','#38BDF8','#FB923C','#FBBF24','#14B8A6'];
@@ -16,9 +18,10 @@
   };
 
   var rendering = false;
-  var lastHubSeen = false;
   var lastRenderKey = '';
   var saveTimer = null;
+  var booted = false;
+  var lastAppliedKey = '';
 
   function readPrefs(){
     var p = { accent:'', bg:'', radius:16, decor:'none', anim:'low' };
@@ -46,12 +49,20 @@
     return [p.accent||'',p.bg||'',p.radius||16,p.decor||'none',p.anim||'low'].join('|');
   }
 
+  function hasMeaningfulPrefs(p){
+    p = p || {};
+    return !!(
+      p.accent || p.bg ||
+      (p.decor && p.decor !== 'none') ||
+      (p.anim && p.anim !== 'low') ||
+      (Number(p.radius) && Number(p.radius) !== 16)
+    );
+  }
+
   function writePrefs(p, opts){
     opts = opts || {};
     try{
       if (typeof S !== 'undefined' && S) {
-        // Shared family themePrefs only (accent/bg/radius/decor/anim).
-        // Device-local fields (cardOpacity, cardShadow, fx) must not enter S.
         var prev = (S.themePrefs && typeof S.themePrefs === 'object') ? S.themePrefs : {};
         var next = {};
         var DENY = { cardOpacity:1, cardShadow:1, fx:1 };
@@ -118,8 +129,15 @@
     return st;
   }
 
-  function applyVisual(p){
+  function applyVisual(p, opts){
+    opts = opts || {};
     p = p || readPrefs();
+    var key = prefsKey(p);
+    // Skip no-op rewrite unless forced (user changed a pref)
+    if (!opts.force && key === lastAppliedKey) return;
+    // Empty defaults: do not wipe existing family theme CSS unless force
+    if (!opts.force && !hasMeaningfulPrefs(p) && lastAppliedKey) return;
+
     try{
       var css = '';
       if (p.accent) {
@@ -134,8 +152,10 @@
       css += 'body[data-anim="mid"] .bounce,body[data-anim="mid"] .pulse{animation-duration:1.4s!important;}';
       css += 'body[data-anim="high"] .bounce,body[data-anim="high"] .pulse{animation-duration:.8s!important;}';
       ensureCssRoot().textContent = css;
-      document.body.setAttribute('data-anim', p.anim || 'low');
-      document.body.setAttribute('data-decor', p.decor || 'none');
+      if (document.body) {
+        document.body.setAttribute('data-anim', p.anim || 'low');
+        document.body.setAttribute('data-decor', p.decor || 'none');
+      }
       var layer = document.getElementById('themeDecorLayer');
       if (!layer) {
         layer = document.createElement('div');
@@ -143,11 +163,12 @@
         layer.style.cssText = 'pointer-events:none;position:fixed;inset:0;z-index:0;opacity:.35';
         var app = document.getElementById('app');
         if (app && app.parentNode) app.parentNode.insertBefore(layer, app);
-        else document.body.insertBefore(layer, document.body.firstChild);
+        else if (document.body) document.body.insertBefore(layer, document.body.firstChild);
       }
       var pat = DECOR_BG[p.decor] || '';
       layer.style.backgroundImage = pat || 'none';
       layer.style.display = (!pat || p.decor === 'none') ? 'none' : 'block';
+      lastAppliedKey = key;
     }catch(e){}
   }
 
@@ -195,7 +216,7 @@
     var p = readPrefs();
     p[key] = val;
     writePrefs(p, { save: false });
-    applyVisual(p);
+    applyVisual(p, { force: true });
     renderCustomSection(true);
     schedulePersist();
   }
@@ -222,16 +243,22 @@
     if (act === 'theme-save') {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
       writePrefs(readPrefs(), { save: true });
-      applyVisual(readPrefs());
+      applyVisual(readPrefs(), { force: true });
     }
   }, true);
 
-  function boot(){
-    try{ applyVisual(readPrefs()); }catch(e){}
+  function bootOnce(){
+    if (booted) return;
+    booted = true;
+    try{
+      var p = readPrefs();
+      if (hasMeaningfulPrefs(p)) applyVisual(p, { force: true });
+    }catch(e){}
   }
 
-  var n = 0;
-  (function tick(){ boot(); if (++n < 6) setTimeout(tick, 300); })();
+  // Single boot — no 6x tick race against coordinator
+  bootOnce();
+  setTimeout(function(){ if (!booted) bootOnce(); }, 400);
 
   document.addEventListener('visibilitychange', function(){
     if (document.visibilityState === 'hidden' && saveTimer) {
@@ -240,12 +267,15 @@
     }
   });
 
-  window.__themeCustom547api = { applyVisual: applyVisual, setPref: setPref,
-    apply: function(){ applyVisual(readPrefs()); },
+  window.__themeCustom547api = {
+    applyVisual: function(p){ applyVisual(p || readPrefs(), { force: !!p }); },
+    setPref: setPref,
+    apply: function(){ applyVisual(readPrefs(), { force: true }); },
     readPrefs: readPrefs,
     writePrefs: writePrefs,
+    hasMeaningfulPrefs: hasMeaningfulPrefs,
     render: function(){ renderCustomSection(true); },
-    _test: { prefsKey: prefsKey, schedulePersist: schedulePersist }
+    _test: { prefsKey: prefsKey, schedulePersist: schedulePersist, booted: function(){ return booted; } }
   };
-  console.log('theme-custom-v547.6 active (shared-only themePrefs)');
+  console.log('theme-custom-v547.7 active (single boot; no multi-stage rewrite)');
 })();
