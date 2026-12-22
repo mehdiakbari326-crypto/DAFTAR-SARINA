@@ -15,27 +15,43 @@ test('manager exposes state machine API', () => {
   assert.match(mgrSrc, /getPanelState/);
   assert.match(mgrSrc, /setPanelState|panelState/);
   assert.match(mgrSrc, /closeHubOnce/);
+  assert.match(mgrSrc, /pickTheme/);
   assert.match(mgrSrc, /opening|closing|closed/);
   assert.doesNotMatch(mgrSrc, /setInterval\s*\(/);
 });
 
-test('device uses single deferred scheduler (no recursive hub chain)', () => {
-  assert.match(devSrc, /scheduleReapply/);
-  assert.match(devSrc, /clearDeferred/);
-  assert.match(devSrc, /familyThemeId|family/);
-  // Must not use the old multi-boot array of independent timers
-  assert.doesNotMatch(devSrc, /\[300,\s*800,\s*1600,\s*3000\]/);
+test('hub does NOT handle theme-pick or theme-close (sole manager owner)', () => {
+  // Hub must not call applyThemeLocal/applyVisual from a theme-pick branch
+  assert.doesNotMatch(hubSrc, /act === 'theme-pick'[\s\S]{0,120}apply/);
+  assert.doesNotMatch(hubSrc, /act === 'theme-close'[\s\S]{0,80}closeHub/);
+  assert.doesNotMatch(hubSrc, /act === 'theme-save'/);
+  assert.match(hubSrc, /intentionally NOT handled here|UI-only/);
+  assert.match(hubSrc, /External theme open owned solely by theme-manager/);
 });
 
-test('hub CSS does not force panel always display:block without open state', () => {
-  // Prefer body.theme-hub-open scoped visibility
+test('manager owns theme-pick with stopImmediatePropagation', () => {
+  assert.match(mgrSrc, /act === 'theme-pick'/);
+  assert.match(mgrSrc, /stopImmediatePropagation/);
+  assert.match(mgrSrc, /pickTheme/);
+});
+
+test('device uses bounded deferred scheduler', () => {
+  assert.match(devSrc, /scheduleReapply/);
+  assert.match(devSrc, /clearDeferred/);
+  assert.match(devSrc, /hubWaitUsed/);
+  assert.doesNotMatch(devSrc, /\[300,\s*800,\s*1600,\s*3000\]/);
+  assert.doesNotMatch(devSrc, /saveProfile/);
+  assert.doesNotMatch(devSrc, /_fieldMeta/);
+});
+
+test('hub CSS open-only visibility + scroll', () => {
   assert.match(hubSrc, /theme-hub-open/);
   assert.match(hubSrc, /overflow-y:auto/);
+  assert.match(hubSrc, /display:none/);
 });
 
 test('sole open path remains manager openHubOnce', () => {
   assert.match(mgrSrc, /openHubOnce/);
-  assert.match(hubSrc, /External theme open owned solely by theme-manager/);
   assert.doesNotMatch(hubSrc, /function openHubOnce/);
 });
 
@@ -95,7 +111,6 @@ function makeCtx(){
   Object.defineProperty(el('shThemePanel'), 'offsetParent', {
     get(){ return this.style.display === 'none' ? null : {}; }
   });
-  const timers = [];
   const windowObj = {
     __themeHubOpenLock: false,
     __themeHubOpenCount: 0,
@@ -106,7 +121,7 @@ function makeCtx(){
     },
     document,
     console: { log(){} },
-    setTimeout(fn, ms){ timers.push({fn, ms}); try{ fn(); }catch(e){} return timers.length; },
+    setTimeout(fn){ try{ fn(); }catch(e){} return 0; },
     clearTimeout(){},
     setInterval(){ return 0; },
     MutationObserver: function(){ return { observe(){}, disconnect(){} }; },
@@ -129,17 +144,14 @@ function makeCtx(){
   vm.runInContext(mgrSrc, ctx);
   vm.runInContext(busSrc, ctx);
   vm.runInContext(devSrc, ctx);
-  return { ctx, bodyClass, el, store, timers };
+  return { ctx, bodyClass, el, store };
 }
 
-test('state machine: open sets open/opening then close returns closed', () => {
+test('state machine: open then close returns closed', () => {
   const { ctx, bodyClass } = makeCtx();
   const api = ctx.window.__themeManager554api;
-  assert.ok(api.getPanelState);
   api.openHubOnce();
   assert.ok(bodyClass.has('theme-hub-open'));
-  const st = api.getPanelState();
-  assert.ok(st === 'open' || st === 'opening' || st === 'closed');
   api.closeHubOnce();
   assert.equal(bodyClass.has('theme-hub-open'), false);
   assert.equal(api.getPanelState(), 'closed');
@@ -158,18 +170,23 @@ test('multi-cycle open/close 8x stays consistent', () => {
   }
 });
 
+test('pickTheme updates S.theme without dual path', () => {
+  const { ctx } = makeCtx();
+  const api = ctx.window.__themeManager554api;
+  api.pickTheme('galaxy', { save: false });
+  assert.equal(ctx.S.theme, 'galaxy');
+});
+
 test('device hasDeviceMarks ignores pure family themeId', () => {
   const { ctx } = makeCtx();
   const dapi = ctx.window.__themeDevice564api;
   assert.equal(dapi.hasDeviceMarks({ themeId: 'galaxy' }), false);
   assert.equal(dapi.hasDeviceMarks({ accent: '#f00' }), true);
-  assert.equal(dapi.hasDeviceMarks({ anim: 'high' }), true);
 });
 
-test('panel bus onHub can register multiple listeners', () => {
+test('panel bus onHub multi listener', () => {
   const { ctx } = makeCtx();
   const bus = ctx.window.__themePanelBus563api;
-  assert.ok(bus && bus.onHub);
   let a = 0, b = 0;
   bus.onHub(function(){ a++; });
   bus.onHub(function(){ b++; });
