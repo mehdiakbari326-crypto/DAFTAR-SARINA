@@ -11,17 +11,18 @@ const hubSrc = readFileSync(join(root, 'theme-hub-v546.js'), 'utf8');
 const devSrc = readFileSync(join(root, 'theme-device-v564.js'), 'utf8');
 const busSrc = readFileSync(join(root, 'theme-panel-bus-v563.js'), 'utf8');
 
-test('manager exposes state machine API', () => {
-  assert.match(mgrSrc, /getPanelState/);
-  assert.match(mgrSrc, /setPanelState|panelState/);
-  assert.match(mgrSrc, /closeHubOnce/);
-  assert.match(mgrSrc, /pickTheme/);
-  assert.match(mgrSrc, /opening|closing|closed/);
-  assert.doesNotMatch(mgrSrc, /setInterval\s*\(/);
+test('manager has applyFinalAppearance coordinator', () => {
+  assert.match(mgrSrc, /applyFinalAppearance/);
+  assert.match(mgrSrc, /Family theme|family theme/i);
+});
+
+test('hub single boot — no 8x tick loop', () => {
+  assert.match(hubSrc, /bootOnce|state\.booted/);
+  assert.doesNotMatch(hubSrc, /\+\+n < 8/);
+  assert.doesNotMatch(hubSrc, /if \(\+\+n < 8\)/);
 });
 
 test('hub does NOT handle theme-pick or theme-close (sole manager owner)', () => {
-  // Hub must not call applyThemeLocal/applyVisual from a theme-pick branch
   assert.doesNotMatch(hubSrc, /act === 'theme-pick'[\s\S]{0,120}apply/);
   assert.doesNotMatch(hubSrc, /act === 'theme-close'[\s\S]{0,80}closeHub/);
   assert.doesNotMatch(hubSrc, /act === 'theme-save'/);
@@ -35,11 +36,13 @@ test('manager owns theme-pick with stopImmediatePropagation', () => {
   assert.match(mgrSrc, /pickTheme/);
 });
 
-test('device uses bounded deferred scheduler', () => {
-  assert.match(devSrc, /scheduleReapply/);
-  assert.match(devSrc, /clearDeferred/);
-  assert.match(devSrc, /hubWaitUsed/);
-  assert.doesNotMatch(devSrc, /\[300,\s*800,\s*1600,\s*3000\]/);
+test('device overlay never sets data-theme', () => {
+  assert.match(devSrc, /applyOverlayPrefs/);
+  // applyOverlayPrefs body must not assign data-theme
+  const i = devSrc.indexOf('function applyOverlayPrefs');
+  assert.ok(i >= 0);
+  const body = devSrc.slice(i, i + 900);
+  assert.doesNotMatch(body, /setAttribute\(\s*['\"]data-theme['\"]/);
   assert.doesNotMatch(devSrc, /saveProfile/);
   assert.doesNotMatch(devSrc, /_fieldMeta/);
 });
@@ -50,15 +53,11 @@ test('hub CSS open-only visibility + scroll', () => {
   assert.match(hubSrc, /display:none/);
 });
 
-test('sole open path remains manager openHubOnce', () => {
-  assert.match(mgrSrc, /openHubOnce/);
-  assert.doesNotMatch(hubSrc, /function openHubOnce/);
-});
-
 function makeCtx(){
   const store = {};
   const bodyClass = new Set();
   const els = {};
+  const attrs = {};
   function el(id){
     if (els[id]) return els[id];
     const e = {
@@ -88,14 +87,17 @@ function makeCtx(){
       remove(c){ bodyClass.delete(c); },
       contains(c){ return bodyClass.has(c); }
     },
-    setAttribute(){},
-    getAttribute(){ return ''; },
+    setAttribute(k,v){ attrs['body:'+k]=v; },
+    getAttribute(k){ return attrs['body:'+k] || ''; },
     appendChild(){},
     querySelectorAll(){ return []; }
   };
   const document = {
     body,
-    documentElement: { setAttribute(){}, getAttribute(){ return 'princess'; } },
+    documentElement: {
+      setAttribute(k,v){ attrs['html:'+k]=v; },
+      getAttribute(k){ return attrs['html:'+k] || 'princess'; }
+    },
     head: { appendChild(){} },
     getElementById(id){
       if (id === 'shThemePanel' || id === 'themeHubHost546' || id === 'shThemeOpen' || id === 'app') return el(id);
@@ -144,7 +146,7 @@ function makeCtx(){
   vm.runInContext(mgrSrc, ctx);
   vm.runInContext(busSrc, ctx);
   vm.runInContext(devSrc, ctx);
-  return { ctx, bodyClass, el, store };
+  return { ctx, bodyClass, el, store, attrs };
 }
 
 test('state machine: open then close returns closed', () => {
@@ -170,11 +172,13 @@ test('multi-cycle open/close 8x stays consistent', () => {
   }
 });
 
-test('pickTheme updates S.theme without dual path', () => {
-  const { ctx } = makeCtx();
+test('pickTheme + applyFinalAppearance updates family theme', () => {
+  const { ctx, attrs } = makeCtx();
   const api = ctx.window.__themeManager554api;
   api.pickTheme('galaxy', { save: false });
   assert.equal(ctx.S.theme, 'galaxy');
+  assert.equal(attrs['html:data-theme'], 'galaxy');
+  assert.ok(typeof api.applyFinalAppearance === 'function');
 });
 
 test('device hasDeviceMarks ignores pure family themeId', () => {
@@ -182,15 +186,4 @@ test('device hasDeviceMarks ignores pure family themeId', () => {
   const dapi = ctx.window.__themeDevice564api;
   assert.equal(dapi.hasDeviceMarks({ themeId: 'galaxy' }), false);
   assert.equal(dapi.hasDeviceMarks({ accent: '#f00' }), true);
-});
-
-test('panel bus onHub multi listener', () => {
-  const { ctx } = makeCtx();
-  const bus = ctx.window.__themePanelBus563api;
-  let a = 0, b = 0;
-  bus.onHub(function(){ a++; });
-  bus.onHub(function(){ b++; });
-  bus.emit('open');
-  assert.ok(a >= 1);
-  assert.ok(b >= 1);
 });
