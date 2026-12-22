@@ -1,7 +1,9 @@
-/* theme-manager-v554.4: sole owner of panel lifecycle + theme-pick/close/save */
+/* theme-manager-v554.5: sole owner + final appearance coordinator
+ * Order: 1) family theme id  2) device overlay prefs
+ */
 (function(){
-  if (window.__themeManager554v4) return;
-  window.__themeManager554v4 = true;
+  if (window.__themeManager554v5) return;
+  window.__themeManager554v5 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -13,9 +15,9 @@
     forest:'garden', sky:'ocean', peach:'sunset', berry:'strawberry'
   };
 
-  // Panel state machine: closed | opening | open | closing
   var panelState = 'closed';
   var stateAt = 0;
+  var lastFinalApplyAt = 0;
 
   function setPanelState(next){
     panelState = next;
@@ -57,7 +59,6 @@
     }catch(e){}
   }
 
-  // Real panel visibility: style + computed class + hub content presence
   function isHubPanelVisible(){
     try{
       var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
@@ -85,13 +86,50 @@
         if (host && host.querySelector && host.querySelector('#themeHub546')) hasHub = true;
       }catch(e){}
 
-      // Visible only if body says open AND (panel or host showing hub content)
       if (bodyOpen && (panelVis || hostVis)) return true;
       if (!bodyOpen) return false;
-      // body open but styles lag: still treat as open if hub content present
       if (bodyOpen && hasHub) return true;
     }catch(e){}
     return false;
+  }
+
+  // Single final apply path: Family theme id → Device overlay (never reverse)
+  function applyFinalAppearance(reason){
+    try{
+      var now = Date.now();
+      if (now - lastFinalApplyAt < 80) return;
+      lastFinalApplyAt = now;
+
+      var tid = normalizeThemeId(
+        (typeof S !== 'undefined' && S && S.theme) ||
+        localStorage.getItem('sarina-theme') ||
+        'princess'
+      );
+
+      // 1) Family theme
+      var hub = window.__themeHub546api;
+      if (hub && typeof hub.applyVisual === 'function') {
+        hub.applyVisual(tid);
+      } else {
+        try{
+          document.documentElement.setAttribute('data-theme', tid);
+          if (document.body) document.body.setAttribute('data-theme', tid);
+        }catch(e){}
+      }
+
+      // 2) Device overlay (prefs only — must not overwrite family theme id)
+      var dev = window.__themeDevice564api;
+      if (dev && typeof dev.applyOverlayPrefs === 'function') {
+        dev.applyOverlayPrefs(dev.read ? dev.read() : null);
+      } else if (dev && typeof dev.applyVisualOnly === 'function') {
+        var d = dev.read ? dev.read() : null;
+        if (d && dev.hasDeviceMarks && dev.hasDeviceMarks(d)) {
+          dev.applyVisualOnly(d);
+        }
+      }
+
+      try{ window.__themeLastFinalApply = { reason: reason || '', at: now, theme: tid }; }catch(e){}
+    }catch(e){}
   }
 
   function notifyClose(){
@@ -100,13 +138,8 @@
         window.__themePanelBus563api.emit('close');
       }
     }catch(e){}
-    try{
-      if (window.__themeDevice564api && typeof window.__themeDevice564api.scheduleReapply === 'function') {
-        window.__themeDevice564api.scheduleReapply('hub-close', 280);
-      } else if (window.__themeDevice564api && typeof window.__themeDevice564api.reapplyDeviceOverlay === 'function') {
-        window.__themeDevice564api.reapplyDeviceOverlay('hub-close');
-      }
-    }catch(e){}
+    // Guaranteed deferred final apply after close
+    setTimeout(function(){ applyFinalAppearance('hub-close'); }, 280);
   }
 
   function closeHubOnce(){
@@ -143,7 +176,6 @@
       if (window.__themeHubOpenLock) {
         var lockAt = Number(window.__themeHubOpenLockAt) || 0;
         var age = now - lockAt;
-        // Hard debounce: ignore rapid double taps
         if (age < 400) return;
         if (isHubPanelVisible()) {
           setPanelState('open');
@@ -216,7 +248,6 @@
     }
   }
 
-  // Family metadata write — only from manager on explicit pick/save
   function writeThemeMetadata(tid){
     try{
       if (typeof S !== 'undefined' && S) {
@@ -229,30 +260,25 @@
     try{ localStorage.setItem('sarina-theme', tid); }catch(e){}
   }
 
+  // Unified save path: visual + metadata + optional profile + final coordinator
   function pickTheme(tid, opts){
     opts = opts || {};
     tid = normalizeThemeId(tid);
-    var hub = window.__themeHub546api;
-    try{
-      if (hub && typeof hub.applyVisual === 'function') hub.applyVisual(tid);
-      else if (hub && typeof hub.apply === 'function') hub.apply(tid, { save: false });
-      else {
-        document.documentElement.setAttribute('data-theme', tid);
-        localStorage.setItem('sarina-theme', tid);
-      }
-    }catch(e){}
     writeThemeMetadata(tid);
+    applyFinalAppearance(opts.save ? 'pick-save' : 'pick');
+    try{
+      var hub = window.__themeHub546api;
+      if (hub && hub.highlightSelected) hub.highlightSelected(tid);
+    }catch(e){}
     if (opts.save) {
       try{ if (typeof saveProfile === 'function') saveProfile(); }catch(e){}
       try{ if (typeof lsSave === 'function') lsSave(); }catch(e){}
     }
-    try{ if (hub && hub.highlightSelected) hub.highlightSelected(tid); }catch(e){}
     setPanelState('open');
     releaseHubLock();
     return tid;
   }
 
-  // Sole owner of theme open + pick + close + save listeners
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('[data-act], [data-special], button, a, #shThemeOpen, #shMascotOpen, #shMascotBtn');
     if (!t) return;
@@ -335,7 +361,6 @@
     if (cur && n !== cur) {
       try{ if (typeof S !== 'undefined' && S) S.theme = n; }catch(e){}
       try{ localStorage.setItem('sarina-theme', n); }catch(e){}
-      try{ document.documentElement.setAttribute('data-theme', n); }catch(e){}
     }
   }catch(e){}
 
@@ -344,22 +369,19 @@
       var _r = render;
       render = function(){
         var out = _r.apply(this, arguments);
-        setTimeout(stripMascotUi, 30);
-        setTimeout(stripMascotUi, 150);
+        setTimeout(stripMascotUi, 40);
         return out;
       };
       render.__tm554 = true;
     }
   }catch(e){}
 
-  setTimeout(stripMascotUi, 200);
-  setTimeout(stripMascotUi, 800);
-  setTimeout(stripMascotUi, 2500);
-  setTimeout(stripMascotUi, 6000);
+  // Fewer mascot sweeps
+  setTimeout(stripMascotUi, 300);
+  setTimeout(stripMascotUi, 1500);
 
-  // Stuck-lock recovery via chained timeouts (vm/test safe)
   function scheduleLockWatch(n){
-    if (n > 12) return;
+    if (n > 8) return;
     setTimeout(function(){
       try{
         if (window.__themeHubOpenLock && !isHubPanelVisible()) {
@@ -371,10 +393,13 @@
         }
       }catch(e){}
       scheduleLockWatch(n + 1);
-    }, 2000);
+    }, 2500);
   }
   scheduleLockWatch(0);
   setPanelState('closed');
+
+  // Boot: one coordinated final apply after modules settle
+  setTimeout(function(){ applyFinalAppearance('boot'); }, 500);
 
   window.__themeManager554api = {
     normalizeThemeId: normalizeThemeId,
@@ -385,8 +410,9 @@
     isHubPanelVisible: isHubPanelVisible,
     getPanelState: getPanelState,
     pickTheme: pickTheme,
+    applyFinalAppearance: applyFinalAppearance,
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.4 active (sole pick/close/save + state machine)');
+  console.log('theme-manager-v554.5 active (final appearance coordinator)');
 })();
