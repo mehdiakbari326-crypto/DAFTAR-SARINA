@@ -221,6 +221,7 @@
   document.addEventListener('click', function(e){
     var t = e.target && e.target.closest && e.target.closest('button, [data-act], a, .sh-mascot');
     if (!t) return;
+    // External theme open owned solely by theme-manager-v554 (do not openHub here)
     var act = t.getAttribute('data-act');
     if (act === 'theme-pick') {
       e.preventDefault(); e.stopPropagation();

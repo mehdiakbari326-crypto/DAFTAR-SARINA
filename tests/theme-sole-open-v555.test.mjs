@@ -26,7 +26,10 @@ test('theme-stable is inert and not sole owner', () => {
 test('only manager defines openHubOnce lock', () => {
   assert.match(mgr, /openHubOnce/);
   assert.match(mgr, /__themeHubOpenLock/);
-  assert.doesNotMatch(hub, /__themeHubOpenLock/);
+  // Hub may clear lock on close; must not SET lock or define openHubOnce
+  assert.doesNotMatch(hub, /__themeHubOpenLock\s*=\s*true/);
+  assert.doesNotMatch(hub, /function openHubOnce/);
+  assert.match(hub, /__themeHubOpenLock\s*=\s*false/);
 });
 
 test('child-nav does not open hub', () => {
