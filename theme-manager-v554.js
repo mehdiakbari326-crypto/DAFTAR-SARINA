@@ -1,10 +1,13 @@
-/* theme-manager-v554.13: 5.14.73
- * Visibility: panel DOM is sole source of truth.
- * body.theme-hub-open is NEVER enough by itself.
+/* theme-manager-v554.14: 5.14.74
+ * Visibility:
+ *  - full ancestor chain including body
+ *  - primary panel (themeHub546 / shThemePanel content) must be visible
+ *  - host-only visible is NOT enough
+ *  - getClientRects / hidden / inert checks
  */
 (function(){
-  if (window.__themeManager554v13) return;
-  window.__themeManager554v13 = true;
+  if (window.__themeManager554v14) return;
+  window.__themeManager554v14 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -54,6 +57,9 @@
   function nodeIsHidden(node){
     if (!node) return true;
     try{
+      if (node.hidden === true) return true;
+      if (node.inert === true) return true;
+      if (node.getAttribute && (node.getAttribute('hidden') != null || node.getAttribute('inert') != null)) return true;
       if (node.style && node.style.display === 'none') return true;
       if (node.style && node.style.visibility === 'hidden') return true;
       var st = window.getComputedStyle ? window.getComputedStyle(node) : null;
@@ -61,40 +67,62 @@
         if (st.display === 'none' || st.visibility === 'hidden') return true;
         if (Number(st.opacity) === 0) return true;
       }
+      // real geometry: no client rects means not painted
+      if (typeof node.getClientRects === 'function') {
+        var rects = node.getClientRects();
+        if (!rects || rects.length === 0) {
+          // only treat as hidden if also not position:fixed with size via style
+          if (st && st.position !== 'fixed') return true;
+          if (!st) return true;
+        }
+      }
     }catch(e){}
     return false;
   }
 
+  /** Walk full chain including body (not documentElement) */
   function ancestorIsHidden(node){
     var p = node && (node.parentElement || node.parentNode);
     var depth = 0;
-    while (p && p !== document.documentElement && depth < 14) {
-      if (p === document.body) break;
+    while (p && p !== document.documentElement && depth < 16) {
       if (nodeIsHidden(p)) return true;
+      // include body — do NOT break early
+      if (p === document.body) {
+        // body checked above; stop before documentElement
+        break;
+      }
       p = p.parentElement || p.parentNode;
       depth++;
     }
     return false;
   }
 
+  function isElementReallyVisible(el){
+    if (!el) return false;
+    if (nodeIsHidden(el)) return false;
+    if (ancestorIsHidden(el)) return false;
+    return true;
+  }
+
   /**
-   * Panel DOM is the only source of truth.
-   * body.theme-hub-open alone must NEVER return true.
+   * Primary panel must be visible. Host-only does not count.
+   * Priority: themeHub546 (content) > shThemePanel (legacy content)
+   * themeHubHost546 alone is insufficient.
    */
   function isHubPanelVisible(){
     try{
-      var ids = ['themeHub546', 'shThemePanel', 'themeHubHost546'];
-      var found = false;
-      for (var i = 0; i < ids.length; i++) {
-        var el = document.getElementById(ids[i]);
-        if (!el) continue;
-        found = true;
-        if (nodeIsHidden(el)) continue;
-        if (ancestorIsHidden(el)) continue;
-        // connected + not hidden + ancestor not hidden
-        return true;
+      var primary = document.getElementById('themeHub546')
+        || document.getElementById('shThemePanel');
+      if (primary && isElementReallyVisible(primary)) return true;
+
+      // Fallback: host only if it actually contains visible primary children
+      var host = document.getElementById('themeHubHost546');
+      if (host && isElementReallyVisible(host)) {
+        var child = host.querySelector && (
+          host.querySelector('#themeHub546') || host.querySelector('#shThemePanel')
+        );
+        if (child && isElementReallyVisible(child)) return true;
       }
-      // No visible panel element → not visible (even if body has theme-hub-open)
       return false;
     }catch(e){ return false; }
   }
@@ -400,5 +428,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.13 active (5.14.73 panel-DOM visibility)');
+  console.log('theme-manager-v554.14 active (5.14.74 full visibility)');
 })();
