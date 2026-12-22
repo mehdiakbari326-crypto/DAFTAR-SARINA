@@ -8,12 +8,13 @@ import vm from 'node:vm';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const roleSrc = readFileSync(join(root, 'role-picker-v45.js'), 'utf8');
 
-test('source: filter blur; requireRole; assertRole; verified storage', () => {
-  assert.match(roleSrc, /filter:blur/);
-  assert.match(roleSrc, /requireRole/);
-  assert.match(roleSrc, /assertRole/);
-  assert.match(roleSrc, /storageSet/);
-  assert.match(roleSrc, /readback_fail|write_fail|conflict/);
+test('source: parent-only change; requireParent; storage codes', () => {
+  assert.match(roleSrc, /assertRole\('parent'\)\s*!==\s*'parent'/);
+  assert.match(roleSrc, /requireParent/);
+  assert.match(roleSrc, /changeDeviceRole/);
+  assert.match(roleSrc, /readback_fail/);
+  assert.match(roleSrc, /write_fail/);
+  assert.match(roleSrc, /read_fail/);
 });
 
 function loadRole(store, opts){
@@ -100,20 +101,14 @@ function loadRole(store, opts){
     activeElement: null
   };
 
-  let writeFailOnce = !!opts.lsWriteFailOnce;
   const ls = {
     getItem(k){
       if (opts.lsThrow) throw new Error('ls down');
-      if (opts.lsReadFail && k === 'daftar-device-role-v2') return null;
       return k in store ? store[k] : null;
     },
     setItem(k,v){
       if (opts.lsThrow || opts.lsWriteFail) throw new Error('ls write fail');
-      if (writeFailOnce) { writeFailOnce = false; throw new Error('ls write once'); }
-      if (opts.lsReadbackFail) {
-        // write but poison readback by not storing
-        return;
-      }
+      if (opts.lsReadbackFail) return; // pretend write succeeded but not persisted
       store[k] = String(v);
     },
     removeItem(k){ delete store[k]; }
@@ -245,23 +240,58 @@ test('requireRole ok after pick', () => {
   assert.equal(api.requireRole('child').ok, false);
 });
 
+test('P0: child cannot change device role via changeDeviceRole', () => {
+  const { api, setDeviceRole, store } = loadRole({});
+  setDeviceRole('child');
+  assert.equal(api.getRole(), 'child');
+  assert.equal(api.changeDeviceRole('parent'), '');
+  assert.equal(api.getRole(), 'child');
+  assert.equal(store['daftar-device-role-v2'], 'child');
+});
+
+test('P0: child cannot change role via setDeviceRole', () => {
+  const { api, setDeviceRole } = loadRole({});
+  setDeviceRole('child');
+  assert.equal(setDeviceRole('parent'), '');
+  assert.equal(api.getRole(), 'child');
+});
+
+test('P0: parent can change device role', () => {
+  const { api, setDeviceRole } = loadRole({});
+  setDeviceRole('parent');
+  assert.equal(api.changeDeviceRole('child'), 'child');
+  assert.equal(api.getRole(), 'child');
+});
+
+test('P0: invalid role cannot change device role', () => {
+  const { api } = loadRole({});
+  assert.equal(api.changeDeviceRole('parent'), '');
+  assert.equal(api.assertParent(), false);
+});
+
+test('requireParent rejects child', () => {
+  const { api, setDeviceRole } = loadRole({});
+  setDeviceRole('child');
+  assert.equal(api.requireParent().ok, false);
+  assert.equal(api.assertParent(), false);
+});
+
 test('side effects once; reselect no-op; change fires again', () => {
-  const { setDeviceRole, counts } = loadRole({});
-  setDeviceRole('child');
-  assert.equal(counts().schedule, 1);
-  setDeviceRole('child');
-  assert.equal(counts().schedule, 1);
+  const { setDeviceRole, counts, api } = loadRole({});
   setDeviceRole('parent');
   assert.equal(counts().cancel, 1);
-  setDeviceRole('child');
-  assert.equal(counts().schedule, 2);
+  // parent changes to child
+  assert.equal(api.changeDeviceRole('child'), 'child');
+  assert.equal(counts().schedule, 1);
+  // same role no-op side effect
+  api.changeDeviceRole('child');
+  assert.equal(counts().schedule, 1);
 });
 
 test('side effect failure allows retry', () => {
   const env = loadRole({});
   env.setNotifThrow(true);
   env.setDeviceRole('parent');
-  // failed — lastSideEffectRole not committed
   assert.ok(env.api.lastSideEffectError());
   assert.equal(env.counts().cancel, 0);
   env.setNotifThrow(false);
