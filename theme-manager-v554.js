@@ -1,10 +1,10 @@
-/* theme-manager-v554.12: 5.14.72
- * Visibility: explicit display:none on panel ALWAYS wins over body class
- * Color/theme validation delegated; themeId still strict here
+/* theme-manager-v554.13: 5.14.73
+ * Visibility: panel DOM is sole source of truth.
+ * body.theme-hub-open is NEVER enough by itself.
  */
 (function(){
-  if (window.__themeManager554v12) return;
-  window.__themeManager554v12 = true;
+  if (window.__themeManager554v13) return;
+  window.__themeManager554v13 = true;
   window.__themeManager554 = true;
   window.__themeManager553 = true;
 
@@ -51,81 +51,50 @@
     }catch(e){}
   }
 
+  function nodeIsHidden(node){
+    if (!node) return true;
+    try{
+      if (node.style && node.style.display === 'none') return true;
+      if (node.style && node.style.visibility === 'hidden') return true;
+      var st = window.getComputedStyle ? window.getComputedStyle(node) : null;
+      if (st) {
+        if (st.display === 'none' || st.visibility === 'hidden') return true;
+        if (Number(st.opacity) === 0) return true;
+      }
+    }catch(e){}
+    return false;
+  }
+
+  function ancestorIsHidden(node){
+    var p = node && (node.parentElement || node.parentNode);
+    var depth = 0;
+    while (p && p !== document.documentElement && depth < 14) {
+      if (p === document.body) break;
+      if (nodeIsHidden(p)) return true;
+      p = p.parentElement || p.parentNode;
+      depth++;
+    }
+    return false;
+  }
+
   /**
-   * Real visibility rules (priority order):
-   * 1. If any known panel node has inline display:none → NOT visible
-   * 2. If computed style of panel is display:none / visibility:hidden / opacity:0 → NOT visible
-   * 3. If any ancestor is display:none → NOT visible
-   * 4. body.theme-hub-open → visible
-   * 5. panel computed display not none → visible
+   * Panel DOM is the only source of truth.
+   * body.theme-hub-open alone must NEVER return true.
    */
   function isHubPanelVisible(){
     try{
-      var candidates = [
-        document.getElementById('themeHub546'),
-        document.getElementById('shThemePanel'),
-        document.getElementById('themeHubHost546')
-      ].filter(Boolean);
-
-      // Rule 1+2: any explicit/computed hide on a panel node wins
-      var anyExplicitlyShown = false;
-      for (var i = 0; i < candidates.length; i++) {
-        var el = candidates[i];
-        if (el.style && el.style.display === 'none') {
-          // this node is hidden; check others
-          continue;
-        }
-        var st = null;
-        try{ st = window.getComputedStyle ? window.getComputedStyle(el) : null; }catch(e){}
-        if (st) {
-          if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
-        }
-        // parent chain
-        var hiddenByParent = false;
-        var p = el.parentElement || el.parentNode;
-        var depth = 0;
-        while (p && p !== document.documentElement && depth < 12) {
-          if (p === document.body) break;
-          var pst = null;
-          try{ pst = window.getComputedStyle ? window.getComputedStyle(p) : null; }catch(e){}
-          if (pst && (pst.display === 'none' || pst.visibility === 'hidden')) {
-            hiddenByParent = true;
-            break;
-          }
-          if (p.style && p.style.display === 'none') {
-            hiddenByParent = true;
-            break;
-          }
-          p = p.parentElement || p.parentNode;
-          depth++;
-        }
-        if (hiddenByParent) continue;
-        anyExplicitlyShown = true;
-        break;
+      var ids = ['themeHub546', 'shThemePanel', 'themeHubHost546'];
+      var found = false;
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (!el) continue;
+        found = true;
+        if (nodeIsHidden(el)) continue;
+        if (ancestorIsHidden(el)) continue;
+        // connected + not hidden + ancestor not hidden
+        return true;
       }
-
-      var bodyOpen = !!(document.body && document.body.classList.contains('theme-hub-open'));
-
-      // If every candidate is hidden (or none exist) but body says open:
-      // body class alone is NOT enough when panels are explicitly display:none
-      if (candidates.length > 0) {
-        var allHidden = true;
-        for (var j = 0; j < candidates.length; j++) {
-          var c = candidates[j];
-          if (!(c.style && c.style.display === 'none')) {
-            var cst = null;
-            try{ cst = window.getComputedStyle ? window.getComputedStyle(c) : null; }catch(e){}
-            if (!cst || (cst.display !== 'none' && cst.visibility !== 'hidden')) {
-              allHidden = false;
-              break;
-            }
-          }
-        }
-        if (allHidden) return false;
-      }
-
-      if (anyExplicitlyShown) return true;
-      if (bodyOpen) return true;
+      // No visible panel element → not visible (even if body has theme-hub-open)
       return false;
     }catch(e){ return false; }
   }
@@ -233,7 +202,6 @@
         window.__themeHub546api.open();
       }
       try{ if (document.body) document.body.classList.add('theme-hub-open'); }catch(e){}
-      // ensure panels are not left display:none from a prior close
       try{
         var p = document.getElementById('shThemePanel');
         if (p && p.style.display === 'none') p.style.display = '';
@@ -432,5 +400,5 @@
     allowed: ALLOWED
   };
   window.__themeManager553api = window.__themeManager554api;
-  console.log('theme-manager-v554.12 active (5.14.72 visibility fix)');
+  console.log('theme-manager-v554.13 active (5.14.73 panel-DOM visibility)');
 })();
